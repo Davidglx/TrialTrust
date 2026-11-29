@@ -5,13 +5,13 @@ A clinical trial prescreening workspace with accountable agents.
 ## Structure
 
 - `app/` contains the React, TypeScript, Vite, and styled-components website.
-- `agents/` is reserved for the NestJS agents and payment facilitator.
+- `agents/` contains the NestJS coordinator and screening backend, real trial retrieval, patient imports, signed reports, and tests. See [backend setup and API](agents/README.md).
 - `ml-service/` is reserved for the screening service.
 - `smart-contracts/` is reserved for the Rust receipt contract.
 
 The interface uses self-hosted Geist and Inter Tight fonts, direction-aware page transitions and section entrances, and a pointer-responsive wire sculpture drawn in TypeScript. Text stays visible throughout navigation. Reduced-motion preferences disable section movement.
 
-The landing page includes an interactive, browser-only example of an agent run. Case data, provider checks, payment, and receipt events are illustrative. Backend services will be implemented separately.
+The landing page includes an interactive, browser-only example of an agent run. Case data, provider checks, payment, and receipt events are illustrative. The live backend is implemented separately in `agents/`; the website preview has not yet been connected to it.
 
 ## Docker
 
@@ -58,3 +58,13 @@ Keep comments lowercase and use branch names such as `feat/landing-page`.
 - `app/src/helpers/` contains the workflow clock, activity log generation, report download, and sculpture geometry helpers.
 
 Keep source comments lowercase. Import shared types with `import type` from their named module.
+
+## Backend development
+
+```sh
+cd agents
+npm ci
+npm run dev
+```
+
+The backend listens on loopback port 3100. Configure the server-only `.env` using `agents/.env.example`. `npm test` runs the isolated backend suite with coverage gates. Backend feature modules, shared types, and helpers sit directly in `agents/`, without a `src` directory. See [agents/README.md](agents/README.md) for endpoints, configuration, and implementation boundaries.

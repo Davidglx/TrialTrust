@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2023", "DOM"],
+    "rootDir": ".",
+    "outDir": "dist",
+    "strict": true,
+    "esModuleInterop": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "skipLibCheck": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "sourceMap": true,
+    "types": ["node", "express", "multer"]
+  },
+  "include": [
+    "*.ts",
+    "modules/**/*.ts",
+    "types/**/*.ts",
+    "helpers/**/*.ts",
+    "config/**/*.ts",
+    "tests/**/*.ts"
+  ]
+}
