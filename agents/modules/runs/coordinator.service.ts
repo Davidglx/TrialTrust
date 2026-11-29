@@ -1,0 +1,124 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { ENVIRONMENT, type Environment } from '../../config/environment.js';
+import { digest } from '../../helpers/canonical-json.js';
+import { AgentError } from '../../helpers/run-errors.js';
+import { providedTrial } from '../../helpers/trial-criteria.js';
+import type { AgentRun, RunStage, ScreeningReport } from '../../types/run.js';
+import type { TrialSnapshot } from '../../types/trial.js';
+import type { ModelUsage, ScreeningResult } from '../../types/screening.js';
+import { IdentityService } from '../identity/identity.service.js';
+import { IntelligenceService } from '../intelligence/intelligence.service.js';
+import { PatientsService } from '../patients/patients.service.js';
+import { TrialsService } from '../trials/trials.service.js';
+
+@Injectable()
+export class CoordinatorService {
+  constructor(
+    private readonly patients: PatientsService,
+    private readonly trials: TrialsService,
+    private readonly intelligence: IntelligenceService,
+    private readonly identity: IdentityService,
+    @Inject(ENVIRONMENT) private readonly environment: Environment,
+  ) {}
+  async execute(
+    run: AgentRun,
+    signal: AbortSignal,
+    progress: (stage: RunStage, message: string) => void,
+  ): Promise<ScreeningReport> {
+    const patient = this.patients.get(run.input.patientId);
+    signal.throwIfAborted();
+    progress('intake', 'Extracting documented patient facts');
+    const intake = await this.intelligence.intake(patient, signal);
+    const usage: ModelUsage = { ...intake.usage };
+    signal.throwIfAborted();
+    progress('discovery', 'Collecting trial eligibility snapshots');
+    const snapshots = new Map<string, TrialSnapshot>();
+    if (run.input.trials) {
+      for (const input of run.input.trials.slice(0, run.input.maxTrials)) {
+        if (snapshots.has(input.id))
+          throw new AgentError(
+            'DUPLICATE_TRIAL',
+            'Provided trial identifiers must be unique',
+          );
+        const snapshot = providedTrial(input);
+        snapshots.set(snapshot.id, snapshot);
+      }
+    } else if (run.input.trialIds) {
+      for (const id of [...new Set(run.input.trialIds)].slice(
+        0,
+        run.input.maxTrials,
+      )) {
+        signal.throwIfAborted();
+        const snapshot = await this.trials.get(id, signal);
+        snapshots.set(snapshot.id, snapshot);
+      }
+    } else {
+      const conditions =
+        run.input.search?.conditions ?? intake.data.conditions.slice(0, 3);
+      if (!conditions.length)
+        throw new AgentError(
+          'CONDITION_REQUIRED',
+          'No documented condition found; supply search conditions',
+        );
+      for (const condition of conditions) {
+        signal.throwIfAborted();
+        const result = await this.trials.search(
+          {
+            condition,
+            location: run.input.search?.location,
+            pageSize: run.input.maxTrials,
+          },
+          signal,
+        );
+        for (const trial of result.trials) {
+          if (snapshots.size < run.input.maxTrials)
+            snapshots.set(trial.id, trial);
+        }
+        if (snapshots.size >= run.input.maxTrials) break;
+      }
+    }
+    if (!snapshots.size)
+      throw new AgentError(
+        'NO_TRIALS_FOUND',
+        'No recruiting trials matched the search',
+      );
+    const results: ScreeningResult[] = [];
+    for (const trial of snapshots.values()) {
+      signal.throwIfAborted();
+      progress(
+        'verification',
+        'Verifying the local specialist handoff signature',
+      );
+      const handoff = this.identity.handoff(digest(patient), trial.digest);
+      if (!this.identity.verifyHandoff(handoff, digest(patient), trial.digest))
+        throw new AgentError(
+          'HANDOFF_INVALID',
+          'Specialist handoff verification failed',
+        );
+      progress(
+        'screening',
+        `Screening trial ${results.length + 1} of ${snapshots.size}`,
+      );
+      const result = await this.intelligence.screen(patient, trial, signal);
+      usage.calls += result.usage.calls;
+      usage.inputTokens += result.usage.inputTokens;
+      usage.outputTokens += result.usage.outputTokens;
+      results.push(result.data);
+    }
+    signal.throwIfAborted();
+    progress('report', 'Signing the evidence report for human review');
+    return {
+      version: '1',
+      runId: run.id,
+      patientId: patient.id,
+      provenance: patient.provenance,
+      createdAt: new Date().toISOString(),
+      model: this.environment.ANTHROPIC_MODEL,
+      usage,
+      profile: intake.data,
+      trials: [...snapshots.values()],
+      results,
+      requiresHumanReview: true,
+    };
+  }
+}

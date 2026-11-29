@@ -8,3 +8,6 @@ coverage/
 target/
 __pycache__/
 .venv/
+
+# local backend patient records and signing keys
+agents/data/
