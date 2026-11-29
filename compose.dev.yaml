@@ -1,0 +1,15 @@
+services:
+  app:
+    image: trialtrust-app:development
+    build:
+      target: development
+    ports: !override
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./app/src:/workspace/src:ro
+      - ./app/public:/workspace/public:ro
+      - ./app/index.html:/workspace/index.html:ro
+      - ./app/vite.config.ts:/workspace/vite.config.ts:ro
+    read_only: false
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:5173"]
