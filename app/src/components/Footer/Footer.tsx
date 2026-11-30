@@ -48,7 +48,7 @@ export function Footer() {
               transition={reveal(0.2)}
             >
               <p>Follow a screening run from patient evidence to a report your team can review.</p>
-              <a className="footer-workspace-link" href="#workflow">
+              <a className="footer-workspace-link" href="/workspace">
                 <span>Open screening workspace</span>
                 <span className="footer-cta-rule" aria-hidden="true" />
               </a>

@@ -10,6 +10,8 @@ services:
       - ./app/public:/workspace/public:ro
       - ./app/index.html:/workspace/index.html:ro
       - ./app/vite.config.ts:/workspace/vite.config.ts:ro
+    environment:
+      AGENT_API_TARGET: http://host.docker.internal:3100
     read_only: false
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:5173"]

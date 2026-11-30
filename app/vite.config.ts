@@ -7,5 +7,11 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
     strictPort: true,
+    proxy: {
+      '/api': {
+        target: process.env.AGENT_API_TARGET ?? 'http://127.0.0.1:3100',
+        changeOrigin: true,
+      },
+    },
   },
 });
