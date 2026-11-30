@@ -1,0 +1,282 @@
+import { useEffect, useState } from 'react';
+import { Check, CircleAlert, Download, FileCheck2, ShieldCheck, ExternalLink } from 'lucide-react';
+import type { AgentRun, FindingStatus } from '../../../types/api-run';
+import type { EvidenceReference, PatientRecord } from '../../../types/api-patient';
+import { verifyReportSignature } from '../../../helpers/report-integrity';
+import { downloadAgentReport } from '../../../helpers/download-agent-report';
+import { reportCitations, formatEvidenceText } from '../../../helpers/report-evidence';
+import { EvidenceCitation } from '../EvidenceCitation/EvidenceCitation';
+import { EvidenceFlowGraph } from '../EvidenceFlowGraph/EvidenceFlowGraph';
+import { EvidenceChart } from '../EvidenceChart/EvidenceChart';
+import { WorkspaceReveal } from '../WorkspaceReveal/WorkspaceReveal';
+import { motion } from 'motion/react';
+import { formatRunTime } from '../../../helpers/agent-progress';
+import { SourceDialog } from '../SourceDialog/SourceDialog';
+import { Disclosure } from '../Disclosure/Disclosure';
+import {
+  Panel,
+  Row,
+  PrimaryButton,
+  SecondaryButton,
+  Tag,
+  EmptyState,
+} from '../WorkspaceUI/WorkspaceUI.styles';
+import { ReportRoot, FindingRow } from './EvidenceReport.styles';
+const statusLabels: Record<FindingStatus, string> = {
+  met: 'Supported',
+  not_met: 'Potential conflict',
+  unknown: 'More information',
+};
+export function EvidenceReport({
+  run,
+  patient,
+  onNewCase,
+}: {
+  run: AgentRun;
+  patient: PatientRecord | null;
+  onNewCase: () => void;
+}) {
+  const [verification, setVerification] = useState<'checking' | 'valid' | 'invalid'>('checking');
+  const [filter, setFilter] = useState<'all' | FindingStatus>('all');
+  const [source, setSource] = useState<EvidenceReference | null>(null);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
+  const report = run.report;
+  const receipt = run.receipt;
+  useEffect(() => {
+    let mounted = true;
+    if (report && receipt)
+      void verifyReportSignature({ report, receipt }).then((valid) => {
+        if (mounted) setVerification(valid ? 'valid' : 'invalid');
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [report, receipt]);
+  if (!report || !receipt)
+    return (
+      <Panel>
+        <EmptyState>
+          <FileCheck2 size={30} />
+          <h3>No completed report yet</h3>
+          <p>A signed report will appear after the agent run completes.</p>
+        </EmptyState>
+      </Panel>
+    );
+  const citations = reportCitations(report, patient);
+  async function download() {
+    if (downloading) return;
+    setDownloading(true);
+    setDownloadError('');
+    try {
+      await downloadAgentReport({ report: report!, receipt: receipt! }, patient);
+    } catch {
+      setDownloadError('The PDF could not be prepared. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
+  }
+  const selectedSource =
+    source && patient?.id === report.patientId
+      ? patient.sources.find((item) => item.id === source.sourceId)
+      : null;
+  return (
+    <ReportRoot>
+      <div className="report-header">
+        <div>
+          <h2>Screening summary</h2>
+          <p>
+            {formatRunTime(report.createdAt)} · {report.trials.length} trial
+            {report.trials.length !== 1 ? 's' : ''} ·{' '}
+            {report.provenance === 'synthetic' ? 'Synthetic record' : 'Real patient record'}
+          </p>
+        </div>
+        <Row>
+          <SecondaryButton onClick={onNewCase}>New case</SecondaryButton>
+          <PrimaryButton
+            onClick={() => void download()}
+            disabled={downloading}
+            aria-busy={downloading}
+          >
+            <Download size={16} />
+            {downloading ? 'Preparing PDF…' : 'Download PDF'}
+          </PrimaryButton>
+        </Row>
+      </div>
+      <EvidenceFlowGraph report={report} patient={patient} />
+      <WorkspaceReveal>
+        <EvidenceChart report={report} filter={filter} onFilter={setFilter} />
+      </WorkspaceReveal>
+      {downloadError && (
+        <div role="alert" className="report-message">
+          {downloadError}
+        </div>
+      )}
+      <div className="report-toolbar">
+        <h3>Criterion findings</h3>
+        <div className="finding-filters" role="group" aria-label="Filter findings">
+          {(
+            [
+              { id: 'all', label: 'All' },
+              { id: 'unknown', label: 'Needs information' },
+              { id: 'not_met', label: 'Conflicts' },
+              { id: 'met', label: 'Supported' },
+            ] as const
+          ).map((value) => (
+            <button
+              key={value.id}
+              aria-pressed={filter === value.id}
+              onClick={() => setFilter(value.id)}
+            >
+              {value.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {report.results.map((result) => {
+        const trial = report.trials.find((item) => item.id === result.trialId);
+        const findings = result.findings.filter((f) => filter === 'all' || f.status === filter);
+        return (
+          <WorkspaceReveal key={result.trialId}>
+            <Panel className="trial-report">
+              <div className="trial-report-head">
+                <Row>
+                  <Tag>{trial?.source === 'provided' ? 'Provided protocol' : result.trialId}</Tag>
+                  {trial?.sourceUrl && (
+                    <a href={trial.sourceUrl} target="_blank" rel="noreferrer">
+                      Registry record
+                      <ExternalLink size={12} />
+                    </a>
+                  )}
+                </Row>
+                <h3>{formatEvidenceText(trial?.title ?? result.trialId)}</h3>
+                <span>
+                  {findings.length} of {result.findings.length} findings shown
+                </span>
+              </div>
+              {findings.length ? (
+                findings.map((finding) => {
+                  const criterion = trial?.criteria.find((item) => item.id === finding.criterionId);
+                  return (
+                    <FindingRow
+                      as={motion.article}
+                      layout="position"
+                      key={finding.criterionId}
+                      $status={finding.status}
+                      initial={false}
+                      whileInView={{ opacity: [0.6, 1], y: [18, 0] }}
+                      viewport={{ once: true, amount: 0.08 }}
+                      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <div className="finding-main">
+                        <span className="finding-symbol">
+                          {finding.status === 'met' ? (
+                            <Check size={16} />
+                          ) : (
+                            <CircleAlert size={16} />
+                          )}
+                        </span>
+                        <div>
+                          <div className="criterion-kind">
+                            {criterion?.kind === 'exclusion'
+                              ? 'EXCLUSION REQUIREMENT'
+                              : criterion?.kind === 'inclusion'
+                                ? 'INCLUSION REQUIREMENT'
+                                : 'TRIAL REQUIREMENT'}
+                          </div>
+                          <h4>{formatEvidenceText(criterion?.text ?? finding.criterionId)}</h4>
+                          <p>{formatEvidenceText(finding.explanation, citations)}</p>
+                        </div>
+                        <Tag
+                          $tone={
+                            finding.status === 'met'
+                              ? 'success'
+                              : finding.status === 'unknown'
+                                ? 'warning'
+                                : 'neutral'
+                          }
+                        >
+                          {statusLabels[finding.status]}
+                        </Tag>
+                      </div>
+                      <div className="finding-evidence">
+                        {finding.evidence.map((reference, n) => {
+                          const citation = citations.find(
+                            (item) => item.sourceId === reference.sourceId,
+                          )!;
+                          return (
+                            <EvidenceCitation
+                              key={`${reference.sourceId}-${n}`}
+                              reference={reference}
+                              citation={citation}
+                              onOpen={() => setSource(reference)}
+                            />
+                          );
+                        })}
+                        {finding.missingInformation.length > 0 && (
+                          <div className="missing-information">
+                            <strong>Still needed</strong>
+                            <ul>
+                              {finding.missingInformation.map((question, n) => (
+                                <li key={n}>{formatEvidenceText(question, citations)}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    </FindingRow>
+                  );
+                })
+              ) : (
+                <p className="no-findings">No findings match this filter for this trial.</p>
+              )}
+              {trial && (
+                <Disclosure label="Full protocol criteria">
+                  {formatEvidenceText(trial.eligibilityText)}
+                </Disclosure>
+              )}
+            </Panel>
+          </WorkspaceReveal>
+        );
+      })}
+      <Panel className="receipt-panel">
+        <div className="receipt-heading">
+          <ShieldCheck size={20} />
+          <div>
+            <h3>Report verification</h3>
+            <p>
+              {verification === 'checking'
+                ? 'Checking the source report…'
+                : verification === 'valid'
+                  ? 'The source report is intact and ready to review.'
+                  : 'We could not confirm the source report’s integrity.'}
+            </p>
+          </div>
+          <Tag
+            $tone={
+              verification === 'valid'
+                ? 'success'
+                : verification === 'invalid'
+                  ? 'warning'
+                  : 'neutral'
+            }
+          >
+            {verification === 'valid'
+              ? 'Verified'
+              : verification === 'invalid'
+                ? 'Not verified'
+                : 'Checking'}
+          </Tag>
+        </div>
+      </Panel>
+      {source && selectedSource && (
+        <SourceDialog
+          source={selectedSource}
+          reference={source}
+          citationNumber={citations.find((item) => item.sourceId === source.sourceId)?.number}
+          onClose={() => setSource(null)}
+        />
+      )}
+    </ReportRoot>
+  );
+}

@@ -1,0 +1,200 @@
+import styled from 'styled-components';
+import type { FindingStatus } from '../../../types/api-run';
+export const ReportRoot = styled.div`
+  display: grid;
+  gap: 20px;
+  .report-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .report-header h2 {
+    font-size: 16px;
+    letter-spacing: -0.4px;
+    font-weight: 600;
+  }
+  .report-header button {
+    font-size: 13px;
+    min-height: 38px;
+    padding: 10px 14px;
+  }
+  .report-header button:first-child {
+    background: transparent;
+    border-color: transparent;
+    color: #57626a;
+  }
+  .report-header p {
+    font-size: 13px;
+    color: #68727a;
+    margin-top: 7px;
+  }
+  .report-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  .report-toolbar h3 {
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .finding-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .finding-filters button {
+    border: 0;
+    background: none;
+    border-radius: 5px;
+    padding: 10px 12px;
+    color: #667078;
+    font-size: 14px;
+    transition: background 140ms;
+  }
+  .finding-filters button[aria-pressed='true'] {
+    color: #202326;
+    background: #e9eced;
+    font-weight: 500;
+  }
+  .finding-filters button:hover {
+    background: #eef0f1;
+  }
+  .trial-report-head {
+    padding-bottom: 20px;
+  }
+  .trial-report-head h3 {
+    font-size: 19px;
+    line-height: 1.5;
+    font-weight: 600;
+    margin-top: 16px;
+  }
+  .trial-report-head > span {
+    display: block;
+    font-size: 13px;
+    color: #6f7880;
+    margin-top: 8px;
+  }
+  .trial-report-head a {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 13px;
+    color: #4b606d;
+  }
+  .no-findings {
+    padding: 30px 0;
+    color: #68727a;
+    font-size: 14px;
+  }
+  .report-message {
+    padding: 14px;
+    border: 1px solid #dfc9c2;
+    color: #8b5446;
+    background: #fff8f5;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  .receipt-panel {
+    padding: 20px 24px;
+  }
+  .receipt-heading {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: #62766a;
+  }
+  .receipt-heading > div {
+    flex: 1;
+  }
+  h3 {
+    font-size: 16px;
+    font-weight: 500;
+    color: #282e32;
+  }
+  .receipt-heading p {
+    font-size: 14px;
+    color: #636e76;
+    line-height: 1.7;
+    margin-top: 4px;
+  }
+`;
+export const FindingRow = styled.article<{ $status: FindingStatus }>`
+  padding: 25px 0;
+  border-top: 1px solid #e5e8ea;
+  .finding-main {
+    display: flex;
+    align-items: start;
+    gap: 13px;
+  }
+  .finding-main > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .finding-symbol {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: ${({ $status }) => ($status === 'met' ? '#edf4ef' : $status === 'unknown' ? '#f6f1df' : '#f8eeea')};
+    color: ${({ $status }) => ($status === 'met' ? '#3d7354' : $status === 'unknown' ? '#91782f' : '#9c5544')};
+  }
+  .criterion-kind {
+    font-size: 12px;
+    color: #737d84;
+    margin: 2px 0 8px;
+  }
+  h4 {
+    font-size: 16px;
+    line-height: 1.6;
+    font-weight: 600;
+    color: #282f34;
+  }
+  p {
+    font-size: 15px;
+    line-height: 1.75;
+    color: #5f6b74;
+    margin-top: 8px;
+  }
+  .finding-evidence {
+    margin-left: 39px;
+    display: grid;
+    gap: 8px;
+    margin-top: 14px;
+  }
+  .missing-information {
+    padding: 14px 16px;
+    border-left: 2px solid #d0b243;
+    background: #faf9f5;
+    margin-top: 6px;
+  }
+  strong {
+    font-size: 14px;
+    font-weight: 500;
+    color: #695c37;
+  }
+  ul {
+    padding-left: 17px;
+    margin: 6px 0 0;
+    color: #6e644b;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+  @media (max-width: 650px) {
+    .finding-main {
+      flex-wrap: wrap;
+    }
+    .finding-main > span:last-child {
+      margin-left: 39px;
+    }
+    .finding-evidence {
+      margin-left: 0;
+    }
+  }
+`;

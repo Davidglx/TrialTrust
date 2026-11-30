@@ -83,7 +83,7 @@ Do not return an overall eligibility decision.`,
     if (!this.isConfigured())
       throw new AgentError(
         'AI_NOT_CONFIGURED',
-        'Configure ANTHROPIC_API_KEY before starting a run',
+        'Screening is currently unavailable; contact your workspace administrator',
       );
     try {
       const response = await this.client.messages.create(
@@ -99,7 +99,7 @@ Do not return an overall eligibility decision.`,
       if (response.stop_reason !== 'end_turn')
         throw new AgentError(
           'AI_INCOMPLETE',
-          'Claude did not return a complete result; no report was issued',
+          'Screening ended before all findings were returned; no report was issued',
         );
       const text = response.content
         .filter((block) => block.type === 'text')
@@ -109,7 +109,7 @@ Do not return an overall eligibility decision.`,
       if (!parsed.success)
         throw new AgentError(
           'AI_INVALID_OUTPUT',
-          'Claude returned a result that failed validation',
+          'The screening result could not be validated',
         );
       return {
         data: parsed.data,
@@ -124,16 +124,16 @@ Do not return an overall eligibility decision.`,
       if (error instanceof Anthropic.AuthenticationError)
         throw new AgentError(
           'AI_AUTHENTICATION_FAILED',
-          'Claude rejected the configured API credential',
+          'Screening is currently unavailable; contact your workspace administrator',
         );
       if (error instanceof Anthropic.RateLimitError)
         throw new AgentError(
           'AI_RATE_LIMITED',
-          'Claude rate limit reached; try again later',
+          'Screening is busy; try again later',
         );
       throw new AgentError(
         'AI_REQUEST_FAILED',
-        'Claude request failed; no automatic retry or model upgrade was attempted',
+        'The screening request failed; no automatic retry was attempted',
       );
     }
   }
