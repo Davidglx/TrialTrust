@@ -1,3 +1,4 @@
+import { AccountAddress } from '@concordium/web-sdk';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 
@@ -21,6 +22,14 @@ const environmentSchema = z.object({
   ML_RETRIEVAL_MODE: z
     .enum(['bm25', 'semantic', 'hybrid', 'learned'])
     .default('learned'),
+  PAID_SCREENING_BUYER: z.string().default(''),
+  PAID_SCREENING_RECIPIENT: z.string().default(''),
+  PAID_SCREENING_SPONSOR: z.string().default(''),
+  PAID_SCREENING_SPONSOR_KEY: z.string().default(''),
+  PAID_SCREENING_MICRO_CCD: z
+    .string()
+    .regex(/^(?:[1-9][0-9]{0,5}|1000000)$/)
+    .default('10000'),
   MAX_CONCURRENT_RUNS: z.coerce.number().int().min(1).max(4).default(1),
   MAX_QUEUED_RUNS: z.coerce.number().int().min(1).max(100).default(10),
 });
@@ -60,6 +69,35 @@ export function readEnvironment(input: NodeJS.ProcessEnv = process.env) {
       throw new Error('ML service URL must be a loopback HTTP origin');
     }
     value.ML_SERVICE_URL = url.origin;
+  }
+  const paymentAccounts = [
+    value.PAID_SCREENING_BUYER,
+    value.PAID_SCREENING_RECIPIENT,
+    value.PAID_SCREENING_SPONSOR,
+  ];
+  if (paymentAccounts.some(Boolean) || value.PAID_SCREENING_SPONSOR_KEY) {
+    try {
+      if (
+        value.WALLET_AUTH_ENABLED !== 'true' ||
+        !/^[0-9a-fA-F]{64}$/.test(value.PAID_SCREENING_SPONSOR_KEY)
+      )
+        throw new Error();
+      const accounts = paymentAccounts.map((account) =>
+        AccountAddress.fromBase58(account),
+      );
+      if (
+        accounts.some((account, index) =>
+          accounts
+            .slice(0, index)
+            .some((other) => AccountAddress.isAlias(account, other)),
+        )
+      )
+        throw new Error();
+    } catch {
+      throw new Error(
+        'Paid screening requires wallet authentication and separate testnet buyer, recipient, and sponsor accounts with a valid sponsor key',
+      );
+    }
   }
   return { ...value, DATA_DIRECTORY: resolve(value.DATA_DIRECTORY) };
 }

@@ -133,7 +133,7 @@ export class IdentityService {
       publicKey: this.publicKey,
       keyId: this.keyId,
       anchoring: 'not_anchored',
-      payment: null,
+      payment: report.payment ?? null,
     };
   }
 }

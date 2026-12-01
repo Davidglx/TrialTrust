@@ -1,6 +1,6 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
 import type { Request } from 'express';
 import {
   AccountAddress,
@@ -13,6 +13,7 @@ import type {
   ConsensusStatus,
 } from '@concordium/web-sdk';
 import { Test } from '@nestjs/testing';
+import { decodePaymentRequiredHeader } from '@x402/core/http';
 import type { AddressInfo } from 'node:net';
 import { AppModule } from '../app.module.js';
 import { configureApplication } from '../bootstrap.js';
@@ -264,6 +265,12 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
   const env = environment();
   env.value.WALLET_AUTH_ENABLED = 'true';
   env.value.WALLET_ALLOWED_ORIGINS += ',https://trusted.example';
+  env.value.PAID_SCREENING_BUYER = account;
+  env.value.PAID_SCREENING_RECIPIENT = other;
+  env.value.PAID_SCREENING_SPONSOR = AccountAddress.fromBuffer(
+    new Uint8Array(32).fill(3).buffer,
+  ).address;
+  env.value.PAID_SCREENING_SPONSOR_KEY = 'aa'.repeat(32);
   let release!: () => void;
   const running = new Promise<void>((resolve) => {
     release = resolve;
@@ -395,6 +402,43 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
   );
   assert.equal(created.status, 201);
   const saved = await created.json();
+  const paymentPath = `/screening-payments/${randomUUID()}`;
+  const paymentRequest = {
+    patientId: saved.id,
+    trial: run(saved.id).input.trials![0],
+  };
+  assert.equal((await request(paymentPath, paymentRequest)).status, 401);
+  assert.equal(
+    (
+      await request(
+        paymentPath,
+        paymentRequest,
+        second,
+        'https://trusted.example',
+      )
+    ).status,
+    403,
+  );
+  const quote = await request(paymentPath, paymentRequest, first);
+  assert.equal(quote.status, 402);
+  assert.equal(quote.headers.get('cache-control'), 'no-store');
+  const quoted = decodePaymentRequiredHeader(
+    quote.headers.get('payment-required')!,
+  );
+  assert.equal(quoted.accepts[0].payTo, other);
+  assert.equal(quoted.resource.url, `${origin}/api${paymentPath}/settle`);
+  assert.equal((await request(paymentPath, undefined, first)).status, 200);
+  const invalidProof = await fetch(base + paymentPath + '/settle', {
+    method: 'POST',
+    headers: {
+      Origin: origin,
+      Cookie: first,
+      'Payment-Signature': 'invalid-proof',
+    },
+  });
+  assert.equal(invalidProof.status, 400);
+  assert.equal((await request(paymentPath + '/settle', {}, first)).status, 402);
+
   assert.equal(
     (await request(`/patients/${saved.id}`, undefined, second)).status,
     404,

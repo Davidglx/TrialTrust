@@ -47,6 +47,8 @@ export abstract class ReportHelpers {
     try {
       if (
         receipt.algorithm !== 'Ed25519' ||
+        ReportHelpers.canonicalReportJson(receipt.payment ?? null) !==
+          ReportHelpers.canonicalReportJson(report.payment ?? null) ||
         receipt.reportDigest !== (await ReportHelpers.hashReport(report)) ||
         receipt.keyId !== (await ReportHelpers.hashReport(receipt.publicKey))
       )

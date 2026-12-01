@@ -331,6 +331,20 @@ export function EvidenceReport({ run, patient, onNewCase, onFindTrials }: Eviden
                 : 'Checking'}
           </Tag>
         </div>
+        {verification === 'valid' &&
+          report.payment?.network === 'ccd:4221332d34e1694168c2a0c0b3fd0f27' &&
+          /^[a-f0-9]{64}$/.test(report.payment.transaction) && (
+            <p className="payment-record">
+              Testnet payment recorded in the signed report.{' '}
+              <a
+                href={`https://ccdexplorer.io/testnet/transaction/${report.payment.transaction}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View transaction
+              </a>
+            </p>
+          )}
       </Panel>
       {source && selectedSource && (
         <SourceDialog

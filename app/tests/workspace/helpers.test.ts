@@ -128,6 +128,37 @@ describe('report signature verification', () => {
       }),
     ).toBe('{"a":"x","b":[null,true,{"a":1,"b":2}]}');
   });
+  it('verifies payment metadata against the signed report', async () => {
+    const pair = generateKeyPairSync('ed25519');
+    const value = completedRun();
+    const payment = {
+      scheme: 'exact',
+      network: 'ccd:4221332d34e1694168c2a0c0b3fd0f27',
+      asset: 'CCD',
+      amount: '10000',
+      payer: 'test payer',
+      payTo: 'test recipient',
+      transaction: 'a'.repeat(64),
+    } as const;
+    const report = { ...value.report!, payment };
+    const publicKey = pair.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    const reportDigest = await ReportHelpers.hashReport(report);
+    const receipt = {
+      ...value.receipt!,
+      payment,
+      reportDigest,
+      publicKey,
+      keyId: await ReportHelpers.hashReport(publicKey),
+      signature: sign(null, Buffer.from(reportDigest), pair.privateKey).toString('base64'),
+    };
+    expect(await ReportHelpers.verifyReportSignature({ report, receipt })).toBe(true);
+    expect(
+      await ReportHelpers.verifyReportSignature({
+        report,
+        receipt: { ...receipt, payment: { ...payment, transaction: 'b'.repeat(64) } },
+      }),
+    ).toBe(false);
+  });
   it('verifies actual Ed25519 signatures and detects modified reports and receipts', async () => {
     const pair = generateKeyPairSync('ed25519');
     const value = completedRun();
