@@ -36,7 +36,7 @@ export function Hero({ caseId }: { caseId: CaseId }) {
             </p>
           </div>
           <div className="hero-actions">
-            <SampleLink />
+            <SampleLink href="/workspace">Open workspace</SampleLink>
             <a className="hero-secondary" href="#approach">
               How it works
             </a>

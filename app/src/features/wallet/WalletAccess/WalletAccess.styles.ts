@@ -1,4 +1,5 @@
 import styled from 'styled-components';
+import { headerFrame } from '../../../components/Header/Header.styles';
 export const AccessRoot = styled.div`
   min-height: 100dvh;
   display: flex;
@@ -7,20 +8,7 @@ export const AccessRoot = styled.div`
   color: #252b31;
   font-family: 'Geist', sans-serif;
   .access-header {
-    min-height: 72px;
-    padding: 18px max(28px, calc((100vw - 1120px) / 2));
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-  }
-  .access-header .brand {
-    font-size: 23px;
-    gap: 9px;
-  }
-  .access-header .brand svg {
-    width: 32px;
-    height: 32px;
+    ${headerFrame}
   }
   main {
     flex: 1;
@@ -180,21 +168,11 @@ export const AccessRoot = styled.div`
       gap: 28px;
       padding: 30px;
     }
-    .access-header {
-      padding: 18px 24px;
-    }
     footer {
       margin-inline: 24px;
     }
   }
   @media (max-width: 400px) {
-    .access-header {
-      padding-inline: 20px;
-    }
-    .access-header .brand {
-      font-size: 21px;
-      gap: 8px;
-    }
     main {
       padding: 20px 16px;
     }
