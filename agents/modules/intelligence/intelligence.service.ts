@@ -4,6 +4,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { ENVIRONMENT, type Environment } from '../../config/environment.js';
 import { EvidenceValidationHelpers } from '../../helpers/evidence-validation.js';
+import { TrialCriteriaHelpers } from '../../helpers/trial-criteria.js';
 import { AgentError } from '../../helpers/run-errors.js';
 import {
   patientProfileSchema,
@@ -57,6 +58,7 @@ Do not invent evidence. Conditions must be supported by a cited diagnosis fact.`
     trial: TrialSnapshot,
     signal: AbortSignal,
   ): Promise<Completion<ScreeningResult>> {
+    TrialCriteriaHelpers.assertScreenable(trial);
     const result = await this.complete(
       specialistResultSchema,
       `${instructions}

@@ -33,6 +33,7 @@ export class CoordinatorService {
     signal.throwIfAborted();
     progress('discovery', 'Collecting trial eligibility snapshots');
     const snapshots = new Map<string, TrialSnapshot>();
+    let oversizedCandidates = false;
     if (run.input.trials) {
       for (const input of run.input.trials.slice(0, run.input.maxTrials)) {
         if (snapshots.has(input.id))
@@ -67,17 +68,28 @@ export class CoordinatorService {
             condition,
             registry: run.input.search?.registry,
             location: run.input.search?.location,
-            pageSize: run.input.maxTrials,
+            pageSize: 20,
           },
           signal,
         );
         for (const trial of result.trials) {
+          if (trial.criteria.length > 80) {
+            oversizedCandidates = true;
+            continue;
+          }
           if (snapshots.size < run.input.maxTrials)
             snapshots.set(trial.id, trial);
         }
         if (snapshots.size >= run.input.maxTrials) break;
       }
     }
+    if (!snapshots.size && oversizedCandidates)
+      throw new AgentError(
+        'NO_SCREENABLE_TRIALS',
+        'The matching studies have protocols beyond the automatic screening limit. Review their registry records or try another search.',
+      );
+    for (const trial of snapshots.values())
+      TrialCriteriaHelpers.assertScreenable(trial);
     if (!snapshots.size)
       throw new AgentError(
         'NO_TRIALS_FOUND',

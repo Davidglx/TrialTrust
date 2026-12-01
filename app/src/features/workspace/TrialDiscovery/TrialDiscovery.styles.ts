@@ -74,6 +74,12 @@ export const TrialCard = styled.article<{ $selected: boolean }>`
   transition:
     border-color 160ms,
     background 160ms;
+  .screening-limit {
+    padding: 10px 12px;
+    background: #faf7ed;
+    border-radius: 4px;
+    color: #756237;
+  }
   .trial-top {
     display: flex;
     align-items: center;

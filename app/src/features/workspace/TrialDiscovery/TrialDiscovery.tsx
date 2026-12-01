@@ -216,7 +216,7 @@ export function TrialDiscovery({
                                 type="checkbox"
                                 checked={discovery.selected.includes(trial.id)}
                                 onChange={() => discovery.toggle(trial.id)}
-                                disabled={locked || busy}
+                                disabled={locked || busy || trial.criteria.length > 80}
                                 aria-label={`Select ${trial.id}`}
                               />
                               <span className="trial-id">{trial.id}</span>
@@ -233,6 +233,13 @@ export function TrialDiscovery({
                             </Tag>
                           </div>
                           <h3>{trial.title}</h3>
+                          {trial.criteria.length > 80 && (
+                            <p className="screening-limit">
+                              Long protocol: {trial.criteria.length} criterion blocks. Automatic
+                              screening supports up to 80; review the full registry record with the
+                              study team.
+                            </p>
+                          )}
                           <p>{trial.conditions.join(' · ')}</p>
                           <Row>
                             {trial.sourceUrl && (
