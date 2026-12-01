@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, randomUUID, verify } from 'node:crypto';
+import {
+  createHash,
+  generateKeyPairSync,
+  randomUUID,
+  verify,
+} from 'node:crypto';
 import { test } from 'node:test';
 import Anthropic from '@anthropic-ai/sdk';
 import {
@@ -210,9 +215,16 @@ test('paid screening persists a sponsored transfer before submission and resumes
     rpc,
     'getBlockItemStatus',
     async (hash: TransactionHash.Type) => {
+      const pending = storage.findPaymentJob(id)?.state;
+      assert.equal(pending?.status, 'pending');
+      const transaction = Transaction.finalize(
+        Transaction.signableFromJSON(JSON.parse(pending.signedTransaction)),
+      );
       assert.equal(
         TransactionHash.toHexString(hash),
-        payments.get(id, session).transaction,
+        createHash('sha256')
+          .update(Transaction.serializeBlockItem(transaction))
+          .digest('hex'),
       );
       if (!finalized)
         throw Object.assign(new Error('Not found'), { code: 'NOT_FOUND' });
@@ -247,9 +259,9 @@ test('paid screening persists a sponsored transfer before submission and resumes
       const saved = storage.findPaymentJob(id)?.state;
       submissions.push({
         savedHash: saved?.status === 'pending' ? saved.transaction : undefined,
-        hash: Buffer.from(
-          Transaction.getAccountTransactionHash(transaction),
-        ).toString('hex'),
+        hash: createHash('sha256')
+          .update(Transaction.serializeBlockItem(transaction))
+          .digest('hex'),
         runExists: Boolean(storage.findRun(id)),
       });
       throw new Error('Response lost');
@@ -277,12 +289,32 @@ test('paid screening persists a sponsored transfer before submission and resumes
   ]);
   assert.equal(modelCalls, 0);
 
+  // Reconcile a queued payment saved before the V1 block item hash fix.
+  const saved = storage.findPaymentJob(id)!;
+  assert.equal(saved.state.status, 'pending');
+  const transaction = Transaction.finalize(
+    Transaction.signableFromJSON(JSON.parse(saved.state.signedTransaction)),
+  );
+  const legacyHash = Buffer.from(
+    Transaction.getAccountTransactionHash(transaction),
+  ).toString('hex');
+  assert.notEqual(legacyHash, pending.transaction);
+  assert.ok(
+    storage.updatePaymentJob(saved, {
+      ...saved,
+      state: { ...saved.state, transaction: legacyHash },
+    }),
+  );
+
   await runs.onModuleDestroy();
   storage.onApplicationShutdown();
   storage = new StorageService(env.value);
   runs = runsFor(storage);
   payments = new ScreeningPaymentService(storage, runs, chain, env.value);
-  assert.deepEqual(payments.get(id, session), pending);
+  assert.deepEqual(payments.get(id, session), {
+    ...pending,
+    transaction: legacyHash,
+  });
   finalized = true;
   const settled = await payments.settle(id, undefined, session);
   assert.equal(settled.status, 'settled');

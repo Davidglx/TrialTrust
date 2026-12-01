@@ -144,9 +144,7 @@ export class ConcordiumPaymentService implements OnModuleDestroy {
     return {
       status: 'pending',
       signedTransaction: Transaction.toJSONString(sponsored),
-      transaction: Buffer.from(
-        Transaction.getAccountTransactionHash(finalized),
-      ).toString('hex'),
+      transaction: PaymentTransactionHelpers.hash(finalized),
     };
   }
 
@@ -154,8 +152,23 @@ export class ConcordiumPaymentService implements OnModuleDestroy {
     job: ScreeningPaymentJob,
     state: Extract<PaymentState, { status: 'pending' }>,
   ): Promise<Exclude<PaymentState, { status: 'quoted' }>> {
+    const signed = Transaction.finalize(
+      Transaction.signableFromJSON(JSON.parse(state.signedTransaction)),
+    );
+    const transaction = PaymentTransactionHelpers.hash(signed);
+    if (
+      transaction !== state.transaction &&
+      Buffer.from(Transaction.getAccountTransactionHash(signed)).toString(
+        'hex',
+      ) !== state.transaction
+    )
+      throw new ServiceUnavailableException(
+        'Saved payment could not be verified',
+      );
+
+    const pending = { ...state, transaction };
     const consensus = await this.checkNetwork();
-    const hash = TransactionHash.fromHexString(state.transaction);
+    const hash = TransactionHash.fromHexString(transaction);
     const offer = job.quote.accepts[0];
     const status = await this.client.getBlockItemStatus(hash).catch((error) => {
       if (error?.code === 'NOT_FOUND') return undefined;
@@ -166,29 +179,24 @@ export class ConcordiumPaymentService implements OnModuleDestroy {
         consensus.lastFinalizedBlock,
       );
       if (block.blockSlotTime.getTime() >= job.expiresAt)
-        return { status: 'rejected', transaction: state.transaction };
+        return { status: 'rejected', transaction };
       if (Date.now() < job.expiresAt) {
-        const signed = Transaction.finalize(
-          Transaction.signableFromJSON(JSON.parse(state.signedTransaction)),
-        );
-        if (
-          Buffer.from(Transaction.getAccountTransactionHash(signed)).toString(
-            'hex',
-          ) !== state.transaction
-        )
-          throw new ServiceUnavailableException(
-            'Saved payment could not be verified',
-          );
         // replaying identical bytes can only submit the same transaction hash
-        await this.client.sendTransaction(signed).catch(() => undefined);
+        const submitted = await this.client
+          .sendTransaction(signed)
+          .catch(() => undefined);
+        if (submitted && TransactionHash.toHexString(submitted) !== transaction)
+          throw new ServiceUnavailableException(
+            'The Testnet node returned an unexpected transaction hash',
+          );
       }
-      return state;
+      return pending;
     }
-    if (status.status !== 'finalized') return state;
+    if (status.status !== 'finalized') return pending;
     const summary = status.outcome.summary;
-    if (summary?.type !== 'accountTransaction') return state;
+    if (summary?.type !== 'accountTransaction') return pending;
     if (summary.transactionType === 'failed')
-      return { status: 'rejected', transaction: state.transaction };
+      return { status: 'rejected', transaction };
     if (
       summary.transactionType !== 'transferWithMemo' ||
       summary.sender.address !== job.buyer ||
@@ -209,7 +217,7 @@ export class ConcordiumPaymentService implements OnModuleDestroy {
         amount: offer.amount,
         payer: job.buyer,
         payTo: offer.payTo,
-        transaction: state.transaction,
+        transaction,
       },
     };
   }

@@ -121,7 +121,10 @@ export class ScreeningPaymentService {
       }
       if (job.state.status === 'pending') {
         const state = await this.concordium.confirm(job, job.state);
-        if (state.status !== 'pending') {
+        if (
+          state.status !== 'pending' ||
+          state.transaction !== job.state.transaction
+        ) {
           const updated = { ...job, state };
           if (!this.storage.updatePaymentJob(job, updated))
             return this.get(id, session);

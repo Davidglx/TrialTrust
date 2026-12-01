@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   AccountAddress,
   Cbor,
@@ -10,6 +11,13 @@ import {
 import type { PaymentRequirements } from '@x402/core/types';
 
 export abstract class PaymentTransactionHelpers {
+  public static hash(transaction: Transaction.Finalized): string {
+    // The node hashes the full block item, including the V1 transaction tag.
+    return createHash('sha256')
+      .update(Transaction.serializeBlockItem(transaction))
+      .digest('hex');
+  }
+
   public static build(
     jobId: string,
     requirements: PaymentRequirements,
