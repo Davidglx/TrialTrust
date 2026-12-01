@@ -166,18 +166,18 @@ export const SidebarRoot = styled.aside<{ $historyOpen: boolean }>`
     border: 0;
     border-radius: 5px;
     text-align: left;
-    color: #555e65;
+    color: #b74336;
     font-size: 14px;
     transition:
       background 140ms,
       color 140ms;
   }
   .disconnect-wallet:hover {
-    background: #f4f5f5;
-    color: #202326;
+    background: #fcf0ed;
+    color: #96372c;
   }
   .disconnect-wallet:focus-visible {
-    outline: 2px solid #6e8190;
+    outline: 2px solid #b74336;
     outline-offset: 2px;
   }
   @media (max-width: 850px) {
