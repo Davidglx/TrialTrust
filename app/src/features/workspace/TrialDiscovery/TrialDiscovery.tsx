@@ -1,6 +1,14 @@
 import { SelectField } from '../../../components/SelectField/SelectField';
 import { useState, type FormEvent } from 'react';
-import { Search, MapPin, ClipboardList, LoaderCircle, ExternalLink, Check } from 'lucide-react';
+import {
+  Search,
+  MapPin,
+  ClipboardList,
+  LoaderCircle,
+  ExternalLink,
+  Check,
+  ListOrdered,
+} from 'lucide-react';
 import type { RunInput } from '../../../types/api-run';
 import type { PatientRecord } from '../../../types/api-patient';
 import type { useTrialDiscovery } from '../../../hooks/workspace-hooks';
@@ -183,8 +191,21 @@ export function TrialDiscovery({
                 <>
                   <div className="results-heading">
                     <span>{discovery.trials.length} candidate trials</span>
-                    <small>Recruiting and not yet recruiting</small>
+                    {discovery.relevanceRanked ? (
+                      <small className="ranking-label">
+                        <ListOrdered size={14} aria-hidden="true" />
+                        Relevance-ranked
+                      </small>
+                    ) : (
+                      <small>Recruiting and not yet recruiting</small>
+                    )}
                   </div>
+                  {discovery.relevanceRanked && (
+                    <p className="ranking-note">
+                      Each result page is ordered by relevance to your search. Review the criteria
+                      before screening.
+                    </p>
+                  )}
                   <div className="trial-list">
                     {discovery.trials.map((trial) => (
                       <WorkspaceReveal key={trial.id}>
@@ -195,7 +216,7 @@ export function TrialDiscovery({
                                 type="checkbox"
                                 checked={discovery.selected.includes(trial.id)}
                                 onChange={() => discovery.toggle(trial.id)}
-                                disabled={locked || busy}
+                                disabled={locked || busy || trial.criteria.length > 80}
                                 aria-label={`Select ${trial.id}`}
                               />
                               <span className="trial-id">{trial.id}</span>
@@ -212,6 +233,13 @@ export function TrialDiscovery({
                             </Tag>
                           </div>
                           <h3>{trial.title}</h3>
+                          {trial.criteria.length > 80 && (
+                            <p className="screening-limit">
+                              Long protocol: {trial.criteria.length} criterion blocks. Automatic
+                              screening supports up to 80; review the full registry record with the
+                              study team.
+                            </p>
+                          )}
                           <p>{trial.conditions.join(' · ')}</p>
                           <Row>
                             {trial.sourceUrl && (

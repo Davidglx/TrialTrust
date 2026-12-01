@@ -11,3 +11,9 @@ __pycache__/
 
 # local backend patient records and signing keys
 agents/data/
+
+# local ML artifacts and public benchmark downloads
+ml-service/.cache/
+ml-service/.pytest_cache/
+ml-service/.ruff_cache/
+ml-service/benchmark-data/

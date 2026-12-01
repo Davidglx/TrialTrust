@@ -6,7 +6,7 @@ A clinical trial prescreening workspace with accountable agents.
 
 - `app/` contains the React, TypeScript, Vite, and styled-components website.
 - `agents/` contains the NestJS coordinator and screening backend, real trial retrieval, patient imports, signed reports, and tests. See [backend setup and API](agents/README.md).
-- `ml-service/` is reserved for the screening service.
+- `ml-service/` contains local BM25 and MedCPT retrieval, a trained relevance reranker, a FastAPI service, and a reproducible public-data benchmark. See [ML setup and evaluation](ml-service/README.md).
 - `smart-contracts/` is reserved for the Rust receipt contract.
 
 The interface uses self-hosted Geist and Inter Tight fonts, direction-aware page transitions and section entrances, and a pointer-responsive wire sculpture drawn in TypeScript. Text stays visible throughout navigation. Reduced-motion preferences disable section movement.
@@ -27,7 +27,7 @@ Run Vite with live source updates at http://localhost:5173. Switch between devel
 
 ```sh
 docker compose down
-docker compose -f compose.yaml -f compose.dev.yaml up --build
+docker compose -f docker-compose.yaml -f docker-compose.dev.yaml up --build
 ```
 
 Stop the containers with `docker compose down`.
@@ -100,3 +100,7 @@ In **Find trials**, choose **ClinicalTrials.gov** or **ISRCTN**. ISRCTN uses its
 **Run history** searches the 100 most recent runs by identifier, status, or date and filters completed, active, failed, and cancelled runs. Select up to 20 completed reports for one ZIP download: PDF reports, source JSON with activity, or both. Every archive includes a summary CSV. Source exports also include the saved patient sources. Export requests use the existing wallet-scoped APIs, run sequentially, and can be cancelled without creating a partial download. No screening calls or transactions are started by an export.
 
 PDF reports include a compact summary, linked study index, patient context, criterion findings, source quotes, and the review record. The source inspector highlights cited lines within the surrounding saved record instead of repeating an identical quote. Local PDF signature verification still applies to the signed source report, not to the PDF itself.
+
+## ML retrieval
+
+The Python service provides local keyword and biomedical semantic ranking and a small trained relevance reranker. The NestJS adapter can reorder ClinicalTrials.gov and ISRCTN candidate batches while retaining source snapshots. A fixed public-data benchmark compares the methods on held-out cases, with recorded limitations and confidence intervals. This ranking does not determine criterion satisfaction or final eligibility. See [ML setup, benchmark results and verification](ml-service/README.md).

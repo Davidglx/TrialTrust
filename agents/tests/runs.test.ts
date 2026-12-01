@@ -275,3 +275,53 @@ test('unexpected provider errors are sanitized in saved runs', async (t) => {
   assert.equal(r.runs.get(started.id).error?.code, 'RUN_FAILED');
   assert.ok(!JSON.stringify(r.runs.get(started.id)).includes('patient secret'));
 });
+
+test('automatic discovery skips oversized candidates and screens a complete supported protocol', async (t) => {
+  const r = rig(t);
+  r.registry.search = async (input) => {
+    assert.equal(input.pageSize, 20);
+    return {
+      trials: [
+        {
+          ...trial(),
+          id: 'long-protocol',
+          criteria: Array.from({ length: 81 }, (_, index) => ({
+            id: `long:${index}`,
+            kind: 'inclusion' as const,
+            text: `Requirement ${index}`,
+          })),
+        },
+        trial(),
+      ],
+      nextPageToken: null,
+    };
+  };
+  const started = r.runs.create({ patientId: r.patient.id, maxTrials: 1 });
+  await until(() => terminalStages.has(r.runs.get(started.id).stage));
+  const finished = r.runs.get(started.id);
+  assert.equal(finished.stage, 'completed');
+  assert.equal(finished.report?.trials.length, 1);
+  assert.equal(finished.report?.trials[0].id, trial().id);
+  assert.equal(r.calls(), 2);
+});
+test('automatic discovery reports when all matching protocols exceed the screening limit', async (t) => {
+  const r = rig(t);
+  r.registry.search = async () => ({
+    trials: [
+      {
+        ...trial(),
+        criteria: Array.from({ length: 81 }, (_, index) => ({
+          id: `long:${index}`,
+          kind: 'inclusion' as const,
+          text: `Requirement ${index}`,
+        })),
+      },
+    ],
+    nextPageToken: null,
+  });
+  const started = r.runs.create({ patientId: r.patient.id, maxTrials: 1 });
+  await until(() => terminalStages.has(r.runs.get(started.id).stage));
+  assert.equal(r.runs.get(started.id).stage, 'failed');
+  assert.equal(r.runs.get(started.id).error?.code, 'NO_SCREENABLE_TRIALS');
+  assert.equal(r.calls(), 1);
+});

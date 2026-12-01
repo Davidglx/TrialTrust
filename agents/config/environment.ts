@@ -16,6 +16,11 @@ const environmentSchema = z.object({
   API_ACCESS_TOKEN: z.string().default(''),
   CORS_ORIGIN: z.string().url().default('http://localhost:4180'),
   DATA_DIRECTORY: z.string().default('./data'),
+  ML_SERVICE_URL: z.string().default(''),
+  ML_SERVICE_TOKEN: z.string().default(''),
+  ML_RETRIEVAL_MODE: z
+    .enum(['bm25', 'semantic', 'hybrid', 'learned'])
+    .default('learned'),
   MAX_CONCURRENT_RUNS: z.coerce.number().int().min(1).max(4).default(1),
   MAX_QUEUED_RUNS: z.coerce.number().int().min(1).max(100).default(10),
 });
@@ -35,6 +40,26 @@ export function readEnvironment(input: NodeJS.ProcessEnv = process.env) {
   }
   if (value.API_ACCESS_TOKEN && value.API_ACCESS_TOKEN.length < 32) {
     throw new Error('API_ACCESS_TOKEN must contain at least 32 characters');
+  }
+  if (value.ML_SERVICE_URL) {
+    let url: URL;
+    try {
+      url = new URL(value.ML_SERVICE_URL);
+    } catch {
+      throw new Error('Invalid ML service URL');
+    }
+    if (
+      url.protocol !== 'http:' ||
+      !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      url.pathname !== '/'
+    ) {
+      throw new Error('ML service URL must be a loopback HTTP origin');
+    }
+    value.ML_SERVICE_URL = url.origin;
   }
   return { ...value, DATA_DIRECTORY: resolve(value.DATA_DIRECTORY) };
 }

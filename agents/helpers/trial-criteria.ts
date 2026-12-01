@@ -1,9 +1,10 @@
+import { AgentError } from './run-errors.js';
 import { BadRequestException } from '@nestjs/common';
 import type { TrialCriterion, TrialSnapshot } from '../types/trial.js';
 import type { ProvidedTrial } from '../modules/trials/dto/provided-trial.dto.js';
 import { CanonicalJsonHelpers } from './canonical-json.js';
 export abstract class TrialCriteriaHelpers {
-  public static splitCriteria(text: string): TrialCriterion[] {
+  public static parseCriteria(text: string): TrialCriterion[] {
     let kind: TrialCriterion['kind'] = 'unspecified';
     const criteria: TrialCriterion[] = [];
     for (const raw of text.split(/\r?\n/)) {
@@ -34,11 +35,22 @@ export abstract class TrialCriteriaHelpers {
     }
     if (!criteria.length)
       throw new BadRequestException('Trial eligibility criteria are missing');
+    return criteria;
+  }
+  public static splitCriteria(text: string): TrialCriterion[] {
+    const criteria = TrialCriteriaHelpers.parseCriteria(text);
     if (criteria.length > 80)
       throw new BadRequestException(
         'Trial exceeds 80 criterion blocks; split the protocol before screening',
       );
     return criteria;
+  }
+  public static assertScreenable(trial: TrialSnapshot): void {
+    if (!trial.criteria.length || trial.criteria.length > 80)
+      throw new AgentError(
+        'TRIAL_SCREENING_LIMIT',
+        `This study has ${trial.criteria.length} criterion blocks. Automatic screening supports 1 to 80; review the full protocol with the study team.`,
+      );
   }
   public static providedTrial(input: ProvidedTrial): TrialSnapshot {
     const snapshot = {

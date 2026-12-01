@@ -259,6 +259,7 @@ export function useTrialDiscovery(client: AgentClient) {
   const [condition, setCondition] = useState('');
   const [location, setLocation] = useState('');
   const [trials, setTrials] = useState<TrialSnapshot[]>([]);
+  const [relevanceRanked, setRelevanceRanked] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [nextPage, setNextPage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -301,6 +302,10 @@ export function useTrialDiscovery(client: AgentClient) {
         ).values(),
       ]);
       if (!more) setSelected([]);
+      setRelevanceRanked((current) => {
+        if (more && !result.trials.length) return current;
+        return result.retrieval?.scope === 'supplied_candidates' && (!more || current);
+      });
       setNextPage(result.nextPageToken);
       setSearched(true);
     } catch (failure) {
@@ -318,6 +323,8 @@ export function useTrialDiscovery(client: AgentClient) {
     active.current = null;
     updateRegistry(value);
     setTrials([]);
+    setRelevanceRanked(false);
+    lastQuery.current = null;
     setSelected([]);
     setNextPage(null);
     setSearched(false);
@@ -341,6 +348,8 @@ export function useTrialDiscovery(client: AgentClient) {
     setCondition(nextCondition);
     setLocation('');
     setTrials([]);
+    setRelevanceRanked(false);
+    lastQuery.current = null;
     setSelected([]);
     setNextPage(null);
     setSearched(false);
@@ -356,6 +365,7 @@ export function useTrialDiscovery(client: AgentClient) {
     setLocation,
     trials,
     selected,
+    relevanceRanked,
     nextPage,
     busy,
     searched,

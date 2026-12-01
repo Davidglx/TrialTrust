@@ -1,10 +1,12 @@
 import {
   BadRequestException,
   Injectable,
+  Optional,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { RetrievalService } from '../retrieval/retrieval.service.js';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { CanonicalJsonHelpers } from '../../helpers/canonical-json.js';
 import { TrialCriteriaHelpers } from '../../helpers/trial-criteria.js';
@@ -33,11 +35,17 @@ const studySchema = z.object({
 });
 @Injectable()
 export class TrialsService {
+  constructor(@Optional() private readonly retrieval?: RetrievalService) {}
   async search(
     input: TrialSearch,
     signal?: AbortSignal,
   ): Promise<TrialSearchResult> {
-    if (input.registry === 'isrctn') return this.searchIsrctn(input, signal);
+    if (input.registry === 'isrctn') {
+      const result = await this.searchIsrctn(input, signal);
+      return this.retrieval
+        ? this.retrieval.rank(input.condition, result, signal)
+        : result;
+    }
     const query = new URLSearchParams({
       'query.cond': input.condition,
       'filter.overallStatus': 'RECRUITING,NOT_YET_RECRUITING',
@@ -56,10 +64,13 @@ export class TrialsService {
       throw new ServiceUnavailableException(
         'Trial registry returned an invalid response',
       );
-    return {
+    const result = {
       trials: data.data.studies.map((study) => this.normalize(study)),
       nextPageToken: data.data.nextPageToken ?? null,
     };
+    return this.retrieval
+      ? this.retrieval.rank(input.condition, result, signal)
+      : result;
   }
   async get(id: string, signal?: AbortSignal): Promise<TrialSnapshot> {
     if (/^ISRCTN\d{8}$/.test(id)) {
@@ -107,7 +118,7 @@ export class TrialsService {
       conditions: conditionsModule?.conditions ?? [],
       status: status.overallStatus,
       eligibilityText,
-      criteria: TrialCriteriaHelpers.splitCriteria(eligibilityText),
+      criteria: TrialCriteriaHelpers.parseCriteria(eligibilityText),
       source: 'clinicaltrials.gov' as const,
       sourceUrl: `https://clinicaltrials.gov/study/${id.nctId}`,
       retrievedAt: new Date().toISOString(),
@@ -192,7 +203,7 @@ export class TrialsService {
       conditions: main.hc_freetext ? [main.hc_freetext] : [],
       status: main.recruitment_status.toUpperCase().replace(/ /g, '_'),
       eligibilityText,
-      criteria: TrialCriteriaHelpers.splitCriteria(eligibilityText),
+      criteria: TrialCriteriaHelpers.parseCriteria(eligibilityText),
       source: 'isrctn' as const,
       sourceUrl: `https://www.isrctn.com/${main.trial_id}`,
       retrievedAt: new Date().toISOString(),
