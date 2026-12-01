@@ -38,7 +38,7 @@ ML_SERVICE_TOKEN=
 
 A blank `ML_SERVICE_URL` retains registry ordering. Both ClinicalTrials.gov and ISRCTN searches use the adapter when enabled, including coordinator discovery. Only the search condition and public candidate trial text are sent to the loopback service; patient source records are not part of this adapter request. The service URL must be a loopback HTTP origin. When setting `ML_SERVICE_TOKEN`, use the same server-only value in both services; the Docker profile reads it from the shell environment.
 
-The adapter validates mode, candidate digest, exact identifier coverage, ordered ranks, and finite scores. It preserves original signed snapshot contents and registry page tokens. Each page is ranked independently; pagination is not a globally ranked collection. Ranking failures are explicit, and screening cancellation aborts the adapter request. Local backend restarts invalidate wallet sessions, so reconnect afterward.
+The adapter validates mode, candidate digest, exact identifier coverage, ordered ranks, and finite scores. It preserves original signed snapshot contents and registry page tokens. Each page is ranked independently; pagination is not a globally ranked collection. The workspace shows “Relevance-ranked” only when the returned results carry ranking metadata. It preserves the backend order and clears the indicator when switching registries or resetting the search. Ranking failures are explicit, and screening cancellation aborts the adapter request. Local backend restarts invalidate wallet sessions, so reconnect afterward.
 
 ## HTTP contract
 

@@ -87,6 +87,34 @@ describe('connected screening workspace', () => {
       'true',
     );
   });
+  it('renders the backend relevance order and provenance in the main trial search', async () => {
+    const user = userEvent.setup();
+    const rankedFirst = { ...trial, id: 'NCT87654321', title: 'Relevance-ranked metabolic study' };
+    vi.mocked(client.trials.search).mockResolvedValue({
+      trials: [rankedFirst, trial],
+      nextPageToken: null,
+      retrieval: {
+        mode: 'learned',
+        corpusDigest: 'a'.repeat(64),
+        modelRevisions: {},
+        scope: 'supplied_candidates',
+      },
+    });
+    render(<WorkspaceApp />);
+    await saveSample(user);
+    expect(screen.queryByText('Relevance-ranked')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Search trials' }));
+    expect(await screen.findByText('Relevance-ranked')).toBeTruthy();
+    expect(screen.getByText(/Each result page is ordered by relevance/)).toBeTruthy();
+    expect(
+      within(screen.getByRole('main'))
+        .getAllByRole('heading', { level: 3 })
+        .map((item) => item.textContent),
+    ).toEqual([rankedFirst.title, trial.title]);
+    await user.click(screen.getByRole('combobox', { name: 'Study registry' }));
+    await user.click(screen.getByRole('option', { name: 'ISRCTN' }));
+    expect(screen.queryByText('Relevance-ranked')).toBeNull();
+  });
   it('searches ISRCTN and carries its registry into coordinator discovery', async () => {
     const user = userEvent.setup();
     render(<WorkspaceApp />);
@@ -99,9 +127,19 @@ describe('connected screening workspace', () => {
       source: 'isrctn' as const,
       sourceUrl: 'https://www.isrctn.com/ISRCTN12345678',
     };
-    vi.mocked(client.trials.search).mockResolvedValue({ trials: [study], nextPageToken: null });
+    vi.mocked(client.trials.search).mockResolvedValue({
+      trials: [study],
+      nextPageToken: null,
+      retrieval: {
+        mode: 'learned',
+        corpusDigest: 'a'.repeat(64),
+        modelRevisions: {},
+        scope: 'supplied_candidates',
+      },
+    });
     await user.click(screen.getByRole('button', { name: 'Search trials' }));
     expect(await screen.findByText(study.id)).toBeTruthy();
+    expect(screen.getByText('Relevance-ranked')).toBeTruthy();
     expect(client.trials.search).toHaveBeenCalledWith(
       expect.objectContaining({ registry: 'isrctn' }),
       expect.any(AbortSignal),

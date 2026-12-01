@@ -1,6 +1,14 @@
 import { SelectField } from '../../../components/SelectField/SelectField';
 import { useState, type FormEvent } from 'react';
-import { Search, MapPin, ClipboardList, LoaderCircle, ExternalLink, Check } from 'lucide-react';
+import {
+  Search,
+  MapPin,
+  ClipboardList,
+  LoaderCircle,
+  ExternalLink,
+  Check,
+  ListOrdered,
+} from 'lucide-react';
 import type { RunInput } from '../../../types/api-run';
 import type { PatientRecord } from '../../../types/api-patient';
 import type { useTrialDiscovery } from '../../../hooks/workspace-hooks';
@@ -183,8 +191,21 @@ export function TrialDiscovery({
                 <>
                   <div className="results-heading">
                     <span>{discovery.trials.length} candidate trials</span>
-                    <small>Recruiting and not yet recruiting</small>
+                    {discovery.relevanceRanked ? (
+                      <small className="ranking-label">
+                        <ListOrdered size={14} aria-hidden="true" />
+                        Relevance-ranked
+                      </small>
+                    ) : (
+                      <small>Recruiting and not yet recruiting</small>
+                    )}
                   </div>
+                  {discovery.relevanceRanked && (
+                    <p className="ranking-note">
+                      Each result page is ordered by relevance to your search. Review the criteria
+                      before screening.
+                    </p>
+                  )}
                   <div className="trial-list">
                     {discovery.trials.map((trial) => (
                       <WorkspaceReveal key={trial.id}>

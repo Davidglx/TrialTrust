@@ -12,6 +12,7 @@ export const DiscoveryRoot = styled.div`
   }
   .results-heading {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
@@ -21,6 +22,21 @@ export const DiscoveryRoot = styled.div`
   }
   .results-heading small {
     font-size: 12px;
+    color: #6c757d;
+  }
+  .results-heading .ranking-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    background: #eef2f4;
+    color: #4f6675;
+  }
+  .ranking-note {
+    margin: 0 0 14px;
+    font-size: 12px;
+    line-height: 1.7;
     color: #6c757d;
   }
   .trial-list {

@@ -155,6 +155,64 @@ describe('trial discovery hook', () => {
     expect(result.current.condition).toBe('Oncology');
     expect(result.current.selected).toEqual([]);
   });
+  it('shows relevance provenance only for ranked result pages and clears it on reset or registry changes', async () => {
+    const client = fakeClient();
+    const { result } = renderHook(() => useTrialDiscovery(client));
+    const retrieval = {
+      mode: 'learned' as const,
+      corpusDigest: 'a'.repeat(64),
+      modelRevisions: {},
+      scope: 'supplied_candidates' as const,
+    };
+    act(() => result.current.setCondition('Asthma'));
+    vi.mocked(client.trials.search).mockResolvedValueOnce({
+      trials: [trial],
+      nextPageToken: 'page-two',
+      retrieval,
+    });
+    await act(async () => {
+      await result.current.search();
+    });
+    expect(result.current.relevanceRanked).toBe(true);
+    vi.mocked(client.trials.search).mockResolvedValueOnce({
+      trials: [],
+      nextPageToken: 'page-three',
+    });
+    await act(async () => {
+      await result.current.search(true);
+    });
+    expect(result.current.relevanceRanked).toBe(true);
+    vi.mocked(client.trials.search).mockResolvedValueOnce({
+      trials: [{ ...trial, id: 'NCT87654321' }],
+      nextPageToken: null,
+    });
+    await act(async () => {
+      await result.current.search(true);
+    });
+    expect(result.current.relevanceRanked).toBe(false);
+    vi.mocked(client.trials.search).mockResolvedValueOnce({
+      trials: [trial],
+      nextPageToken: null,
+      retrieval,
+    });
+    await act(async () => {
+      await result.current.search();
+    });
+    expect(result.current.relevanceRanked).toBe(true);
+    act(() => result.current.setRegistry('isrctn'));
+    expect(result.current.relevanceRanked).toBe(false);
+    vi.mocked(client.trials.search).mockResolvedValueOnce({
+      trials: [trial],
+      nextPageToken: null,
+      retrieval,
+    });
+    await act(async () => {
+      await result.current.search();
+    });
+    expect(result.current.relevanceRanked).toBe(true);
+    act(() => result.current.reset());
+    expect(result.current.relevanceRanked).toBe(false);
+  });
   it('keeps search errors visible and aborts stale search results', async () => {
     const client = fakeClient();
     const { result } = renderHook(() => useTrialDiscovery(client));
