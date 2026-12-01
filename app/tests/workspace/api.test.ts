@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
-import { AgentApiError, createAgentClient } from '../../src/helpers/agent-api';
+import { AgentApiError, AgentHelpers } from '../../src/helpers/agent-helpers';
 import {
   completedRun,
   event,
@@ -27,7 +27,7 @@ describe('agent API client', () => {
                 : patient,
       );
     });
-    const client = createAgentClient({
+    const client = AgentHelpers.createAgentClient({
       baseUrl: 'http://backend/api/',
       getToken: () => ' opaque-token ',
       fetch: transport,
@@ -59,7 +59,7 @@ describe('agent API client', () => {
   });
   it('creates runs once and sends no authorization header when no token is configured', async () => {
     const transport = vi.fn<typeof fetch>(async () => Response.json(queuedRun()));
-    const client = createAgentClient({ fetch: transport });
+    const client = AgentHelpers.createAgentClient({ fetch: transport });
     await client.runs.create({ patientId, maxTrials: 1 });
     expect(transport).toHaveBeenCalledTimes(1);
     expect(JSON.parse(transport.mock.calls[0][1]?.body as string).maxTrials).toBe(1);
@@ -67,7 +67,7 @@ describe('agent API client', () => {
   });
   it('surfaces safe backend errors, authentication failures, HTML responses and network errors', async () => {
     const transport = vi.fn<typeof fetch>();
-    const client = createAgentClient({ fetch: transport });
+    const client = AgentHelpers.createAgentClient({ fetch: transport });
     transport.mockResolvedValueOnce(Response.json({ message: 'Queue is full' }, { status: 503 }));
     await expect(client.health()).rejects.toThrow('Queue is full');
     transport.mockResolvedValueOnce(new Response('', { status: 401 }));
@@ -93,7 +93,7 @@ describe('agent API client', () => {
           headers: { 'Content-Type': 'text/event-stream' },
         }),
     );
-    const client = createAgentClient({ fetch: transport, getToken: () => 'token' });
+    const client = AgentHelpers.createAgentClient({ fetch: transport, getToken: () => 'token' });
     const callback = vi.fn();
     await client.runs.events(runId, 3, callback, new AbortController().signal);
     expect(new Headers(transport.mock.calls[0][1]?.headers).get('Last-Event-ID')).toBe('3');

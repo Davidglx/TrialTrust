@@ -2,15 +2,13 @@ import { useEffect, useState } from 'react';
 import { Check, CircleAlert, Download, FileCheck2, ShieldCheck, ExternalLink } from 'lucide-react';
 import type { AgentRun, FindingStatus } from '../../../types/api-run';
 import type { EvidenceReference, PatientRecord } from '../../../types/api-patient';
-import { verifyReportSignature } from '../../../helpers/report-integrity';
-import { downloadAgentReport } from '../../../helpers/download-agent-report';
-import { reportCitations, formatEvidenceText } from '../../../helpers/report-evidence';
+import { ReportHelpers } from '../../../helpers/report-helpers';
 import { EvidenceCitation } from '../EvidenceCitation/EvidenceCitation';
 import { EvidenceFlowGraph } from '../EvidenceFlowGraph/EvidenceFlowGraph';
 import { EvidenceChart } from '../EvidenceChart/EvidenceChart';
 import { WorkspaceReveal } from '../WorkspaceReveal/WorkspaceReveal';
 import { motion } from 'motion/react';
-import { formatRunTime } from '../../../helpers/agent-progress';
+import { AgentHelpers } from '../../../helpers/agent-helpers';
 import { SourceDialog } from '../SourceDialog/SourceDialog';
 import { Disclosure } from '../Disclosure/Disclosure';
 import {
@@ -46,7 +44,7 @@ export function EvidenceReport({
   useEffect(() => {
     let mounted = true;
     if (report && receipt)
-      void verifyReportSignature({ report, receipt }).then((valid) => {
+      void ReportHelpers.verifyReportSignature({ report, receipt }).then((valid) => {
         if (mounted) setVerification(valid ? 'valid' : 'invalid');
       });
     return () => {
@@ -63,13 +61,13 @@ export function EvidenceReport({
         </EmptyState>
       </Panel>
     );
-  const citations = reportCitations(report, patient);
+  const citations = ReportHelpers.reportCitations(report, patient);
   async function download() {
     if (downloading) return;
     setDownloading(true);
     setDownloadError('');
     try {
-      await downloadAgentReport({ report: report!, receipt: receipt! }, patient);
+      await ReportHelpers.downloadAgentReport({ report: report!, receipt: receipt! }, patient);
     } catch {
       setDownloadError('The PDF could not be prepared. Please try again.');
     } finally {
@@ -86,7 +84,7 @@ export function EvidenceReport({
         <div>
           <h2>Screening summary</h2>
           <p>
-            {formatRunTime(report.createdAt)} · {report.trials.length} trial
+            {AgentHelpers.formatRunTime(report.createdAt)} · {report.trials.length} trial
             {report.trials.length !== 1 ? 's' : ''} ·{' '}
             {report.provenance === 'synthetic' ? 'Synthetic record' : 'Real patient record'}
           </p>
@@ -149,7 +147,7 @@ export function EvidenceReport({
                     </a>
                   )}
                 </Row>
-                <h3>{formatEvidenceText(trial?.title ?? result.trialId)}</h3>
+                <h3>{ReportHelpers.formatEvidenceText(trial?.title ?? result.trialId)}</h3>
                 <span>
                   {findings.length} of {result.findings.length} findings shown
                 </span>
@@ -184,8 +182,12 @@ export function EvidenceReport({
                                 ? 'INCLUSION REQUIREMENT'
                                 : 'TRIAL REQUIREMENT'}
                           </div>
-                          <h4>{formatEvidenceText(criterion?.text ?? finding.criterionId)}</h4>
-                          <p>{formatEvidenceText(finding.explanation, citations)}</p>
+                          <h4>
+                            {ReportHelpers.formatEvidenceText(
+                              criterion?.text ?? finding.criterionId,
+                            )}
+                          </h4>
+                          <p>{ReportHelpers.formatEvidenceText(finding.explanation, citations)}</p>
                         </div>
                         <Tag
                           $tone={
@@ -218,7 +220,9 @@ export function EvidenceReport({
                             <strong>Still needed</strong>
                             <ul>
                               {finding.missingInformation.map((question, n) => (
-                                <li key={n}>{formatEvidenceText(question, citations)}</li>
+                                <li key={n}>
+                                  {ReportHelpers.formatEvidenceText(question, citations)}
+                                </li>
                               ))}
                             </ul>
                           </div>
@@ -232,7 +236,7 @@ export function EvidenceReport({
               )}
               {trial && (
                 <Disclosure label="Full protocol criteria">
-                  {formatEvidenceText(trial.eligibilityText)}
+                  {ReportHelpers.formatEvidenceText(trial.eligibilityText)}
                 </Disclosure>
               )}
             </Panel>

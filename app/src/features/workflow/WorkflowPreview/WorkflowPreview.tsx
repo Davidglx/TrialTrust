@@ -1,4 +1,5 @@
-import { downloadScreeningReport } from '../../../helpers/download-screening-report';
+import { WorkflowHelpers } from '../../../helpers/workflow-helpers';
+import { ReportHelpers } from '../../../helpers/report-helpers';
 import type { CaseId } from '../../../types/workflow';
 import { WorkflowRoot } from './WorkflowPreview.styles';
 import { useEffect, useRef } from 'react';
@@ -10,8 +11,7 @@ import { AgentActivity } from '../AgentActivity/AgentActivity';
 import { WorkflowGraph } from '../WorkflowGraph/WorkflowGraph';
 import { WorkspaceSidebar } from '../WorkspaceSidebar/WorkspaceSidebar';
 import { ScreeningFindings } from '../ScreeningFindings/ScreeningFindings';
-import { useWorkflowPreview } from '../useWorkflowPreview';
-import { sampleCases } from '../workflow-data';
+import { useWorkflowPreview } from '../../../hooks/workflow-hooks';
 
 export function WorkflowPreview({
   caseId: selectedCase,
@@ -38,7 +38,7 @@ export function WorkflowPreview({
     togglePause,
     reset,
   } = useWorkflowPreview(selectedCase, onCaseChange);
-  const sample = sampleCases[caseId];
+  const sample = WorkflowHelpers.sampleCases[caseId];
   const workspaceRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = workspaceRef.current;
@@ -57,9 +57,8 @@ export function WorkflowPreview({
     return () => observer.disconnect();
   }, [start, reset]);
   function downloadExample() {
-    downloadScreeningReport(caseId, sample);
+    ReportHelpers.downloadScreeningReport(caseId, sample);
   }
-
   return (
     <WorkflowRoot
       className="workflow-section container"

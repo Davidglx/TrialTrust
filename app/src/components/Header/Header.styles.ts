@@ -1,4 +1,22 @@
-import styled from 'styled-components';
+import styled, { css } from 'styled-components';
+
+export const headerFrame = css`
+  width: min(1400px, calc(100% - 80px));
+  min-height: 100px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+  @media (max-width: 900px) {
+    width: calc(100% - 48px);
+    min-height: 85px;
+  }
+  @media (max-width: 600px) {
+    width: calc(100% - 40px);
+    min-height: 78px;
+  }
+`;
 
 export const HeaderRoot = styled.header`
   &.site-header {
@@ -6,13 +24,7 @@ export const HeaderRoot = styled.header`
     z-index: 20;
   }
   & .header-inner {
-    width: min(1400px, calc(100% - 80px));
-    min-height: 100px;
-    margin-inline: auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 30px;
+    ${headerFrame}
     border-bottom: 1px solid var(--line);
   }
   & .navigation {
@@ -52,21 +64,9 @@ export const HeaderRoot = styled.header`
     padding: 8px;
   }
   @media (max-width: 900px) {
-    & .header-inner {
-      width: calc(100% - 48px);
-      min-height: 85px;
-    }
-  }
-  @media (max-width: 900px) {
     & .navigation {
       gap: 25px;
       font-size: 12px;
-    }
-  }
-  @media (max-width: 600px) {
-    & .header-inner {
-      width: calc(100% - 40px);
-      min-height: 78px;
     }
   }
   @media (max-width: 600px) {

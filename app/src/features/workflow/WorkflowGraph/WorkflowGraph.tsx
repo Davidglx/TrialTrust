@@ -11,9 +11,8 @@ import {
   ListChecks,
   FileCheck2,
 } from 'lucide-react';
-import { steps } from '../workflow-data';
-import { STAGE_MS } from '../../../helpers/workflow-timeline';
 
+import { WorkflowHelpers } from '../../../helpers/workflow-helpers';
 const icons = [Search, Fingerprint, ListChecks, FileCheck2];
 export function WorkflowGraph({
   selectedIndex,
@@ -35,9 +34,12 @@ export function WorkflowGraph({
       <div className="pipeline-label">Workflow</div>
       <div className="pipeline-scroll">
         <div className="pipeline-graph">
-          {steps.map((step, index) => {
+          {WorkflowHelpers.steps.map((step, index) => {
             const Icon = icons[index];
-            const progress = Math.min(1, Math.max(0, (elapsed - index * STAGE_MS) / STAGE_MS));
+            const progress = Math.min(
+              1,
+              Math.max(0, (elapsed - index * WorkflowHelpers.STAGE_MS) / WorkflowHelpers.STAGE_MS),
+            );
             const done = progress === 1;
             const active = busy && index === activeIndex;
             const state = done
@@ -80,7 +82,7 @@ export function WorkflowGraph({
                   </span>
                 </button>
                 <span className="pipeline-actor">{index < 2 ? 'Coordinator' : 'Specialist'}</span>
-                {index < steps.length - 1 && (
+                {index < WorkflowHelpers.steps.length - 1 && (
                   <svg className="pipeline-edge" viewBox="0 0 24 16" aria-hidden="true">
                     <path d="M0 8H24" className="pipeline-track" />
                     {(done || active) && (

@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { Search, MapPin, ClipboardList, LoaderCircle, ExternalLink, Check } from 'lucide-react';
 import type { RunInput } from '../../../types/api-run';
 import type { PatientRecord } from '../../../types/api-patient';
-import type { useTrialDiscovery } from '../hooks/useTrialDiscovery';
-import { handleTabNavigation } from '../../../helpers/tab-navigation';
+import type { useTrialDiscovery } from '../../../hooks/workspace-hooks';
+import { NavigationHelpers } from '../../../helpers/navigation-helpers';
 import { TrialCountSelect } from '../TrialCountSelect/TrialCountSelect';
 import { WorkspaceReveal } from '../WorkspaceReveal/WorkspaceReveal';
 import { Disclosure } from '../Disclosure/Disclosure';
@@ -46,7 +46,7 @@ export function TrialDiscovery({
       setProblem('Add a protocol title and eligibility criteria.');
       return;
     }
-    if (protocol.length > 30_000) {
+    if (protocol.length > 30000) {
       setProblem('Protocol text must be under 30,000 characters.');
       return;
     }
@@ -83,7 +83,11 @@ export function TrialDiscovery({
           </Row>
           <p>Search the live registry or bring a study protocol of your own.</p>
         </PanelTitle>
-        <Tabs onKeyDown={handleTabNavigation} role="tablist" aria-label="Trial source">
+        <Tabs
+          onKeyDown={NavigationHelpers.handleTabNavigation}
+          role="tablist"
+          aria-label="Trial source"
+        >
           <button
             role="tab"
             tabIndex={mode === 'registry' ? 0 : -1}
@@ -281,7 +285,7 @@ export function TrialDiscovery({
                     value={protocol}
                     onChange={(event) => setProtocol(event.target.value)}
                     placeholder={'Inclusion criteria:\n…\n\nExclusion criteria:\n…'}
-                    maxLength={30_001}
+                    maxLength={30001}
                     disabled={busy || locked}
                   />
                   <small>

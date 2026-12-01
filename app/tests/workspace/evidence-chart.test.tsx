@@ -3,12 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EvidenceChart } from '../../src/features/workspace/EvidenceChart/EvidenceChart';
 import { AnimatedCount } from '../../src/features/workspace/AnimatedCount/AnimatedCount';
-import {
-  evidenceAxisMaximum,
-  evidencePercentage,
-  trialEvidenceRows,
-} from '../../src/helpers/evidence-chart';
-import { evidenceTooltipPosition } from '../../src/helpers/evidence-tooltip';
+import { EvidenceHelpers } from '../../src/helpers/evidence-helpers';
 import { completedRun } from './fixtures';
 const preferences = vi.hoisted(() => ({ reduced: true, visible: true }));
 vi.mock('motion/react', async (original) => ({
@@ -20,7 +15,6 @@ afterEach(() => {
   preferences.reduced = true;
   preferences.visible = true;
 });
-
 describe('evidence chart data and interaction', () => {
   it('uses one count scale across studies and safely handles missing studies and empty results', () => {
     const report = completedRun().report!;
@@ -30,13 +24,13 @@ describe('evidence chart data and interaction', () => {
       findings: Array.from({ length: 13 }, () => report.results[0].findings[0]),
     });
     const original = JSON.stringify(report);
-    const rows = trialEvidenceRows(report);
+    const rows = EvidenceHelpers.trialEvidenceRows(report);
     expect(rows[1].title).toBe('missing-study');
     expect(rows.map((row) => row.counts.total)).toEqual([3, 13]);
-    expect(evidenceAxisMaximum(rows)).toBe(15);
-    expect(evidenceAxisMaximum([])).toBe(5);
-    expect(evidencePercentage(1, 3)).toBe(33);
-    expect(evidencePercentage(0, 0)).toBe(0);
+    expect(EvidenceHelpers.evidenceAxisMaximum(rows)).toBe(15);
+    expect(EvidenceHelpers.evidenceAxisMaximum([])).toBe(5);
+    expect(EvidenceHelpers.evidencePercentage(1, 3)).toBe(33);
+    expect(EvidenceHelpers.evidencePercentage(0, 0)).toBe(0);
     expect(JSON.stringify(report)).toBe(original);
   });
   it('exposes hover details and supports Enter and Space on a status control', async () => {
@@ -140,7 +134,7 @@ describe('evidence chart data and interaction', () => {
   });
   it('keeps tooltip placement inside the viewport and flips below a segment near the top', () => {
     expect(
-      evidenceTooltipPosition(
+      EvidenceHelpers.evidenceTooltipPosition(
         { left: 500, right: 600, top: 300, bottom: 330 },
         280,
         150,
@@ -149,13 +143,31 @@ describe('evidence chart data and interaction', () => {
       ),
     ).toEqual({ left: 410, top: 140 });
     expect(
-      evidenceTooltipPosition({ left: 0, right: 20, top: 20, bottom: 50 }, 280, 150, 400, 800),
+      EvidenceHelpers.evidenceTooltipPosition(
+        { left: 0, right: 20, top: 20, bottom: 50 },
+        280,
+        150,
+        400,
+        800,
+      ),
     ).toEqual({ left: 12, top: 60 });
     expect(
-      evidenceTooltipPosition({ left: 390, right: 400, top: 20, bottom: 50 }, 280, 150, 400, 180),
+      EvidenceHelpers.evidenceTooltipPosition(
+        { left: 390, right: 400, top: 20, bottom: 50 },
+        280,
+        150,
+        400,
+        180,
+      ),
     ).toEqual({ left: 108, top: 18 });
     expect(
-      evidenceTooltipPosition({ left: 0, right: 0, top: 0, bottom: 0 }, 280, 150, 280, 150),
+      EvidenceHelpers.evidenceTooltipPosition(
+        { left: 0, right: 0, top: 0, bottom: 0 },
+        280,
+        150,
+        280,
+        150,
+      ),
     ).toEqual({ left: 12, top: 12 });
   });
   it('renders zero-length data without invalid geometry or invented findings', () => {
@@ -169,7 +181,6 @@ describe('evidence chart data and interaction', () => {
     expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
   });
 });
-
 describe('animated report totals', () => {
   it('shows exact totals immediately when reduced motion is enabled and updates the value', () => {
     const { rerender } = render(<AnimatedCount value={48} />);

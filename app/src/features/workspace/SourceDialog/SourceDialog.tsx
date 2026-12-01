@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { useModalDialog } from '../hooks/useModalDialog';
+import { useModalDialog } from '../../../hooks/dialog-hooks';
 import { X, FileText } from 'lucide-react';
 import type { EvidenceReference, PatientSource } from '../../../types/api-patient';
 import { QuietButton, Tag } from '../WorkspaceUI/WorkspaceUI.styles';

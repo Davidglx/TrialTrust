@@ -3,11 +3,8 @@ import { ActivityRoot } from './AgentActivity.styles';
 import { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, ChevronRight, Circle, LoaderCircle, Pause } from 'lucide-react';
-import { activityStages } from '../activity-data';
-import { steps } from '../workflow-data';
-import { ACTIONS_PER_STAGE } from '../../../helpers/workflow-timeline';
-import { jobLogs } from '../../../helpers/workflow-logs';
 
+import { WorkflowHelpers } from '../../../helpers/workflow-helpers';
 export function AgentActivity({
   selectedIndex,
   activeIndex,
@@ -28,10 +25,10 @@ export function AgentActivity({
   onSelect: (index: number) => void;
 }) {
   const reduce = useReducedMotion();
-  const current = activityStages[selectedIndex];
+  const current = WorkflowHelpers.activityStages[selectedIndex];
   const busy = status === 'running' || status === 'paused';
   const activeStage = busy && selectedIndex === activeIndex;
-  const jobDone = completedActions >= (selectedIndex + 1) * ACTIONS_PER_STAGE;
+  const jobDone = completedActions >= (selectedIndex + 1) * WorkflowHelpers.ACTIONS_PER_STAGE;
   const [disclosures, setDisclosures] = useState<Record<string, boolean>>({});
   const state = jobDone
     ? 'Completed'
@@ -44,7 +41,7 @@ export function AgentActivity({
     <ActivityRoot className="agent-activity" aria-label="Job execution log">
       <header className="activity-heading">
         <div>
-          <h4>{steps[selectedIndex].title}</h4>
+          <h4>{WorkflowHelpers.steps[selectedIndex].title}</h4>
           <span>{current.actor}</span>
         </div>
         {busy && selectedIndex !== activeIndex && (
@@ -68,11 +65,12 @@ export function AgentActivity({
           <p className="job-description">{current.summary}</p>
           <div className="execution-steps">
             {current.events.map((event, index) => {
-              const done = completedActions > selectedIndex * ACTIONS_PER_STAGE + index;
+              const done =
+                completedActions > selectedIndex * WorkflowHelpers.ACTIONS_PER_STAGE + index;
               const active = activeStage && index === eventIndex;
               const id = `${caseId}-${selectedIndex}-${index}`;
               const open = disclosures[id] ?? (active || (jobDone && index === 2));
-              const lines = jobLogs(selectedIndex, index, caseId);
+              const lines = WorkflowHelpers.jobLogs(selectedIndex, index, caseId);
               const visible = done
                 ? lines.length
                 : active

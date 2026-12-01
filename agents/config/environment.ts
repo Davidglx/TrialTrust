@@ -7,6 +7,12 @@ const environmentSchema = z.object({
   ANTHROPIC_API_KEY: z.string().default(''),
   ANTHROPIC_MODEL: z.string().default('claude-haiku-5-5'),
   ANTHROPIC_WORKSPACE_ID: z.string().default(''),
+  WALLET_AUTH_ENABLED: z.enum(['true', 'false']).default('true'),
+  WALLET_ALLOWED_ORIGINS: z
+    .string()
+    .default(
+      'http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:4180',
+    ),
   API_ACCESS_TOKEN: z.string().default(''),
   CORS_ORIGIN: z.string().url().default('http://localhost:4180'),
   DATA_DIRECTORY: z.string().default('./data'),

@@ -21,7 +21,13 @@ export function configureApplication(app: INestApplication): void {
   app.use(helmet());
   app.use(json({ limit: '1mb' }));
   app.enableCors({
-    origin: environment.CORS_ORIGIN,
+    origin: [
+      environment.CORS_ORIGIN,
+      ...environment.WALLET_ALLOWED_ORIGINS.split(',').map((value) =>
+        value.trim(),
+      ),
+    ],
+    credentials: true,
     methods: ['GET', 'POST'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Last-Event-ID'],
   });

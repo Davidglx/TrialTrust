@@ -17,17 +17,19 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { ENVIRONMENT, type Environment } from '../../config/environment.js';
-import { canonicalJson, digest } from '../../helpers/canonical-json.js';
+import { CanonicalJsonHelpers } from '../../helpers/canonical-json.js';
 import type { AgentCard, SignedHandoff } from '../../types/agent.js';
 import type { ScreeningReport, SignedReceipt } from '../../types/run.js';
-
 @Injectable()
 export class IdentityService {
   private readonly privateKey: KeyObject;
   readonly publicKey: string;
   readonly keyId: string;
   private readonly seenNonces = new Map<string, number>();
-  constructor(@Inject(ENVIRONMENT) environment: Environment) {
+  constructor(
+    @Inject(ENVIRONMENT)
+    environment: Environment,
+  ) {
     mkdirSync(environment.DATA_DIRECTORY, { recursive: true, mode: 0o700 });
     const path = join(environment.DATA_DIRECTORY, 'agent-signing-key.pem');
     if (!existsSync(path)) {
@@ -43,7 +45,7 @@ export class IdentityService {
     this.publicKey = createPublicKey(this.privateKey)
       .export({ type: 'spki', format: 'pem' })
       .toString();
-    this.keyId = digest(this.publicKey);
+    this.keyId = CanonicalJsonHelpers.digest(this.publicKey);
   }
   cards(): AgentCard[] {
     return [
@@ -81,7 +83,7 @@ export class IdentityService {
       ...payload,
       signature: sign(
         null,
-        Buffer.from(canonicalJson(payload)),
+        Buffer.from(CanonicalJsonHelpers.canonicalJson(payload)),
         this.privateKey,
       ).toString('base64'),
     };
@@ -98,7 +100,7 @@ export class IdentityService {
     if (
       payload.patientDigest !== patientDigest ||
       payload.trialDigest !== trialDigest ||
-      Math.abs(now - payload.issuedAt) > 60_000 ||
+      Math.abs(now - payload.issuedAt) > 60000 ||
       this.seenNonces.has(payload.nonce)
     )
       return false;
@@ -106,20 +108,20 @@ export class IdentityService {
       if (
         !verify(
           null,
-          Buffer.from(canonicalJson(payload)),
+          Buffer.from(CanonicalJsonHelpers.canonicalJson(payload)),
           this.publicKey,
           Buffer.from(signature, 'base64'),
         )
       )
         return false;
-      this.seenNonces.set(payload.nonce, now + 60_000);
+      this.seenNonces.set(payload.nonce, now + 60000);
       return true;
     } catch {
       return false;
     }
   }
   receipt(report: ScreeningReport): SignedReceipt {
-    const reportDigest = digest(report);
+    const reportDigest = CanonicalJsonHelpers.digest(report);
     return {
       algorithm: 'Ed25519',
       reportDigest,

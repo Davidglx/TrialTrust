@@ -2,22 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { z } from 'zod';
 import { readEnvironment } from '../config/environment.js';
-import { canonicalJson, digest } from '../helpers/canonical-json.js';
-import { buildPatientSources } from '../helpers/patient-sources.js';
-import {
-  evidenceExists,
-  validateFindings,
-  validateProfile,
-} from '../helpers/evidence-validation.js';
-import { splitCriteria } from '../helpers/trial-criteria.js';
-import { parseInput } from '../helpers/validation.js';
-import { AgentError, publicRunError } from '../helpers/run-errors.js';
+import { CanonicalJsonHelpers } from '../helpers/canonical-json.js';
+import { PatientSourceHelpers } from '../helpers/patient-sources.js';
+import { EvidenceValidationHelpers } from '../helpers/evidence-validation.js';
+import { TrialCriteriaHelpers } from '../helpers/trial-criteria.js';
+import { ValidationHelpers } from '../helpers/validation.js';
+import { AgentError, RunErrorHelpers } from '../helpers/run-errors.js';
 import { patientInputSchema } from '../modules/patients/dto/create-patient.dto.js';
 import { createRunSchema } from '../modules/runs/dto/create-run.dto.js';
 import { trialSearchSchema } from '../modules/trials/dto/search-trials.dto.js';
 import { providedTrialSchema } from '../modules/trials/dto/provided-trial.dto.js';
 import { findings, patient, profile, trial } from './fixtures.js';
-
 test('environment defaults to Haiku and loopback; rejects invalid or unauthenticated public binding', () => {
   const env = readEnvironment({});
   assert.equal(env.HOST, '127.0.0.1');
@@ -31,13 +26,19 @@ test('environment defaults to Haiku and loopback; rejects invalid or unauthentic
   );
 });
 test('canonical hashes are stable under key reordering and change with content', () => {
-  assert.equal(digest({ b: 2, a: { c: 1 } }), digest({ a: { c: 1 }, b: 2 }));
-  assert.notEqual(digest({ a: 1 }), digest({ a: 2 }));
   assert.equal(
-    canonicalJson([null, true, { b: undefined, a: 'x' }]),
+    CanonicalJsonHelpers.digest({ b: 2, a: { c: 1 } }),
+    CanonicalJsonHelpers.digest({ a: { c: 1 }, b: 2 }),
+  );
+  assert.notEqual(
+    CanonicalJsonHelpers.digest({ a: 1 }),
+    CanonicalJsonHelpers.digest({ a: 2 }),
+  );
+  assert.equal(
+    CanonicalJsonHelpers.canonicalJson([null, true, { b: undefined, a: 'x' }]),
     '[null,true,{"a":"x"}]',
   );
-  assert.throws(() => canonicalJson(undefined));
+  assert.throws(() => CanonicalJsonHelpers.canonicalJson(undefined));
 });
 test('DTOs reject empty patients, extra fields, invalid trial ids and cost-limit bypasses', () => {
   for (const input of [
@@ -94,7 +95,7 @@ test('DTOs reject empty patients, extra fields, invalid trial ids and cost-limit
   );
 });
 test('patient sources preserve exact quotes with stable ids and bound combined input size', () => {
-  const result = buildPatientSources({
+  const result = PatientSourceHelpers.buildPatientSources({
     provenance: 'synthetic',
     text: ' age 55\n\r\n asthma ',
     structured: { resourceType: 'Condition' },
@@ -104,29 +105,31 @@ test('patient sources preserve exact quotes with stable ids and bound combined i
     ['text:1', 'text:2', 'structured:1'],
   );
   assert.equal(result[1].text, 'asthma');
-  assert.throws(() => buildPatientSources({ provenance: 'synthetic' }));
   assert.throws(() =>
-    buildPatientSources({
+    PatientSourceHelpers.buildPatientSources({ provenance: 'synthetic' }),
+  );
+  assert.throws(() =>
+    PatientSourceHelpers.buildPatientSources({
       provenance: 'synthetic',
-      text: 'x'.repeat(40_000),
-      structured: { x: 'x'.repeat(40_000) },
+      text: 'x'.repeat(40000),
+      structured: { x: 'x'.repeat(40000) },
     }),
   );
   assert.throws(() =>
-    buildPatientSources({
+    PatientSourceHelpers.buildPatientSources({
       provenance: 'synthetic',
-      structured: { x: 'x'.repeat(60_001) },
+      structured: { x: 'x'.repeat(60001) },
     }),
   );
   assert.throws(() =>
-    buildPatientSources({
+    PatientSourceHelpers.buildPatientSources({
       provenance: 'synthetic',
       text: Array(501).fill('line').join('\n'),
     }),
   );
 });
 test('criterion parser retains every nonempty block and inclusion/exclusion direction', () => {
-  const result = splitCriteria(
+  const result = TrialCriteriaHelpers.splitCriteria(
     'Minimum age: 18\n\n**Inclusion Criteria:**\n* Asthma\nExclusion criteria: smoking\n* recent treatment',
   );
   assert.equal(result.length, 4);
@@ -134,58 +137,102 @@ test('criterion parser retains every nonempty block and inclusion/exclusion dire
     result.map((item) => item.kind),
     ['unspecified', 'inclusion', 'exclusion', 'exclusion'],
   );
-  assert.throws(() => splitCriteria(' '));
-  assert.throws(() => splitCriteria(Array(81).fill('criterion').join('\n')));
+  assert.throws(() => TrialCriteriaHelpers.splitCriteria(' '));
+  assert.throws(() =>
+    TrialCriteriaHelpers.splitCriteria(Array(81).fill('criterion').join('\n')),
+  );
 });
 test('evidence validation rejects hallucinated profile quotes and downgrades uncited findings', () => {
   const p = patient();
   const t = trial();
   const f = findings();
-  assert.equal(evidenceExists({ sourceId: 'text:1', quote: '55' }, p), true);
-  assert.equal(evidenceExists({ sourceId: 'wrong', quote: '55' }, p), false);
-  assert.deepEqual(validateProfile(profile(), p), profile());
+  assert.equal(
+    EvidenceValidationHelpers.evidenceExists(
+      { sourceId: 'text:1', quote: '55' },
+      p,
+    ),
+    true,
+  );
+  assert.equal(
+    EvidenceValidationHelpers.evidenceExists(
+      { sourceId: 'wrong', quote: '55' },
+      p,
+    ),
+    false,
+  );
+  assert.deepEqual(
+    EvidenceValidationHelpers.validateProfile(profile(), p),
+    profile(),
+  );
   const bad = profile();
   bad.facts[0].evidence[0].quote = 'invented';
-  assert.throws(() => validateProfile(bad, p), /INVALID_PATIENT_CITATION/);
+  assert.throws(
+    () => EvidenceValidationHelpers.validateProfile(bad, p),
+    /INVALID_PATIENT_CITATION/,
+  );
   assert.equal(
-    validateFindings(f, p, t).reviewStatus,
+    EvidenceValidationHelpers.validateFindings(f, p, t).reviewStatus,
     'more_information_needed',
   );
   f.findings[0].evidence[0].quote = 'invented';
-  assert.equal(validateFindings(f, p, t).findings[0].status, 'unknown');
+  assert.equal(
+    EvidenceValidationHelpers.validateFindings(f, p, t).findings[0].status,
+    'unknown',
+  );
   f.findings[1].evidence = [];
-  assert.equal(validateFindings(f, p, t).findings[1].status, 'unknown');
+  assert.equal(
+    EvidenceValidationHelpers.validateFindings(f, p, t).findings[1].status,
+    'unknown',
+  );
 });
 test('screening requires complete unique criteria coverage and computes conflicts conservatively', () => {
   const p = patient();
   const t = trial();
   assert.throws(
-    () => validateFindings({ findings: findings().findings.slice(1) }, p, t),
+    () =>
+      EvidenceValidationHelpers.validateFindings(
+        { findings: findings().findings.slice(1) },
+        p,
+        t,
+      ),
     /COVERAGE/,
   );
   const duplicate = findings();
   duplicate.findings[2].criterionId = 'criterion:1';
-  assert.throws(() => validateFindings(duplicate, p, t), /COVERAGE/);
+  assert.throws(
+    () => EvidenceValidationHelpers.validateFindings(duplicate, p, t),
+    /COVERAGE/,
+  );
   const conflict = findings();
   conflict.findings[0].status = 'not_met';
   assert.equal(
-    validateFindings(conflict, p, t).reviewStatus,
+    EvidenceValidationHelpers.validateFindings(conflict, p, t).reviewStatus,
     'potential_conflict',
   );
   const all = findings();
   all.findings[2] = { ...all.findings[0], criterionId: 'criterion:3' };
-  assert.equal(validateFindings(all, p, t).reviewStatus, 'criteria_supported');
+  assert.equal(
+    EvidenceValidationHelpers.validateFindings(all, p, t).reviewStatus,
+    'criteria_supported',
+  );
 });
 test('validation and public errors never disclose raw patient/provider content', () => {
-  assert.throws(() => parseInput(z.string(), 1), /validation/);
-  assert.equal(parseInput(z.string(), 'ok'), 'ok');
-  assert.deepEqual(publicRunError(new Error('secret patient record')), {
-    code: 'RUN_FAILED',
-    message:
-      'The run could not be completed. No eligibility decision was made.',
-  });
+  assert.throws(
+    () => ValidationHelpers.parseInput(z.string(), 1),
+    /validation/,
+  );
+  assert.equal(ValidationHelpers.parseInput(z.string(), 'ok'), 'ok');
+  assert.deepEqual(
+    RunErrorHelpers.publicRunError(new Error('secret patient record')),
+    {
+      code: 'RUN_FAILED',
+      message:
+        'The run could not be completed. No eligibility decision was made.',
+    },
+  );
   assert.equal(
-    publicRunError(new AgentError('NO_TRIALS', 'No trials')).code,
+    RunErrorHelpers.publicRunError(new AgentError('NO_TRIALS', 'No trials'))
+      .code,
     'NO_TRIALS',
   );
 });

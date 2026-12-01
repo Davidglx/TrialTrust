@@ -2,20 +2,29 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { StrictMode } from 'react';
-import { createAgentClient, AgentApiError } from '../../src/helpers/agent-api';
+import { AgentHelpers, AgentApiError } from '../../src/helpers/agent-helpers';
 import WorkspaceApp from '../../src/features/workspace/WorkspaceApp/WorkspaceApp';
 import { fakeClient, patientId, queuedRun, runId, trial, completedRun } from './fixtures';
-vi.mock('../../src/helpers/agent-api', async (original) => ({
-  ...(await original<typeof import('../../src/helpers/agent-api')>()),
-  createAgentClient: vi.fn(),
-}));
-vi.mock('../../src/helpers/report-integrity', () => ({
-  verifyReportSignature: vi.fn(async () => true),
-}));
+vi.mock('../../src/helpers/agent-helpers', async (original) => {
+  const actual = await original<typeof import('../../src/helpers/agent-helpers')>();
+  return {
+    ...actual,
+    AgentHelpers: Object.assign(actual.AgentHelpers, { createAgentClient: vi.fn() }),
+  };
+});
+vi.mock('../../src/helpers/report-helpers', async (original) => {
+  const actual = await original<typeof import('../../src/helpers/report-helpers')>();
+  return {
+    ...actual,
+    ReportHelpers: Object.assign(actual.ReportHelpers, {
+      verifyReportSignature: vi.fn(async () => true),
+    }),
+  };
+});
 let client: ReturnType<typeof fakeClient>;
 beforeEach(() => {
   client = fakeClient();
-  vi.mocked(createAgentClient).mockReturnValue(client);
+  vi.mocked(AgentHelpers.createAgentClient).mockReturnValue(client);
 });
 async function saveSample(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: /Metabolic health/ }));

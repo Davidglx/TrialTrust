@@ -1,10 +1,10 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { AgentApiError } from '../../src/helpers/agent-api';
-import { useAgentConnection } from '../../src/features/workspace/hooks/useAgentConnection';
-import { usePatientIntake } from '../../src/features/workspace/hooks/usePatientIntake';
-import { useTrialDiscovery } from '../../src/features/workspace/hooks/useTrialDiscovery';
-import { useAgentRun } from '../../src/features/workspace/hooks/useAgentRun';
+import { AgentApiError } from '../../src/helpers/agent-helpers';
+import { useAgentConnection } from '../../src/hooks/workspace-hooks';
+import { usePatientIntake } from '../../src/hooks/workspace-hooks';
+import { useTrialDiscovery } from '../../src/hooks/workspace-hooks';
+import { useAgentRun } from '../../src/hooks/workspace-hooks';
 import {
   completedRun,
   event,
@@ -15,7 +15,6 @@ import {
   runId,
   trial,
 } from './fixtures';
-
 describe('backend connection', () => {
   it('loads health and history, supports retries, and distinguishes auth from offline failures', async () => {
     const client = fakeClient();

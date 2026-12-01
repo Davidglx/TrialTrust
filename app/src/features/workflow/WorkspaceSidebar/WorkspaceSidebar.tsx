@@ -3,9 +3,8 @@ import { SidebarRoot } from './WorkspaceSidebar.styles';
 import { Check, Circle, LoaderCircle, Pause } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { TrustMark } from '../../../components/Brand/Brand';
-import { steps } from '../workflow-data';
-import { STAGE_MS } from '../../../helpers/workflow-timeline';
 
+import { WorkflowHelpers } from '../../../helpers/workflow-helpers';
 export function WorkspaceSidebar({
   selectedIndex,
   activeIndex,
@@ -33,10 +32,13 @@ export function WorkspaceSidebar({
       </div>
       <nav className="workspace-stage-list" aria-label="Screening jobs">
         <p>Jobs</p>
-        {steps.map((step, index) => {
-          const done = elapsed >= (index + 1) * STAGE_MS;
+        {WorkflowHelpers.steps.map((step, index) => {
+          const done = elapsed >= (index + 1) * WorkflowHelpers.STAGE_MS;
           const active = busy && index === activeIndex;
-          const fill = Math.min(1, Math.max(0, (elapsed - index * STAGE_MS) / STAGE_MS));
+          const fill = Math.min(
+            1,
+            Math.max(0, (elapsed - index * WorkflowHelpers.STAGE_MS) / WorkflowHelpers.STAGE_MS),
+          );
           return (
             <div
               className={`job-nav-item ${active ? 'is-running' : ''} ${done ? 'is-done' : ''}`}

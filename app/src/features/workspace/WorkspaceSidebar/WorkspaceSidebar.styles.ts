@@ -186,17 +186,6 @@ export const SidebarRoot = styled.aside<{ $historyOpen: boolean }>`
   .connection-dot.unauthorized {
     background: #b3893c;
   }
-  .return-link {
-    display: block;
-    font-size: 13px;
-    color: #5b6369;
-    margin-top: 16px;
-    padding-left: 4px;
-  }
-  .return-link:hover {
-    color: #202326;
-    text-decoration: underline;
-  }
   @media (max-width: 850px) {
     position: relative;
     width: 100%;

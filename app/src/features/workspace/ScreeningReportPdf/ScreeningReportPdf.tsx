@@ -1,14 +1,20 @@
 import { Document, Page, View, Text, Svg, Rect, Path, Circle, Link } from '@react-pdf/renderer';
 import type { ReportDocumentProps } from '../../../types/report-document';
 import type { FindingStatus } from '../../../types/api-run';
-import { reportCitations, formatEvidenceText } from '../../../helpers/report-evidence';
+import { ReportHelpers } from '../../../helpers/report-helpers';
 import { reportStyles as s } from './ScreeningReportPdf.styles';
 const labels: Record<FindingStatus, string> = {
   met: 'Supported',
   not_met: 'Potential conflict',
   unknown: 'Needs information',
 };
-const tones: Record<FindingStatus, { backgroundColor: string; color: string }> = {
+const tones: Record<
+  FindingStatus,
+  {
+    backgroundColor: string;
+    color: string;
+  }
+> = {
   met: { backgroundColor: '#eaf3ed', color: '#346249' },
   not_met: { backgroundColor: '#f8ece8', color: '#994c3b' },
   unknown: { backgroundColor: '#f4f0df', color: '#7a652b' },
@@ -53,7 +59,7 @@ export function ScreeningReportPdf({
   patient,
   verified,
 }: ReportDocumentProps) {
-  const citations = reportCitations(report, patient);
+  const citations = ReportHelpers.reportCitations(report, patient);
   const findings = report.results.flatMap((result) => result.findings);
   const outstanding = [...new Set(findings.flatMap((finding) => finding.missingInformation))];
   const sources = patient?.id === report.patientId ? patient.sources : [];
@@ -138,7 +144,9 @@ export function ScreeningReportPdf({
           outstanding.map((question, n) => (
             <View style={s.nextStep} key={n}>
               <Text style={s.bullet}>•</Text>
-              <Text style={{ flex: 1 }}>{formatEvidenceText(question, citations)}</Text>
+              <Text style={{ flex: 1 }}>
+                {ReportHelpers.formatEvidenceText(question, citations)}
+              </Text>
             </View>
           ))
         ) : (
@@ -177,12 +185,12 @@ export function ScreeningReportPdf({
                 <View key={finding.criterionId} style={s.finding}>
                   <View style={s.findingHeading} minPresenceAhead={45}>
                     <Text style={s.criterion}>
-                      {formatEvidenceText(criterion?.text ?? finding.criterionId)}
+                      {ReportHelpers.formatEvidenceText(criterion?.text ?? finding.criterionId)}
                     </Text>
                     <Text style={[s.status, tones[finding.status]]}>{labels[finding.status]}</Text>
                   </View>
                   <Text style={s.paragraph}>
-                    {formatEvidenceText(finding.explanation, citations)}
+                    {ReportHelpers.formatEvidenceText(finding.explanation, citations)}
                   </Text>
                   {finding.evidence.map((reference, n) => (
                     <View style={s.evidence} key={n}>
@@ -197,7 +205,7 @@ export function ScreeningReportPdf({
                       <Text style={s.missingTitle}>Still needed</Text>
                       {finding.missingInformation.map((question, n) => (
                         <Text key={n} style={s.paragraph}>
-                          • {formatEvidenceText(question, citations)}
+                          • {ReportHelpers.formatEvidenceText(question, citations)}
                         </Text>
                       ))}
                     </View>

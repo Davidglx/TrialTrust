@@ -1,16 +1,16 @@
+import type { WalletSession } from '../../../types/wallet';
+import { WalletControl } from '../../wallet/WalletControl/WalletControl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ChevronRight, LoaderCircle, Plus } from 'lucide-react';
 import type { WorkspaceStep, SyntheticCase } from '../../../types/workspace';
 import type { PatientInput, PatientProvenance } from '../../../types/api-patient';
 import type { RunInput } from '../../../types/api-run';
-import { createAgentClient } from '../../../helpers/agent-api';
-import { agentMessage } from '../../../helpers/agent-messages';
-import { isTerminalRun, readRunId } from '../../../helpers/agent-progress';
-import { useAgentConnection } from '../hooks/useAgentConnection';
-import { usePatientIntake } from '../hooks/usePatientIntake';
-import { useTrialDiscovery } from '../hooks/useTrialDiscovery';
-import { useAgentRun } from '../hooks/useAgentRun';
+import { AgentHelpers } from '../../../helpers/agent-helpers';
+import { useAgentConnection } from '../../../hooks/workspace-hooks';
+import { usePatientIntake } from '../../../hooks/workspace-hooks';
+import { useTrialDiscovery } from '../../../hooks/workspace-hooks';
+import { useAgentRun } from '../../../hooks/workspace-hooks';
 import { WorkspaceSidebar } from '../WorkspaceSidebar/WorkspaceSidebar';
 import { PatientIntake } from '../PatientIntake/PatientIntake';
 import { TrialDiscovery } from '../TrialDiscovery/TrialDiscovery';
@@ -18,7 +18,14 @@ import { AgentRunPanel } from '../AgentRunPanel/AgentRunPanel';
 import { EvidenceReport } from '../EvidenceReport/EvidenceReport';
 import { ErrorMessage, QuietButton, Row, Tag } from '../WorkspaceUI/WorkspaceUI.styles';
 import { WorkspaceRoot } from './WorkspaceApp.styles';
-const headings: Record<WorkspaceStep, { eyebrow: string; title: string; description: string }> = {
+const headings: Record<
+  WorkspaceStep,
+  {
+    eyebrow: string;
+    title: string;
+    description: string;
+  }
+> = {
   patient: {
     eyebrow: 'PATIENT INTAKE',
     title: 'New screening',
@@ -40,13 +47,19 @@ const headings: Record<WorkspaceStep, { eyebrow: string; title: string; descript
     description: 'Review each finding against the record before making a decision.',
   },
 };
-export default function WorkspaceApp() {
+export default function WorkspaceApp({
+  walletSession = null,
+  onDisconnectWallet = () => {},
+}: {
+  walletSession?: WalletSession | null;
+  onDisconnectWallet?: () => void;
+} = {}) {
   const [draft, setDraft] = useState(0);
   const [step, setStep] = useState<WorkspaceStep>('patient');
   const [restoreError, setRestoreError] = useState('');
   const client = useMemo(
     () =>
-      createAgentClient({
+      AgentHelpers.createAgentClient({
         baseUrl: import.meta.env.VITE_AGENT_API_BASE ?? '/api',
       }),
     [],
@@ -55,9 +68,9 @@ export default function WorkspaceApp() {
   const discovery = useTrialDiscovery(client);
   const agent = useAgentRun(client);
   const connection = useAgentConnection(client, agent.revision);
-  const initialRun = useRef(readRunId(window.location.search));
+  const initialRun = useRef(AgentHelpers.readRunId(window.location.search));
   const restore = useRef<AbortController | null>(null);
-  const locked = Boolean(agent.run && !isTerminalRun(agent.run.stage));
+  const locked = Boolean(agent.run && !AgentHelpers.isTerminalRun(agent.run.stage));
   function rememberRun(id: string | null) {
     initialRun.current = id;
     const url = new URL(window.location.href);
@@ -117,7 +130,14 @@ export default function WorkspaceApp() {
     setStep('patient');
     rememberRun(null);
   }
-  async function save(input: PatientInput | { file: File; provenance: PatientProvenance }) {
+  async function save(
+    input:
+      | PatientInput
+      | {
+          file: File;
+          provenance: PatientProvenance;
+        },
+  ) {
     const patient = await intake.save(input);
     if (patient) {
       agent.clear();
@@ -171,6 +191,9 @@ export default function WorkspaceApp() {
               </strong>
             </div>
             <Row>
+              {walletSession && (
+                <WalletControl session={walletSession} onDisconnect={onDisconnectWallet} />
+              )}
               {intake.patient && (
                 <Tag>
                   {intake.patient.provenance === 'synthetic'
@@ -213,7 +236,7 @@ export default function WorkspaceApp() {
             )}
             {(agent.error || restoreError) && (
               <ErrorMessage role="alert" className="workspace-error">
-                {agentMessage(agent.error || restoreError)}
+                {AgentHelpers.agentMessage(agent.error || restoreError)}
               </ErrorMessage>
             )}
             {agent.busy && !agent.run && step === 'patient' && (

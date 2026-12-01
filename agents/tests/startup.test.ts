@@ -21,6 +21,7 @@ test('real main entrypoint starts a loopback server and shuts down cleanly', asy
     env: {
       ...process.env,
       HOST: '127.0.0.1',
+      WALLET_AUTH_ENABLED: 'false',
       PORT: String(port),
       DATA_DIRECTORY: env.value.DATA_DIRECTORY,
       ANTHROPIC_API_KEY: '',
@@ -104,6 +105,7 @@ test('entrypoint reports a port conflict and exits without exposing secrets', as
     env: {
       ...process.env,
       HOST: '127.0.0.1',
+      WALLET_AUTH_ENABLED: 'false',
       PORT: String(port),
       DATA_DIRECTORY: env.value.DATA_DIRECTORY,
       API_ACCESS_TOKEN: '',

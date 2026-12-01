@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EvidenceFlowGraph } from '../../src/features/workspace/EvidenceFlowGraph/EvidenceFlowGraph';
-import { evidenceFlowSummary } from '../../src/helpers/evidence-flow';
+import { EvidenceHelpers } from '../../src/helpers/evidence-helpers';
 import { completedRun, patient } from './fixtures';
 const preferences = vi.hoisted(() => ({ reduced: true, visible: true }));
 vi.mock('motion/react', async (original) => ({
@@ -13,14 +13,13 @@ afterEach(() => {
   preferences.reduced = true;
   preferences.visible = true;
 });
-
 describe('report evidence connections', () => {
   it('counts source passages and criteria separately, deduplicates cited sources, and preserves the report', () => {
     const report = completedRun().report!;
     const first = report.results[0].findings[0].evidence[0];
     report.results[0].findings[0].evidence.push({ ...first });
     const original = JSON.stringify(report);
-    const flow = evidenceFlowSummary(report, patient);
+    const flow = EvidenceHelpers.evidenceFlowSummary(report, patient);
     expect(flow.findings).toBe(3);
     expect(flow.inputs[0].detail).toBe(`${patient.sources.length} source passages`);
     expect(flow.inputs[1].detail).toBe(`${report.trials[0].criteria.length} criteria · 1 trial`);
@@ -30,23 +29,27 @@ describe('report evidence connections', () => {
   });
   it('does not attach sources from another patient and handles empty and singular inputs', () => {
     const report = completedRun().report!;
-    expect(evidenceFlowSummary(report, null).inputs[0]).toMatchObject({
+    expect(EvidenceHelpers.evidenceFlowSummary(report, null).inputs[0]).toMatchObject({
       detail: 'Original not loaded',
       available: false,
     });
     expect(
-      evidenceFlowSummary(report, { ...patient, id: 'other-patient' }).inputs[0].available,
+      EvidenceHelpers.evidenceFlowSummary(report, { ...patient, id: 'other-patient' }).inputs[0]
+        .available,
     ).toBe(false);
     report.trials[0].criteria = report.trials[0].criteria.slice(0, 1);
     report.results[0].findings = report.results[0].findings.slice(0, 1);
-    const one = evidenceFlowSummary(report, { ...patient, sources: patient.sources.slice(0, 1) });
+    const one = EvidenceHelpers.evidenceFlowSummary(report, {
+      ...patient,
+      sources: patient.sources.slice(0, 1),
+    });
     expect(one.inputs.map((input) => input.detail)).toEqual([
       '1 source passage',
       '1 criterion · 1 trial',
       '1 cited source',
     ]);
     expect(one.findings).toBe(1);
-    const empty = evidenceFlowSummary(
+    const empty = EvidenceHelpers.evidenceFlowSummary(
       { ...report, trials: [], results: [] },
       { ...patient, sources: [] },
     );
