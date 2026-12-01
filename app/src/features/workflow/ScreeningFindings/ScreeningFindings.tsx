@@ -1,8 +1,8 @@
+import { WorkflowHelpers } from '../../../helpers/workflow-helpers';
 import type { RunStatus, CaseId } from '../../../types/workflow';
 import { FindingsRoot } from './ScreeningFindings.styles';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, Circle, FlaskConical, Info, Download, LoaderCircle, Pause } from 'lucide-react';
-import { sampleCases } from '../workflow-data';
 
 export function ScreeningFindings({
   caseId,
@@ -22,7 +22,7 @@ export function ScreeningFindings({
   const reduce = useReducedMotion();
   const busy = status === 'running' || status === 'paused';
   const complete = status === 'complete';
-  const sample = sampleCases[caseId];
+  const sample = WorkflowHelpers.sampleCases[caseId];
   const findings = [
     {
       name: 'Age',

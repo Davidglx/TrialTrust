@@ -24,7 +24,26 @@ export class StorageService implements OnApplicationShutdown {
       PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS patients (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS record_owners (kind TEXT NOT NULL, id TEXT NOT NULL, owner TEXT NOT NULL, PRIMARY KEY(kind, id));
+      CREATE INDEX IF NOT EXISTS record_owners_by_owner ON record_owners(owner, kind);
     `);
+  }
+  assignOwner(kind: 'patient' | 'run', id: string, owner?: string): void {
+    if (owner)
+      this.database
+        .prepare('INSERT INTO record_owners (kind, id, owner) VALUES (?, ?, ?)')
+        .run(kind, id, owner);
+  }
+  requireOwner(kind: 'patient' | 'run', id: string, owner?: string): void {
+    if (
+      owner &&
+      !this.database
+        .prepare(
+          'SELECT 1 FROM record_owners WHERE kind = ? AND id = ? AND owner = ?',
+        )
+        .get(kind, id, owner)
+    )
+      throw new NotFoundException('Record not found');
   }
   savePatient(patient: PatientRecord): void {
     this.database
@@ -52,7 +71,14 @@ export class StorageService implements OnApplicationShutdown {
     if (!row) throw new NotFoundException('Agent run not found');
     return JSON.parse(row.payload as string) as AgentRun;
   }
-  listRuns(): AgentRun[] {
+  listRuns(owner?: string): AgentRun[] {
+    if (owner)
+      return this.database
+        .prepare(
+          "SELECT runs.payload FROM runs JOIN record_owners ON record_owners.id = runs.id AND record_owners.kind = 'run' WHERE record_owners.owner = ? ORDER BY runs.rowid DESC LIMIT 100",
+        )
+        .all(owner)
+        .map((row) => JSON.parse(row.payload as string) as AgentRun);
     return this.database
       .prepare('SELECT payload FROM runs ORDER BY rowid DESC LIMIT 100')
       .all()

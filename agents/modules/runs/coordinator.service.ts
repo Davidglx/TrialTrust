@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ENVIRONMENT, type Environment } from '../../config/environment.js';
-import { digest } from '../../helpers/canonical-json.js';
+import { CanonicalJsonHelpers } from '../../helpers/canonical-json.js';
 import { AgentError } from '../../helpers/run-errors.js';
-import { providedTrial } from '../../helpers/trial-criteria.js';
+import { TrialCriteriaHelpers } from '../../helpers/trial-criteria.js';
 import type { AgentRun, RunStage, ScreeningReport } from '../../types/run.js';
 import type { TrialSnapshot } from '../../types/trial.js';
 import type { ModelUsage, ScreeningResult } from '../../types/screening.js';
@@ -10,7 +10,6 @@ import { IdentityService } from '../identity/identity.service.js';
 import { IntelligenceService } from '../intelligence/intelligence.service.js';
 import { PatientsService } from '../patients/patients.service.js';
 import { TrialsService } from '../trials/trials.service.js';
-
 @Injectable()
 export class CoordinatorService {
   constructor(
@@ -18,7 +17,8 @@ export class CoordinatorService {
     private readonly trials: TrialsService,
     private readonly intelligence: IntelligenceService,
     private readonly identity: IdentityService,
-    @Inject(ENVIRONMENT) private readonly environment: Environment,
+    @Inject(ENVIRONMENT)
+    private readonly environment: Environment,
   ) {}
   async execute(
     run: AgentRun,
@@ -40,7 +40,7 @@ export class CoordinatorService {
             'DUPLICATE_TRIAL',
             'Provided trial identifiers must be unique',
           );
-        const snapshot = providedTrial(input);
+        const snapshot = TrialCriteriaHelpers.providedTrial(input);
         snapshots.set(snapshot.id, snapshot);
       }
     } else if (run.input.trialIds) {
@@ -89,8 +89,17 @@ export class CoordinatorService {
         'verification',
         'Verifying the local specialist handoff signature',
       );
-      const handoff = this.identity.handoff(digest(patient), trial.digest);
-      if (!this.identity.verifyHandoff(handoff, digest(patient), trial.digest))
+      const handoff = this.identity.handoff(
+        CanonicalJsonHelpers.digest(patient),
+        trial.digest,
+      );
+      if (
+        !this.identity.verifyHandoff(
+          handoff,
+          CanonicalJsonHelpers.digest(patient),
+          trial.digest,
+        )
+      )
         throw new AgentError(
           'HANDOFF_INVALID',
           'Specialist handoff verification failed',

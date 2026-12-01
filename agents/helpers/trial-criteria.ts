@@ -1,52 +1,55 @@
 import { BadRequestException } from '@nestjs/common';
 import type { TrialCriterion, TrialSnapshot } from '../types/trial.js';
 import type { ProvidedTrial } from '../modules/trials/dto/provided-trial.dto.js';
-import { digest } from './canonical-json.js';
-
-export function splitCriteria(text: string): TrialCriterion[] {
-  let kind: TrialCriterion['kind'] = 'unspecified';
-  const criteria: TrialCriterion[] = [];
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw
-      .trim()
-      .replace(/^#+\s*/, '')
-      .replace(/^\*\*(.*?)\*\*:?$/, '$1');
-    if (!line) continue;
-    const header = /^(inclusion|exclusion)\s+criteria\s*:?\s*(.*)$/i.exec(line);
-    if (header) {
-      kind =
-        header[1].toLowerCase() === 'inclusion' ? 'inclusion' : 'exclusion';
-      if (!header[2]) continue;
-      criteria.push({
-        id: `criterion:${criteria.length + 1}`,
-        kind,
-        text: header[2],
-      });
-    } else {
-      criteria.push({
-        id: `criterion:${criteria.length + 1}`,
-        kind,
-        text: line,
-      });
+import { CanonicalJsonHelpers } from './canonical-json.js';
+export abstract class TrialCriteriaHelpers {
+  public static splitCriteria(text: string): TrialCriterion[] {
+    let kind: TrialCriterion['kind'] = 'unspecified';
+    const criteria: TrialCriterion[] = [];
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw
+        .trim()
+        .replace(/^#+\s*/, '')
+        .replace(/^\*\*(.*?)\*\*:?$/, '$1');
+      if (!line) continue;
+      const header = /^(inclusion|exclusion)\s+criteria\s*:?\s*(.*)$/i.exec(
+        line,
+      );
+      if (header) {
+        kind =
+          header[1].toLowerCase() === 'inclusion' ? 'inclusion' : 'exclusion';
+        if (!header[2]) continue;
+        criteria.push({
+          id: `criterion:${criteria.length + 1}`,
+          kind,
+          text: header[2],
+        });
+      } else {
+        criteria.push({
+          id: `criterion:${criteria.length + 1}`,
+          kind,
+          text: line,
+        });
+      }
     }
+    if (!criteria.length)
+      throw new BadRequestException('Trial eligibility criteria are missing');
+    if (criteria.length > 80)
+      throw new BadRequestException(
+        'Trial exceeds 80 criterion blocks; split the protocol before screening',
+      );
+    return criteria;
   }
-  if (!criteria.length)
-    throw new BadRequestException('Trial eligibility criteria are missing');
-  if (criteria.length > 80)
-    throw new BadRequestException(
-      'Trial exceeds 80 criterion blocks; split the protocol before screening',
-    );
-  return criteria;
-}
-export function providedTrial(input: ProvidedTrial): TrialSnapshot {
-  const snapshot = {
-    ...input,
-    status: 'PROVIDED',
-    criteria: splitCriteria(input.eligibilityText),
-    source: 'provided' as const,
-    sourceUrl: null,
-    retrievedAt: new Date().toISOString(),
-    lastUpdated: null,
-  };
-  return { ...snapshot, digest: digest(snapshot) };
+  public static providedTrial(input: ProvidedTrial): TrialSnapshot {
+    const snapshot = {
+      ...input,
+      status: 'PROVIDED',
+      criteria: TrialCriteriaHelpers.splitCriteria(input.eligibilityText),
+      source: 'provided' as const,
+      sourceUrl: null,
+      retrievedAt: new Date().toISOString(),
+      lastUpdated: null,
+    };
+    return { ...snapshot, digest: CanonicalJsonHelpers.digest(snapshot) };
+  }
 }

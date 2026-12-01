@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ENVIRONMENT, type Environment } from '../../config/environment.js';
-import { publicRunError } from '../../helpers/run-errors.js';
+import { RunErrorHelpers } from '../../helpers/run-errors.js';
 import {
   terminalStages,
   type AgentRun,
@@ -20,13 +20,15 @@ import { IntelligenceService } from '../intelligence/intelligence.service.js';
 import { PatientsService } from '../patients/patients.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { CoordinatorService } from './coordinator.service.js';
-
 @Injectable()
 export class RunsService implements OnModuleInit, OnModuleDestroy {
   private readonly queue: string[] = [];
   private readonly active = new Map<
     string,
-    { controller: AbortController; task: Promise<void> }
+    {
+      controller: AbortController;
+      task: Promise<void>;
+    }
   >();
   private stopping = false;
   constructor(
@@ -35,7 +37,8 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
     private readonly intelligence: IntelligenceService,
     private readonly coordinator: CoordinatorService,
     private readonly identity: IdentityService,
-    @Inject(ENVIRONMENT) private readonly environment: Environment,
+    @Inject(ENVIRONMENT)
+    private readonly environment: Environment,
   ) {}
   onModuleInit(): void {
     for (const run of this.storage.unfinishedRuns()) {
@@ -47,11 +50,14 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
       this.event(run, 'failed', 'Run interrupted by server restart');
     }
   }
-  create(input: CreateRun): AgentRun {
+  create(input: CreateRun, owner?: string): AgentRun {
+    this.storage.requireOwner('patient', input.patientId, owner);
     if (this.stopping)
       throw new ServiceUnavailableException('Server is shutting down');
     if (!this.intelligence.isConfigured())
-      throw new ServiceUnavailableException('Claude API key is not configured');
+      throw new ServiceUnavailableException(
+        'Screening is currently unavailable; contact your workspace administrator',
+      );
     this.patients.get(input.patientId);
     if (
       this.queue.length + this.active.size >=
@@ -72,16 +78,18 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
       error: null,
     };
     this.event(run, 'queued', 'Run accepted');
+    this.storage.assignOwner('run', run.id, owner);
     this.queue.push(run.id);
     queueMicrotask(() => this.drain());
     return run;
   }
-  get(id: string): AgentRun {
+  get(id: string, owner?: string): AgentRun {
+    this.storage.requireOwner('run', id, owner);
     return this.storage.getRun(id);
   }
-  list() {
+  list(owner?: string) {
     return this.storage
-      .listRuns()
+      .listRuns(owner)
       .map(({ id, stage, createdAt, updatedAt, error }) => ({
         id,
         stage,
@@ -90,14 +98,14 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
         error,
       }));
   }
-  report(id: string) {
-    const run = this.get(id);
+  report(id: string, owner?: string) {
+    const run = this.get(id, owner);
     if (run.stage !== 'completed' || !run.report || !run.receipt)
       throw new ConflictException('Report is not ready');
     return { report: run.report, receipt: run.receipt };
   }
-  cancel(id: string): AgentRun {
-    const run = this.get(id);
+  cancel(id: string, owner?: string): AgentRun {
+    const run = this.get(id, owner);
     if (terminalStages.has(run.stage)) return run;
     this.active.get(id)?.controller.abort();
     const index = this.queue.indexOf(id);
@@ -148,7 +156,7 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
         if (this.get(id).stage !== 'cancelled')
           this.event(run, 'cancelled', 'Run cancelled');
       } else {
-        run.error = publicRunError(error);
+        run.error = RunErrorHelpers.publicRunError(error);
         this.event(run, 'failed', 'Run failed');
       }
     }

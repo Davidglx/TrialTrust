@@ -21,11 +21,11 @@ export function TrustMark({ className = '' }: { className?: string }) {
   );
 }
 
-export function Brand({ inverse = false }: { inverse?: boolean }) {
+export function Brand({ inverse = false, href = '#top' }: { inverse?: boolean; href?: string }) {
   return (
     <BrandLink
       className={`brand ${inverse ? 'brand-inverse' : ''}`}
-      href="#top"
+      href={href}
       aria-label="TrialTrust home"
     >
       <TrustMark />

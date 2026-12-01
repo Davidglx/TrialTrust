@@ -4,3 +4,11 @@
 
 - [NestJS modules](https://docs.nestjs.com/modules)
 - [ClinicalTrials.gov API](https://clinicaltrials.gov/data-api/api)
+
+## Wallet authentication
+
+Browser API requests require a signed Concordium Testnet session by default. `GET /api/auth/session` returns the current public account, network, expiry, and expected genesis hash. `POST /api/auth/challenge` accepts `{ account, genesisHash }` from an allowed Origin and sets an HttpOnly challenge cookie. `POST /api/auth/verify` accepts `{ id, signature }` with that cookie and returns a session after verification against finalized Testnet account keys. Challenges expire after 90 seconds and can be used once. `POST /api/auth/logout` revokes the session and any pending verification for that browser challenge. Session cookies expire after eight hours. These endpoints and `/api/health` are public; patient, trial, run, identity, and agent endpoints remain protected. Mutating session requests also require an allowed Origin.
+
+Wallet sessions scope patient records and runs through the `record_owners` SQLite table. Unknown and foreign identifiers both return 404. Live event streams stop on expiry or logout. Existing unowned cases remain administrative records; signing in does not claim them. An optional configured bearer token retains administrative access. Set `WALLET_AUTH_ENABLED=false` only to explicitly use the previous development access mode.
+
+Configure `CORS_ORIGIN` and any extra comma-separated `WALLET_ALLOWED_ORIGINS`; use an empty extra-origins value in a deployment with one browser origin. A TLS gRPC read from `grpc.testnet.concordium.com:20000` is required during verification. The genesis hash is checked before fetching account keys. Sessions are in memory and are invalidated by backend restarts. Multi-instance deployments need a shared session/challenge store. No signing keys, patient data, transactions, or fees are involved in the node lookup.

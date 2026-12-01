@@ -4,7 +4,7 @@ import { Activity, FileText, Search, FileCheck2, Plus, RotateCw, History } from 
 import { TrustMark } from '../../../components/Brand/Brand';
 import type { WorkspaceStep, ConnectionStatus } from '../../../types/workspace';
 import type { RunSummary } from '../../../types/api-run';
-import { formatRunTime, runStageLabels } from '../../../helpers/agent-progress';
+import { AgentHelpers } from '../../../helpers/agent-helpers';
 import { SidebarRoot } from './WorkspaceSidebar.styles';
 const steps = [
   { id: 'patient', label: 'Patient record', Icon: FileText },
@@ -53,7 +53,7 @@ export function WorkspaceSidebar({
         <History size={16} />
         Runs
       </button>
-      <span className="workspace-label">SCREENING WORKSPACE</span>
+      <span className="workspace-label">Screening workspace</span>
       <button className="new-case" onClick={onNew} disabled={locked}>
         <Plus size={16} />
         New case
@@ -102,9 +102,11 @@ export function WorkspaceSidebar({
                   day: 'numeric',
                 })}
               </span>
-              <span className={`run-state ${run.stage}`}>{runStageLabels[run.stage]}</span>
+              <span className={`run-state ${run.stage}`}>
+                {AgentHelpers.runStageLabels[run.stage]}
+              </span>
             </div>
-            <small>{formatRunTime(run.createdAt)}</small>
+            <small>{AgentHelpers.formatRunTime(run.createdAt)}</small>
           </button>
         ))}
         {!recentRuns.length && (
@@ -131,9 +133,6 @@ export function WorkspaceSidebar({
             <RotateCw size={12} />
           </button>
         </div>
-        <a className="return-link" href="/">
-          Back to website
-        </a>
       </div>
     </SidebarRoot>
   );

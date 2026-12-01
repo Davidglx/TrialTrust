@@ -3,7 +3,7 @@ import { motion, useInView, useReducedMotion } from 'motion/react';
 import { FileText, ClipboardList, Quote, FileCheck2 } from 'lucide-react';
 import type { AgentReport } from '../../../types/api-run';
 import type { PatientRecord } from '../../../types/api-patient';
-import { evidenceFlowSummary } from '../../../helpers/evidence-flow';
+import { EvidenceHelpers } from '../../../helpers/evidence-helpers';
 import { FlowGraphRoot } from './EvidenceFlowGraph.styles';
 const icons = [FileText, ClipboardList, Quote];
 export function EvidenceFlowGraph({
@@ -18,7 +18,7 @@ export function EvidenceFlowGraph({
   const reduced = useReducedMotion();
   const active = visible || Boolean(reduced);
   const id = useId();
-  const summary = evidenceFlowSummary(report, patient);
+  const summary = EvidenceHelpers.evidenceFlowSummary(report, patient);
   return (
     <FlowGraphRoot ref={ref} aria-labelledby={`${id}-heading`}>
       <div className="flow-introduction">

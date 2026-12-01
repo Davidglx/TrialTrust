@@ -3,9 +3,8 @@ import { WorkspaceReveal } from '../WorkspaceReveal/WorkspaceReveal';
 import { Check, FileJson, FileText, LoaderCircle, Upload, X, FlaskConical } from 'lucide-react';
 import type { IntakeMode, SyntheticCase } from '../../../types/workspace';
 import type { PatientInput, PatientProvenance, PatientRecord } from '../../../types/api-patient';
-import { buildPatientInput, validatePatientFile } from '../../../helpers/patient-input';
-import { handleTabNavigation } from '../../../helpers/tab-navigation';
-import { syntheticCases } from '../synthetic-cases';
+import { PatientHelpers } from '../../../helpers/patient-helpers';
+import { NavigationHelpers } from '../../../helpers/navigation-helpers';
 import {
   Panel,
   PanelTitle,
@@ -19,7 +18,6 @@ import {
   BottomBar,
 } from '../WorkspaceUI/WorkspaceUI.styles';
 import { IntakeLayout, DropArea, CaseShelf, SavedSources } from './PatientIntake.styles';
-
 export function PatientIntake({
   patient,
   busy,
@@ -33,7 +31,14 @@ export function PatientIntake({
   patient: PatientRecord | null;
   busy: boolean;
   error: string;
-  onSave: (input: PatientInput | { file: File; provenance: PatientProvenance }) => Promise<void>;
+  onSave: (
+    input:
+      | PatientInput
+      | {
+          file: File;
+          provenance: PatientProvenance;
+        },
+  ) => Promise<void>;
   onContinue: () => void;
   onReplace: () => void;
   onSample: (sample: SyntheticCase) => void;
@@ -49,7 +54,7 @@ export function PatientIntake({
   const inputRef = useRef<HTMLInputElement>(null);
   function chooseFile(next: File | undefined) {
     if (!next) return;
-    const problem = validatePatientFile(next);
+    const problem = PatientHelpers.validatePatientFile(next);
     setLocalError(problem ?? '');
     if (!problem) setFile(next);
     if (inputRef.current) inputRef.current.value = '';
@@ -73,7 +78,10 @@ export function PatientIntake({
       if (mode === 'upload') {
         if (!file) throw new Error('Choose a patient file first.');
         await onSave({ file, provenance });
-      } else await onSave(buildPatientInput(mode, mode === 'json' ? json : text, provenance));
+      } else
+        await onSave(
+          PatientHelpers.buildPatientInput(mode, mode === 'json' ? json : text, provenance),
+        );
     } catch (failure) {
       setLocalError(failure instanceof Error ? failure.message : 'Check the patient input.');
     }
@@ -126,7 +134,11 @@ export function PatientIntake({
           </>
         ) : (
           <form onSubmit={submit}>
-            <Tabs onKeyDown={handleTabNavigation} role="tablist" aria-label="Patient input method">
+            <Tabs
+              onKeyDown={NavigationHelpers.handleTabNavigation}
+              role="tablist"
+              aria-label="Patient input method"
+            >
               {(
                 [
                   { id: 'summary', label: 'Write summary' },
@@ -219,7 +231,7 @@ export function PatientIntake({
                         ? 'Paste a patient JSON object or FHIR bundle…'
                         : 'Include age, documented conditions, medications, recent results, and any relevant history…'
                     }
-                    maxLength={60_001}
+                    maxLength={60001}
                     disabled={busy}
                     spellCheck={mode !== 'json'}
                   />
@@ -277,7 +289,7 @@ export function PatientIntake({
           <h2>Try a sample record</h2>
           <p>Explore screening with a fictional patient. No patient information needed.</p>
           <div className="sample-list">
-            {syntheticCases.map((value) => (
+            {PatientHelpers.syntheticCases.map((value) => (
               <button
                 key={value.id}
                 onClick={() => sample(value)}

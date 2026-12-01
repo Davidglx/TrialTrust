@@ -1,0 +1,404 @@
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { StrictMode } from 'react';
+import { WalletHelpers } from '../../src/helpers/wallet-helpers';
+import { WalletAccess } from '../../src/features/wallet/WalletAccess/WalletAccess';
+import { WalletControl } from '../../src/features/wallet/WalletControl/WalletControl';
+import { useWalletSession } from '../../src/hooks/wallet-hooks';
+import type {
+  BrowserWallet,
+  WalletAuthClient,
+  WalletSessionResponse,
+} from '../../src/types/wallet';
+vi.mock('../../src/helpers/wallet-helpers', async (original) => {
+  const actual = await original<typeof import('../../src/helpers/wallet-helpers')>();
+  return {
+    ...actual,
+    WalletHelpers: Object.assign(actual.WalletHelpers, {
+      createWalletAuthClient: vi.fn(),
+      detectBrowserWallet: vi.fn(),
+    }),
+  };
+});
+const account = 'synthetic-concordium-account-for-wallet-test';
+const genesis = 'a'.repeat(64);
+const session = () => ({ account, network: 'testnet' as const, expiresAt: Date.now() + 60000 });
+let api: WalletAuthClient;
+let provider: BrowserWallet;
+let emit: (name: string) => void;
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (value: Error) => void;
+  const promise = new Promise<T>((a, b) => {
+    resolve = a;
+    reject = b;
+  });
+  return { promise, resolve, reject };
+}
+beforeEach(() => {
+  vi.mocked(WalletHelpers.createWalletAuthClient).mockReset();
+  vi.mocked(WalletHelpers.detectBrowserWallet).mockReset();
+  api = {
+    session: vi.fn(async () => ({ enabled: true, genesisHash: genesis, session: null })),
+    challenge: vi.fn(async () => ({
+      id: 'b'.repeat(64),
+      message: 'Sign in without a transaction',
+      expiresAt: Date.now() + 90000,
+    })),
+    verify: vi.fn(async () => session()),
+    logout: vi.fn(async () => {}),
+  };
+  const handlers = new Map<string, Set<() => void>>();
+  provider = {
+    connect: vi.fn(async () => account),
+    getSelectedChain: vi.fn(async () => genesis),
+    getMostRecentlySelectedAccount: vi.fn(async () => account),
+    signMessage: vi.fn(async () => ({ 0: { 0: 'c'.repeat(128) } })),
+    on: vi.fn((name, listener) => {
+      if (!handlers.has(name)) handlers.set(name, new Set());
+      handlers.get(name)!.add(listener);
+    }),
+    removeListener: vi.fn((name, listener) => {
+      handlers.get(name)?.delete(listener);
+    }),
+  } as unknown as BrowserWallet;
+  emit = (name) => handlers.get(name)?.forEach((fn) => fn());
+  vi.mocked(WalletHelpers.createWalletAuthClient).mockReturnValue(api);
+  vi.mocked(WalletHelpers.detectBrowserWallet).mockResolvedValue(provider);
+});
+function gate() {
+  return render(
+    <WalletAccess>
+      {(value, disconnect) => (
+        <>
+          <p>Private workspace: {value?.account}</p>
+          <button onClick={disconnect}>Leave workspace</button>
+        </>
+      )}
+    </WalletAccess>,
+  );
+}
+async function ready() {
+  const hook = renderHook(useWalletSession);
+  await waitFor(() => expect(hook.result.current.stage).toBe('idle'));
+  return hook;
+}
+it('gates private content until the wallet signs the server challenge and the backend verifies it', async () => {
+  window.history.replaceState(null, '', '/workspace?run=existing');
+  gate();
+  await screen.findByRole('button', { name: 'Connect wallet' });
+  expect(screen.queryByText('Back to website')).toBeNull();
+  expect(screen.queryByText(/testnet/i)).toBeNull();
+  expect(screen.queryByText('SCREENING WORKSPACE')).toBeNull();
+  expect(screen.queryByText(/No transaction or network fee/)).toBeNull();
+  expect(screen.queryByText(/Sign a message to verify ownership/)).toBeNull();
+  expect(screen.getByRole('link', { name: 'TrialTrust home' }).getAttribute('href')).toBe('/');
+  expect(screen.queryByText(/Private workspace/)).toBeNull();
+  expect(provider.connect).not.toHaveBeenCalled();
+  const signed = deferred<{
+    0: {
+      0: string;
+    };
+  }>();
+  vi.mocked(provider.signMessage).mockReturnValue(signed.promise);
+  fireEvent.click(screen.getByRole('button', { name: 'Connect wallet' }));
+  await screen.findByRole('button', { name: 'Confirm the sign-in message…' });
+  expect(screen.getByRole('status').textContent).toBe(
+    'Approve the TrialTrust sign-in message in the wallet popup.',
+  );
+  expect(api.verify).not.toHaveBeenCalled();
+  const verified = deferred<ReturnType<typeof session>>();
+  vi.mocked(api.verify).mockReturnValue(verified.promise);
+  await act(async () => signed.resolve({ 0: { 0: 'c'.repeat(128) } }));
+  await screen.findByRole('button', { name: 'Verifying your wallet…' });
+  expect(screen.getByRole('status').textContent).toContain(
+    'Your workspace will open automatically.',
+  );
+  await act(async () => verified.resolve(session()));
+  expect(await screen.findByText(/Private workspace/)).toBeTruthy();
+  expect(provider.signMessage).toHaveBeenCalledWith(account, 'Sign in without a transaction');
+  expect(api.verify).toHaveBeenCalledWith(
+    'b'.repeat(64),
+    { 0: { 0: 'c'.repeat(128) } },
+    expect.any(AbortSignal),
+  );
+  expect(window.location.search).toBe('?run=existing');
+  fireEvent.click(screen.getByRole('button', { name: 'Leave workspace' }));
+  await screen.findByRole('button', { name: 'Connect wallet' });
+  expect(api.logout).toHaveBeenCalledOnce();
+});
+it('restores an existing session without prompting and disconnects on account changes', async () => {
+  vi.mocked(api.session).mockResolvedValue({
+    enabled: true,
+    genesisHash: genesis,
+    session: session(),
+  });
+  const hook = renderHook(useWalletSession, { wrapper: StrictMode });
+  await waitFor(() => expect(hook.result.current.stage).toBe('connected'));
+  expect(provider.connect).not.toHaveBeenCalled();
+  act(() => emit('accountChanged'));
+  await waitFor(() => expect(hook.result.current.stage).toBe('idle'));
+  expect(hook.result.current.session).toBeNull();
+  expect(api.logout).toHaveBeenCalledOnce();
+  hook.unmount();
+  expect(provider.removeListener).toHaveBeenCalled();
+});
+it('shows install guidance when the browser wallet is missing', async () => {
+  vi.mocked(WalletHelpers.detectBrowserWallet).mockRejectedValue(new Error('missing'));
+  gate();
+  fireEvent.click(await screen.findByRole('button', { name: 'Connect wallet' }));
+  expect(await screen.findByRole('link', { name: /Get Concordium Wallet/ })).toBeTruthy();
+  expect(api.challenge).not.toHaveBeenCalled();
+});
+it.each(['cancelled', 'rejected', 'wrong-network'])(
+  'keeps the workspace closed for %s connections',
+  async (mode) => {
+    if (mode === 'cancelled') vi.mocked(provider.connect).mockResolvedValue(undefined);
+    if (mode === 'rejected')
+      vi.mocked(provider.connect).mockRejectedValue(new Error('provider internal secret'));
+    if (mode === 'wrong-network') vi.mocked(provider.getSelectedChain).mockResolvedValue('mainnet');
+    const hook = await ready();
+    await act(async () => {
+      await hook.result.current.connect();
+    });
+    expect(hook.result.current.session).toBeNull();
+    expect(hook.result.current.error).toBeTruthy();
+    expect(hook.result.current.error).not.toContain('provider internal secret');
+    expect(api.challenge).not.toHaveBeenCalled();
+  },
+);
+it('ignores the first account selection event while connecting, prevents double prompts and handles network changes while signing', async () => {
+  vi.mocked(provider.connect).mockImplementation(async () => {
+    emit('accountChanged');
+    return account;
+  });
+  const proof = deferred<{
+    0: {
+      0: string;
+    };
+  }>();
+  vi.mocked(provider.signMessage).mockReturnValue(proof.promise);
+  const hook = await ready();
+  let connecting!: Promise<void>;
+  act(() => {
+    connecting = hook.result.current.connect();
+    void hook.result.current.connect();
+  });
+  await waitFor(() => expect(hook.result.current.stage).toBe('signing'));
+  expect(provider.connect).toHaveBeenCalledOnce();
+  act(() => {
+    emit('chainChanged');
+    emit('accountDisconnected');
+  });
+  await waitFor(() => expect(hook.result.current.stage).toBe('idle'));
+  await act(async () => {
+    proof.resolve({ 0: { 0: 'c'.repeat(128) } });
+    await connecting;
+  });
+  expect(api.verify).not.toHaveBeenCalled();
+  expect(api.logout).toHaveBeenCalledOnce();
+});
+it('rejects account or network changes detected after signing even if the wallet emitted no event', async () => {
+  const hook = await ready();
+  vi.mocked(provider.getMostRecentlySelectedAccount).mockResolvedValue('different');
+  await act(async () => {
+    await hook.result.current.connect();
+  });
+  expect(hook.result.current.error).toMatch(/changed/);
+  expect(api.verify).not.toHaveBeenCalled();
+  vi.mocked(provider.getMostRecentlySelectedAccount).mockResolvedValue(account);
+  vi.mocked(provider.getSelectedChain)
+    .mockResolvedValueOnce(genesis)
+    .mockResolvedValueOnce('other');
+  await act(async () => {
+    await hook.result.current.connect();
+  });
+  expect(api.verify).not.toHaveBeenCalled();
+});
+it('invalidates restored sessions for an account changed while the page was closed', async () => {
+  vi.mocked(api.session).mockResolvedValue({
+    enabled: true,
+    genesisHash: genesis,
+    session: session(),
+  });
+  vi.mocked(provider.getMostRecentlySelectedAccount).mockResolvedValue('different');
+  const hook = renderHook(useWalletSession);
+  await waitFor(() => expect(api.logout).toHaveBeenCalled());
+  expect(hook.result.current.session).toBeNull();
+});
+it('rechecks the account on focus and closes access if the wallet cannot be read', async () => {
+  vi.mocked(api.session).mockResolvedValue({
+    enabled: true,
+    genesisHash: genesis,
+    session: session(),
+  });
+  const hook = renderHook(useWalletSession);
+  await waitFor(() => expect(provider.getSelectedChain).toHaveBeenCalled());
+  vi.mocked(provider.getSelectedChain).mockRejectedValue(new Error('locked'));
+  act(() => window.dispatchEvent(new Event('focus')));
+  await waitFor(() => expect(hook.result.current.error).toMatch(/could not be checked/));
+});
+it('fails closed on backend outage and can retry without leaving the run URL', async () => {
+  vi.mocked(api.session).mockRejectedValueOnce(new Error('offline'));
+  gate();
+  expect(await screen.findByRole('alert')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Connect wallet' }));
+  expect(provider.connect).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Check connection' }));
+  await waitFor(() => expect(api.session).toHaveBeenCalledTimes(2));
+  fireEvent.click(await screen.findByRole('button', { name: 'Connect wallet' }));
+  await screen.findByText(/Private workspace/);
+});
+it('does not resurrect a session after disconnect during verification, and reports a failed server logout', async () => {
+  const waiting = deferred<ReturnType<typeof session>>();
+  vi.mocked(api.verify).mockReturnValue(waiting.promise);
+  const hook = await ready();
+  let connecting!: Promise<void>;
+  act(() => {
+    connecting = hook.result.current.connect();
+  });
+  await waitFor(() => expect(hook.result.current.stage).toBe('verifying'));
+  vi.mocked(api.logout).mockRejectedValue(new Error('offline'));
+  await act(async () => {
+    await hook.result.current.disconnect();
+  });
+  await act(async () => {
+    waiting.resolve(session());
+    await connecting;
+  });
+  expect(hook.result.current.session).toBeNull();
+  expect(hook.result.current.error).toMatch(/could not be confirmed/);
+});
+it('discards stale startup responses and wallet lookups after unmount', async () => {
+  const waiting = deferred<WalletSessionResponse>();
+  vi.mocked(api.session).mockReturnValue(waiting.promise);
+  const detection = deferred<BrowserWallet>();
+  vi.mocked(WalletHelpers.detectBrowserWallet).mockReturnValue(detection.promise);
+  const hook = renderHook(useWalletSession);
+  await act(async () => {
+    await hook.result.current.connect();
+  });
+  expect(provider.connect).not.toHaveBeenCalled();
+  hook.unmount();
+  waiting.resolve({ enabled: true, genesisHash: genesis, session: session() });
+  detection.resolve(provider);
+  await act(async () => {});
+  expect(provider.on).not.toHaveBeenCalled();
+});
+it('clears expired and unauthorized sessions and respects explicitly disabled local authentication', async () => {
+  vi.mocked(api.session).mockResolvedValue({
+    enabled: true,
+    genesisHash: genesis,
+    session: { ...session(), expiresAt: Date.now() - 1 },
+  });
+  const hook = renderHook(useWalletSession);
+  await waitFor(() => expect(api.logout).toHaveBeenCalled());
+  hook.unmount();
+  vi.mocked(api.session).mockResolvedValue({
+    enabled: true,
+    genesisHash: genesis,
+    session: session(),
+  });
+  const next = renderHook(useWalletSession);
+  await waitFor(() => expect(next.result.current.stage).toBe('connected'));
+  act(() => window.dispatchEvent(new Event('wallet-session-expired')));
+  await waitFor(() => expect(next.result.current.session).toBeNull());
+  next.unmount();
+  vi.mocked(api.session).mockResolvedValue({ enabled: false, genesisHash: genesis, session: null });
+  gate();
+  expect(await screen.findByText(/Private workspace/)).toBeTruthy();
+});
+it('keeps late wallet connection or challenge responses from opening the workspace', async () => {
+  const accountRequest = deferred<string | undefined>();
+  vi.mocked(provider.connect).mockReturnValue(accountRequest.promise);
+  const hook = await ready();
+  let connecting!: Promise<void>;
+  act(() => {
+    connecting = hook.result.current.connect();
+  });
+  await act(async () => {
+    await hook.result.current.disconnect();
+    accountRequest.resolve(account);
+    await connecting;
+  });
+  expect(api.challenge).not.toHaveBeenCalled();
+  vi.mocked(provider.connect).mockResolvedValue(account);
+  const challenge = deferred<{
+    id: string;
+    message: string;
+    expiresAt: number;
+  }>();
+  vi.mocked(api.challenge).mockReturnValue(challenge.promise);
+  act(() => {
+    connecting = hook.result.current.connect();
+  });
+  await waitFor(() => expect(api.challenge).toHaveBeenCalled());
+  await act(async () => {
+    await hook.result.current.disconnect();
+    challenge.resolve({ id: 'b', message: 'test', expiresAt: 0 });
+    await connecting;
+  });
+  expect(provider.signMessage).not.toHaveBeenCalled();
+});
+it('does not let connection rechecks compete with a wallet prompt', async () => {
+  const waiting = deferred<string | undefined>();
+  vi.mocked(provider.connect).mockReturnValue(waiting.promise);
+  const hook = await ready();
+  let connecting!: Promise<void>;
+  act(() => {
+    connecting = hook.result.current.connect();
+  });
+  await act(async () => {
+    await hook.result.current.retry();
+  });
+  expect(api.session).toHaveBeenCalledOnce();
+  await act(async () => {
+    waiting.resolve(undefined);
+    await connecting;
+  });
+});
+it('shows a compact account identity and disconnect control in the workspace', () => {
+  const disconnect = vi.fn();
+  render(<WalletControl session={session()} onDisconnect={disconnect} />);
+  expect(screen.getByTitle(account).textContent).toBe('synthe…test');
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect wallet' }));
+  expect(disconnect).toHaveBeenCalledOnce();
+});
+it('checks a restored wallet before rendering any private content', async () => {
+  vi.mocked(api.session).mockResolvedValue({
+    enabled: true,
+    genesisHash: genesis,
+    session: session(),
+  });
+  const selected = deferred<string | undefined>();
+  vi.mocked(provider.getMostRecentlySelectedAccount).mockReturnValue(selected.promise);
+  gate();
+  await waitFor(() => expect(provider.getMostRecentlySelectedAccount).toHaveBeenCalled());
+  expect(screen.queryByText(/Private workspace/)).toBeNull();
+  await act(async () => selected.resolve('different-wallet'));
+  await screen.findByRole('button', { name: 'Connect wallet' });
+  expect(screen.queryByText(/Private workspace/)).toBeNull();
+});
+it('retries an unconfirmed sign-out before restoring a session', async () => {
+  vi.mocked(api.logout).mockRejectedValueOnce(new Error('offline'));
+  const hook = await ready();
+  await act(async () => {
+    await hook.result.current.disconnect();
+  });
+  await act(async () => {
+    await hook.result.current.retry();
+  });
+  expect(api.logout).toHaveBeenCalledTimes(2);
+  expect(hook.result.current.session).toBeNull();
+});
+it('closes restored access when the wallet cannot be detected', async () => {
+  vi.mocked(api.session).mockResolvedValue({
+    enabled: true,
+    genesisHash: genesis,
+    session: session(),
+  });
+  vi.mocked(WalletHelpers.detectBrowserWallet).mockRejectedValue(new Error('missing'));
+  const hook = renderHook(useWalletSession);
+  await waitFor(() => expect(hook.result.current.error).toMatch(/could not be checked/));
+  expect(hook.result.current.session).toBeNull();
+});

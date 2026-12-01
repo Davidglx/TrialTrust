@@ -6,15 +6,15 @@ import { randomUUID } from 'node:crypto';
 import { readEnvironment } from '../config/environment.js';
 import type { PatientRecord, PatientProfile } from '../types/patient.js';
 import type { AgentRun, ScreeningReport } from '../types/run.js';
-import { providedTrial } from '../helpers/trial-criteria.js';
+import { TrialCriteriaHelpers } from '../helpers/trial-criteria.js';
 import type { SpecialistResult } from '../types/screening.js';
 import type { TrialSnapshot } from '../types/trial.js';
-
 export function environment() {
   const directory = mkdtempSync(join(tmpdir(), 'trialtrust-test-'));
   return {
     value: readEnvironment({
       DATA_DIRECTORY: directory,
+      WALLET_AUTH_ENABLED: 'false',
       ANTHROPIC_API_KEY: 'test-key',
     }),
     cleanup: () => rmSync(directory, { recursive: true, force: true }),
@@ -49,7 +49,7 @@ export function profile(): PatientProfile {
   };
 }
 export function trial(): TrialSnapshot {
-  return providedTrial({
+  return TrialCriteriaHelpers.providedTrial({
     id: 'provided-1',
     title: 'Synthetic protocol',
     conditions: ['Type 2 diabetes'],

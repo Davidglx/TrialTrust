@@ -1,10 +1,9 @@
 import { config } from 'dotenv';
 import { readEnvironment } from './config/environment.js';
-import { startLocalBackend } from './helpers/local-backend.js';
-
+import { LocalBackendHelpers } from './helpers/local-backend.js';
 config({ quiet: true });
 try {
-  const result = await startLocalBackend(readEnvironment());
+  const result = await LocalBackendHelpers.startLocalBackend(readEnvironment());
   console.log(
     result.started
       ? 'Local backend started in the background.'

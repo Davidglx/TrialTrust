@@ -1,11 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
-import { handleTabNavigation } from '../../src/helpers/tab-navigation';
+import { NavigationHelpers } from '../../src/helpers/navigation-helpers';
 import { PatientIntake } from '../../src/features/workspace/PatientIntake/PatientIntake';
 import { WorkspaceSidebar } from '../../src/features/workspace/WorkspaceSidebar/WorkspaceSidebar';
 import { Header } from '../../src/components/Header/Header';
-
 describe('workspace keyboard navigation', () => {
   it('moves and wraps among tabs with arrow, home and end keys', async () => {
     const user = userEvent.setup();
@@ -43,18 +42,18 @@ describe('workspace keyboard navigation', () => {
   it('ignores unrelated keys and non-tab targets', () => {
     const preventDefault = vi.fn();
     const element = document.createElement('div');
-    handleTabNavigation({
+    NavigationHelpers.handleTabNavigation({
       key: 'Enter',
       preventDefault,
       currentTarget: element,
       target: element,
-    } as unknown as Parameters<typeof handleTabNavigation>[0]);
-    handleTabNavigation({
+    } as unknown as Parameters<typeof NavigationHelpers.handleTabNavigation>[0]);
+    NavigationHelpers.handleTabNavigation({
       key: 'ArrowRight',
       preventDefault,
       currentTarget: element,
       target: element,
-    } as unknown as Parameters<typeof handleTabNavigation>[0]);
+    } as unknown as Parameters<typeof NavigationHelpers.handleTabNavigation>[0]);
     expect(preventDefault).not.toHaveBeenCalled();
   });
   it('opens the compact run-history control', () => {

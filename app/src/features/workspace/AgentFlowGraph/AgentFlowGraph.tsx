@@ -1,17 +1,18 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, FileText, Search, ScanLine, FileCheck2, CircleAlert } from 'lucide-react';
 import type { AgentRun, RunEvent } from '../../../types/api-run';
-import { agentStages, isTerminalRun, stageIndex } from '../../../helpers/agent-progress';
+import { AgentHelpers } from '../../../helpers/agent-helpers';
 import { FlowRoot } from './AgentFlowGraph.styles';
 const icons = [FileText, Search, ScanLine, FileCheck2];
 export function AgentFlowGraph({ run, events }: { run: AgentRun; events: RunEvent[] }) {
   const reduced = useReducedMotion();
-  const terminal = isTerminalRun(run.stage);
+  const terminal = AgentHelpers.isTerminalRun(run.stage);
   const complete = run.stage === 'completed';
   const current = terminal
-    ? ([...events].reverse().find((event) => !isTerminalRun(event.stage))?.stage ?? 'queued')
+    ? ([...events].reverse().find((event) => !AgentHelpers.isTerminalRun(event.stage))?.stage ??
+      'queued')
     : (events.at(-1)?.stage ?? run.stage);
-  const activeIndex = stageIndex(current);
+  const activeIndex = AgentHelpers.stageIndex(current);
   return (
     <FlowRoot aria-label="Agent workflow graph" $running={!terminal}>
       <div className="flow-caption">
@@ -21,7 +22,7 @@ export function AgentFlowGraph({ run, events }: { run: AgentRun; events: RunEven
         </span>
       </div>
       <div className="flow-nodes">
-        {agentStages.map((group, index) => {
+        {AgentHelpers.agentStages.map((group, index) => {
           const done = complete || index < activeIndex;
           const active = !terminal && index === activeIndex;
           const stopped = terminal && !complete && index === activeIndex;

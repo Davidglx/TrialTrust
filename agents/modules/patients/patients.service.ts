@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PDFParse } from 'pdf-parse';
-import { buildPatientSources } from '../../helpers/patient-sources.js';
-import { parseInput } from '../../helpers/validation.js';
+import { PatientSourceHelpers } from '../../helpers/patient-sources.js';
+import { ValidationHelpers } from '../../helpers/validation.js';
 import {
   patientInputSchema,
   uploadPatientSchema,
@@ -10,12 +10,11 @@ import {
 } from './dto/create-patient.dto.js';
 import type { PatientRecord, PatientSource } from '../../types/patient.js';
 import { StorageService } from '../storage/storage.service.js';
-
 @Injectable()
 export class PatientsService {
   constructor(private readonly storage: StorageService) {}
   create(input: PatientInput): PatientRecord {
-    return this.save(input, buildPatientSources(input));
+    return this.save(input, PatientSourceHelpers.buildPatientSources(input));
   }
   private save(input: PatientInput, sources: PatientSource[]): PatientRecord {
     const patient: PatientRecord = {
@@ -37,7 +36,10 @@ export class PatientsService {
   ): Promise<PatientRecord> {
     if (!file || !file.buffer.length)
       throw new BadRequestException('A non-empty file is required');
-    const options = parseInput(uploadPatientSchema, metadata ?? {});
+    const options = ValidationHelpers.parseInput(
+      uploadPatientSchema,
+      metadata ?? {},
+    );
     if (file.buffer.length > 5 * 1024 * 1024)
       throw new BadRequestException('File exceeds 5 MiB');
     const name = file.originalname.toLowerCase();
@@ -61,7 +63,7 @@ export class PatientsService {
         throw new BadRequestException('Invalid JSON document');
       }
       return this.create(
-        parseInput(patientInputSchema, {
+        ValidationHelpers.parseInput(patientInputSchema, {
           ...options,
           text: undefined,
           structured,
@@ -71,7 +73,10 @@ export class PatientsService {
     if (!name.endsWith('.txt'))
       throw new BadRequestException('Supported files: PDF, TXT, JSON');
     return this.create(
-      parseInput(patientInputSchema, { ...options, text: content }),
+      ValidationHelpers.parseInput(patientInputSchema, {
+        ...options,
+        text: content,
+      }),
     );
   }
   private async uploadPdf(
@@ -91,7 +96,7 @@ export class PatientsService {
         throw new BadRequestException(
           'PDF has no extractable text; OCR is not connected yet',
         );
-      const input = parseInput(patientInputSchema, {
+      const input = ValidationHelpers.parseInput(patientInputSchema, {
         ...options,
         text: result.text,
       });

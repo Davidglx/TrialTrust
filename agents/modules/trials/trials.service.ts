@@ -5,11 +5,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { z } from 'zod';
-import { digest } from '../../helpers/canonical-json.js';
-import { splitCriteria } from '../../helpers/trial-criteria.js';
+import { CanonicalJsonHelpers } from '../../helpers/canonical-json.js';
+import { TrialCriteriaHelpers } from '../../helpers/trial-criteria.js';
 import type { TrialSearchResult, TrialSnapshot } from '../../types/trial.js';
 import type { TrialSearch } from './dto/search-trials.dto.js';
-
 const studySchema = z.object({
   protocolSection: z.object({
     identificationModule: z.object({
@@ -24,14 +23,13 @@ const studySchema = z.object({
       .object({ conditions: z.array(z.string()).optional() })
       .optional(),
     eligibilityModule: z.object({
-      eligibilityCriteria: z.string().max(30_000),
+      eligibilityCriteria: z.string().max(30000),
       minimumAge: z.string().optional(),
       maximumAge: z.string().optional(),
       sex: z.string().optional(),
     }),
   }),
 });
-
 @Injectable()
 export class TrialsService {
   async search(
@@ -94,21 +92,21 @@ export class TrialsService {
       conditions: conditionsModule?.conditions ?? [],
       status: status.overallStatus,
       eligibilityText,
-      criteria: splitCriteria(eligibilityText),
+      criteria: TrialCriteriaHelpers.splitCriteria(eligibilityText),
       source: 'clinicaltrials.gov' as const,
       sourceUrl: `https://clinicaltrials.gov/study/${id.nctId}`,
       retrievedAt: new Date().toISOString(),
       lastUpdated: status.lastUpdatePostDateStruct?.date ?? null,
     };
-    return { ...snapshot, digest: digest(snapshot) };
+    return { ...snapshot, digest: CanonicalJsonHelpers.digest(snapshot) };
   }
   private async request(path: string, signal?: AbortSignal): Promise<unknown> {
     try {
       const response = await fetch(`https://clinicaltrials.gov/api/v2${path}`, {
         headers: { Accept: 'application/json' },
         signal: signal
-          ? AbortSignal.any([signal, AbortSignal.timeout(20_000)])
-          : AbortSignal.timeout(20_000),
+          ? AbortSignal.any([signal, AbortSignal.timeout(20000)])
+          : AbortSignal.timeout(20000),
       });
       if (response.status === 404)
         throw new NotFoundException('Trial not found');

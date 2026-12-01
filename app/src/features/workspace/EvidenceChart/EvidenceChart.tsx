@@ -3,17 +3,11 @@ import { motion, useReducedMotion } from 'motion/react';
 import type { AgentReport, FindingStatus } from '../../../types/api-run';
 import type { FindingFilter } from '../../../types/report-evidence';
 import type { EvidenceChartPreview } from '../../../types/evidence-chart';
-import { countFindings } from '../../../helpers/report-evidence';
-import {
-  evidenceSegments,
-  trialEvidenceRows,
-  evidenceAxisMaximum,
-  evidencePercentage,
-} from '../../../helpers/evidence-chart';
+import { ReportHelpers } from '../../../helpers/report-helpers';
+import { EvidenceHelpers } from '../../../helpers/evidence-helpers';
 import { EvidenceTooltip } from '../EvidenceTooltip/EvidenceTooltip';
 import { AnimatedCount } from '../AnimatedCount/AnimatedCount';
 import { ChartRoot } from './EvidenceChart.styles';
-
 export function EvidenceChart({
   report,
   filter,
@@ -26,9 +20,9 @@ export function EvidenceChart({
   const reduced = useReducedMotion();
   const tooltipId = useId();
   const [preview, setPreview] = useState<EvidenceChartPreview | null>(null);
-  const counts = countFindings(report.results.flatMap((result) => result.findings));
-  const rows = trialEvidenceRows(report);
-  const maximum = evidenceAxisMaximum(rows);
+  const counts = ReportHelpers.countFindings(report.results.flatMap((result) => result.findings));
+  const rows = EvidenceHelpers.trialEvidenceRows(report);
+  const maximum = EvidenceHelpers.evidenceAxisMaximum(rows);
   useEffect(() => {
     const dismiss = () => setPreview(null);
     window.addEventListener('scroll', dismiss, true);
@@ -68,7 +62,7 @@ export function EvidenceChart({
         </p>
       </div>
       <div className="summary-stats" role="group" aria-label="Finding status totals">
-        {evidenceSegments.map((segment) => (
+        {EvidenceHelpers.evidenceSegments.map((segment) => (
           <button
             key={segment.status}
             className="summary-stat"
@@ -97,7 +91,9 @@ export function EvidenceChart({
             </span>
             <span className="summary-value">
               <AnimatedCount value={counts[segment.status]} />
-              <small>{evidencePercentage(counts[segment.status], counts.total)}%</small>
+              <small>
+                {EvidenceHelpers.evidencePercentage(counts[segment.status], counts.total)}%
+              </small>
             </span>
           </button>
         ))}
@@ -134,10 +130,10 @@ export function EvidenceChart({
                 {[0, 100, 200, 300, 400, 500].map((x) => (
                   <line className="grid-line" x1={x} x2={x} y1="0" y2="42" key={x} />
                 ))}
-                {evidenceSegments.map((segment, index) => {
+                {EvidenceHelpers.evidenceSegments.map((segment, index) => {
                   const count = row.counts[segment.status];
                   if (!count) return null;
-                  const previous = evidenceSegments
+                  const previous = EvidenceHelpers.evidenceSegments
                     .slice(0, index)
                     .reduce((sum, item) => sum + row.counts[item.status], 0);
                   const x = (previous / maximum) * 500;

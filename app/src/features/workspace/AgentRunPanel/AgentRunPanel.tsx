@@ -2,9 +2,8 @@ import { Check, Circle, CircleAlert, FileCheck2, LoaderCircle, Square } from 'lu
 import { motion } from 'motion/react';
 import { AgentFlowGraph } from '../AgentFlowGraph/AgentFlowGraph';
 import { WorkspaceReveal } from '../WorkspaceReveal/WorkspaceReveal';
-import { agentMessage } from '../../../helpers/agent-messages';
+import { AgentHelpers } from '../../../helpers/agent-helpers';
 import type { AgentRun, RunEvent } from '../../../types/api-run';
-import { formatRunTime, isTerminalRun, runStageLabels } from '../../../helpers/agent-progress';
 import { Panel, PrimaryButton, SecondaryButton, Row, Tag } from '../WorkspaceUI/WorkspaceUI.styles';
 import { RunRoot, EventList } from './AgentRunPanel.styles';
 export function AgentRunPanel({
@@ -24,7 +23,7 @@ export function AgentRunPanel({
   onReport: () => void;
   onTrials: () => void;
 }) {
-  const terminal = isTerminalRun(run.stage);
+  const terminal = AgentHelpers.isTerminalRun(run.stage);
   const stage = terminal ? run.stage : (events.at(-1)?.stage ?? run.stage);
   const complete = run.stage === 'completed';
   return (
@@ -43,7 +42,7 @@ export function AgentRunPanel({
                     : 'Follow the agents at work.'}
             </h2>
             <p>
-              Run <span>{run.id.slice(0, 8)}</span> · {formatRunTime(run.createdAt)}
+              Run <span>{run.id.slice(0, 8)}</span> · {AgentHelpers.formatRunTime(run.createdAt)}
             </p>
           </div>
           <Tag $tone={complete ? 'success' : run.stage === 'failed' ? 'warning' : 'neutral'}>
@@ -54,7 +53,7 @@ export function AgentRunPanel({
             ) : (
               <Circle size={11} />
             )}{' '}
-            {runStageLabels[stage]}
+            {AgentHelpers.runStageLabels[stage]}
           </Tag>
         </div>
         <AgentFlowGraph run={run} events={events} />
@@ -89,7 +88,7 @@ export function AgentRunPanel({
         <div role="alert" className="run-failure">
           <CircleAlert size={19} />
           <div>
-            <strong>{agentMessage(run.error.message, run.error.code)}</strong>
+            <strong>{AgentHelpers.agentMessage(run.error.message, run.error.code)}</strong>
             <p>
               No screening report was issued for this run. Your patient record is still available.
             </p>
@@ -121,7 +120,7 @@ export function AgentRunPanel({
                 </span>
                 <div>
                   <p>
-                    {agentMessage(
+                    {AgentHelpers.agentMessage(
                       event.message,
                       event.stage === 'failed' ? run.error?.code : undefined,
                     )}

@@ -1,0 +1,231 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { BrowserWallet, WalletSession, WalletStage } from '../types/wallet';
+import { WalletHelpers } from '../helpers/wallet-helpers';
+export function useWalletSession() {
+  const api = useMemo(() => WalletHelpers.createWalletAuthClient(), []);
+  const [session, setSession] = useState<WalletSession | null>(null);
+  const [stage, setStage] = useState<WalletStage>('checking');
+  const [error, setError] = useState('');
+  const [missingWallet, setMissingWallet] = useState(false);
+  const [enabled, setEnabled] = useState(true);
+  const [genesis, setGenesis] = useState('');
+  const [provider, setProvider] = useState<BrowserWallet | null>(null);
+  const attempt = useRef(0);
+  const controller = useRef<AbortController | null>(null);
+  const busy = useRef(false);
+  const signingAccount = useRef<string | null>(null);
+  const signingOut = useRef(false);
+  const logoutPending = useRef(false);
+  const current = useRef(session);
+  current.current = session;
+  const disconnect = useCallback(
+    async (message = '') => {
+      if (signingOut.current) return;
+      signingOut.current = true;
+      logoutPending.current = true;
+      signingAccount.current = null;
+      current.current = null;
+      attempt.current++;
+      controller.current?.abort();
+      busy.current = true;
+      setSession(null);
+      setStage('disconnecting');
+      setError(message);
+      try {
+        await api.logout();
+        logoutPending.current = false;
+      } catch {
+        setError(
+          'You are disconnected here, but server sign-out could not be confirmed. Please try again.',
+        );
+      } finally {
+        busy.current = false;
+        signingOut.current = false;
+        setStage('idle');
+      }
+    },
+    [api],
+  );
+  const restore = useCallback(async () => {
+    if (busy.current) return;
+    const version = ++attempt.current;
+    controller.current?.abort();
+    const request = new AbortController();
+    controller.current = request;
+    setStage('checking');
+    setError('');
+    try {
+      if (logoutPending.current) {
+        await api.logout();
+        logoutPending.current = false;
+      }
+      const result = await api.session(request.signal);
+      if (request.signal.aborted || version !== attempt.current) return;
+      setGenesis(result.genesisHash);
+      setEnabled(result.enabled);
+      if (result.session) {
+        try {
+          const wallet = await WalletHelpers.detectBrowserWallet(800);
+          const [account, chain] = await Promise.all([
+            wallet.getMostRecentlySelectedAccount(),
+            wallet.getSelectedChain(),
+          ]);
+          if (request.signal.aborted || version !== attempt.current) return;
+          if (account !== result.session.account || chain !== result.genesisHash) {
+            await disconnect('Your wallet account or network changed. Connect again to continue.');
+            return;
+          }
+          setProvider(wallet);
+        } catch {
+          if (!request.signal.aborted)
+            await disconnect('Your wallet could not be checked. Connect again to continue.');
+          return;
+        }
+      }
+      setSession(result.session);
+      setStage(result.session ? 'connected' : 'idle');
+    } catch {
+      if (!request.signal.aborted) {
+        setSession(null);
+        setStage('idle');
+        setError('We couldn’t reach the sign-in service. Check your connection and try again.');
+      }
+    }
+  }, [api, disconnect]);
+  useEffect(() => {
+    void restore();
+    return () => {
+      attempt.current++;
+      controller.current?.abort();
+    };
+  }, [restore]);
+  useEffect(() => {
+    let disposed = false;
+    void WalletHelpers.detectBrowserWallet(800)
+      .then((wallet) => {
+        if (!disposed) setProvider(wallet);
+      })
+      .catch(() => {});
+    return () => {
+      disposed = true;
+    };
+  }, []);
+  useEffect(() => {
+    if (!provider) return;
+    const changed = () => {
+      if (current.current || signingAccount.current)
+        void disconnect('Your wallet account or network changed. Connect again to continue.');
+    };
+    provider.on('accountChanged', changed);
+    provider.on('accountDisconnected', changed);
+    provider.on('chainChanged', changed);
+    return () => {
+      provider.removeListener('accountChanged', changed);
+      provider.removeListener('accountDisconnected', changed);
+      provider.removeListener('chainChanged', changed);
+    };
+  }, [provider, disconnect]);
+  useEffect(() => {
+    if (!provider || !session) return;
+    let disposed = false;
+    const reconcile = async () => {
+      try {
+        const [account, chain] = await Promise.all([
+          provider.getMostRecentlySelectedAccount(),
+          provider.getSelectedChain(),
+        ]);
+        if (!disposed && (account !== session.account || chain !== genesis))
+          void disconnect('Your wallet account or network changed. Connect again to continue.');
+      } catch {
+        if (!disposed)
+          void disconnect('Your wallet could not be checked. Connect again to continue.');
+      }
+    };
+    void reconcile();
+    window.addEventListener('focus', reconcile);
+    return () => {
+      disposed = true;
+      window.removeEventListener('focus', reconcile);
+    };
+  }, [provider, session, genesis, disconnect]);
+  useEffect(() => {
+    const expired = () => {
+      if (!current.current && !signingAccount.current) return;
+      void disconnect('Your session ended. Connect your wallet to continue.');
+    };
+    window.addEventListener('wallet-session-expired', expired);
+    const timer = session
+      ? setTimeout(expired, Math.max(0, session.expiresAt - Date.now()))
+      : undefined;
+    return () => {
+      window.removeEventListener('wallet-session-expired', expired);
+      clearTimeout(timer);
+    };
+  }, [session, disconnect]);
+  async function connect() {
+    if (busy.current || stage === 'checking' || !genesis) return;
+    busy.current = true;
+    const version = ++attempt.current;
+    const request = new AbortController();
+    controller.current = request;
+    setError('');
+    setMissingWallet(false);
+    setStage('connecting');
+    try {
+      let wallet: BrowserWallet;
+      try {
+        wallet = provider ?? (await WalletHelpers.detectBrowserWallet());
+      } catch {
+        setMissingWallet(true);
+        throw new Error('Concordium Wallet was not found. Install it in Chrome, then try again.');
+      }
+      if (version !== attempt.current) return;
+      setProvider(wallet);
+      const account = await wallet.connect();
+      if (version !== attempt.current) return;
+      if (!account)
+        throw new Error('Wallet connection was cancelled. You can try again when ready.');
+      const chain = await wallet.getSelectedChain();
+      if (chain !== genesis)
+        throw new Error('Switch Concordium Wallet to Testnet, then connect again.');
+      if (version !== attempt.current) return;
+      signingAccount.current = account;
+      const challenge = await api.challenge(account, chain, request.signal);
+      if (version !== attempt.current) return;
+      setStage('signing');
+      const signature = await wallet.signMessage(account, challenge.message);
+      if (version !== attempt.current) return;
+      if (
+        (await wallet.getSelectedChain()) !== genesis ||
+        (await wallet.getMostRecentlySelectedAccount()) !== account
+      )
+        throw new Error('Your wallet changed during sign-in. Connect again.');
+      setStage('verifying');
+      const result = await api.verify(challenge.id, signature, request.signal);
+      if (version !== attempt.current) return;
+      current.current = result;
+      signingAccount.current = null;
+      setSession(result);
+      setStage('connected');
+    } catch (failure) {
+      if (version === attempt.current) {
+        setSession(null);
+        setStage('idle');
+        setError(
+          failure instanceof Error &&
+            /Testnet|not found|cancelled|changed|expired|temporarily|unavailable|verification|signature/i.test(
+              failure.message,
+            )
+            ? failure.message
+            : 'Sign-in was not completed. Approve the connection and sign-in message in your wallet to continue.',
+        );
+      }
+    } finally {
+      if (version === attempt.current) {
+        busy.current = false;
+        signingAccount.current = null;
+      }
+    }
+  }
+  return { session, stage, error, missingWallet, enabled, connect, disconnect, retry: restore };
+}

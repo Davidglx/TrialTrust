@@ -6,16 +6,18 @@ import { AgentFlowGraph } from '../../src/features/workspace/AgentFlowGraph/Agen
 import { TrialCountSelect } from '../../src/features/workspace/TrialCountSelect/TrialCountSelect';
 import { EvidenceReport } from '../../src/features/workspace/EvidenceReport/EvidenceReport';
 import { AgentRunPanel } from '../../src/features/workspace/AgentRunPanel/AgentRunPanel';
-import {
-  countFindings,
-  reportCitations,
-  formatEvidenceText,
-} from '../../src/helpers/report-evidence';
-import { agentMessage } from '../../src/helpers/agent-messages';
+import { ReportHelpers } from '../../src/helpers/report-helpers';
+import { AgentHelpers } from '../../src/helpers/agent-helpers';
 import { completedRun, queuedRun, event, patient } from './fixtures';
-vi.mock('../../src/helpers/report-integrity', () => ({
-  verifyReportSignature: vi.fn(async () => true),
-}));
+vi.mock('../../src/helpers/report-helpers', async (original) => {
+  const actual = await original<typeof import('../../src/helpers/report-helpers')>();
+  return {
+    ...actual,
+    ReportHelpers: Object.assign(actual.ReportHelpers, {
+      verifyReportSignature: vi.fn(async () => true),
+    }),
+  };
+});
 describe('evidence references and presentation', () => {
   it('numbers unique sources consistently across findings and never mixes patient records', () => {
     const report = completedRun().report!;
@@ -23,7 +25,7 @@ describe('evidence references and presentation', () => {
       ...report.results[0].findings[0].evidence,
       { sourceId: 'missing', quote: 'Unavailable' },
     ];
-    const citations = reportCitations(report, patient);
+    const citations = ReportHelpers.reportCitations(report, patient);
     expect(citations.map((c) => [c.number, c.sourceId])).toEqual([
       [1, 'text:1'],
       [2, 'text:2'],
@@ -31,29 +33,31 @@ describe('evidence references and presentation', () => {
     ]);
     expect(citations[2].source).toBeNull();
     expect(
-      reportCitations(report, { ...patient, id: 'other' }).every((c) => c.source === null),
+      ReportHelpers.reportCitations(report, { ...patient, id: 'other' }).every(
+        (c) => c.source === null,
+      ),
     ).toBe(true);
-    expect(reportCitations(report).every((c) => c.source === null)).toBe(true);
-    expect(countFindings(report.results[0].findings)).toEqual({
+    expect(ReportHelpers.reportCitations(report).every((c) => c.source === null)).toBe(true);
+    expect(ReportHelpers.countFindings(report.results[0].findings)).toEqual({
       met: 1,
       unknown: 1,
       not_met: 1,
       total: 3,
     });
-    expect(countFindings([]).total).toBe(0);
+    expect(ReportHelpers.countFindings([]).total).toBe(0);
   });
   it('formats escaped protocol text and source IDs without mutating signed data or longer identifiers', () => {
-    const citations = reportCitations(completedRun().report!, patient);
+    const citations = ReportHelpers.reportCitations(completedRun().report!, patient);
     const input = String.raw`* **Adults** (\>=18 years) \[record\]: text:1. text:10 and text:2.`;
-    expect(formatEvidenceText(input, citations)).toBe(
+    expect(ReportHelpers.formatEvidenceText(input, citations)).toBe(
       'Adults (>=18 years) [record]: [1]. text:10 and [2].',
     );
-    expect(formatEvidenceText('line 1\n* second item')).toBe('line 1\nsecond item');
+    expect(ReportHelpers.formatEvidenceText('line 1\n* second item')).toBe('line 1\nsecond item');
     expect(input).toContain('text:1');
-    expect(formatEvidenceText('BMI >25')).toBe('BMI >25');
+    expect(ReportHelpers.formatEvidenceText('BMI >25')).toBe('BMI >25');
   });
   it('keeps provider-specific errors out of current and historical screens', () => {
-    expect(agentMessage('Claude incomplete', 'AI_INCOMPLETE')).toContain('No report');
+    expect(AgentHelpers.agentMessage('Claude incomplete', 'AI_INCOMPLETE')).toContain('No report');
     for (const code of [
       'AI_INVALID_OUTPUT',
       'AI_NOT_CONFIGURED',
@@ -61,9 +65,9 @@ describe('evidence references and presentation', () => {
       'AI_RATE_LIMITED',
       'AI_REQUEST_FAILED',
     ])
-      expect(agentMessage('Claude', code)).not.toMatch(/Claude|Anthropic/i);
-    expect(agentMessage('Claude failed')).toBe('the screening service failed');
-    expect(agentMessage('Cancelled')).toBe('Cancelled');
+      expect(AgentHelpers.agentMessage('Claude', code)).not.toMatch(/Claude|Anthropic/i);
+    expect(AgentHelpers.agentMessage('Claude failed')).toBe('the screening service failed');
+    expect(AgentHelpers.agentMessage('Cancelled')).toBe('Cancelled');
   });
 });
 describe('interactive workspace graphs', () => {

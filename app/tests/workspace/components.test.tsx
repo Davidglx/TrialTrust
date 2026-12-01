@@ -7,16 +7,18 @@ import { EvidenceReport } from '../../src/features/workspace/EvidenceReport/Evid
 import { SourceDialog } from '../../src/features/workspace/SourceDialog/SourceDialog';
 import { WorkspaceSidebar } from '../../src/features/workspace/WorkspaceSidebar/WorkspaceSidebar';
 import { Disclosure } from '../../src/features/workspace/Disclosure/Disclosure';
-import { renderAgentReport } from '../../src/helpers/render-agent-report';
-import { downloadAgentReport } from '../../src/helpers/download-agent-report';
-import { verifyReportSignature } from '../../src/helpers/report-integrity';
+import { ReportHelpers } from '../../src/helpers/report-helpers';
 import { completedRun, event, patient, queuedRun, runId } from './fixtures';
-vi.mock('../../src/helpers/report-integrity', () => ({
-  verifyReportSignature: vi.fn(async () => true),
-}));
-vi.mock('../../src/helpers/render-agent-report', () => ({
-  renderAgentReport: vi.fn(async () => new Blob(['%PDF-1.7'], { type: 'application/pdf' })),
-}));
+vi.mock('../../src/helpers/report-helpers', async (original) => {
+  const actual = await original<typeof import('../../src/helpers/report-helpers')>();
+  return {
+    ...actual,
+    ReportHelpers: Object.assign(actual.ReportHelpers, {
+      verifyReportSignature: vi.fn(async () => true),
+      renderAgentReport: vi.fn(async () => new Blob(['%PDF-1.7'], { type: 'application/pdf' })),
+    }),
+  };
+});
 const intakeProps = () => ({
   patient: null,
   busy: false,
@@ -27,7 +29,6 @@ const intakeProps = () => ({
   onSample: vi.fn(),
   locked: false,
 });
-
 describe('patient intake controls', () => {
   it('validates summary input and loads synthetic cases without running agents', async () => {
     const user = userEvent.setup();
@@ -221,7 +222,7 @@ describe('report evidence and dialogs', () => {
   it('shows PDF preparation and handles export failures without downloading raw data', async () => {
     const user = userEvent.setup();
     let reject!: (reason: Error) => void;
-    vi.mocked(renderAgentReport).mockImplementationOnce(
+    vi.mocked(ReportHelpers.renderAgentReport).mockImplementationOnce(
       () =>
         new Promise((_resolve, fail) => {
           reject = fail;
@@ -242,7 +243,7 @@ describe('report evidence and dialogs', () => {
     ).toBe(false);
   });
   it('does not claim unverifiable signatures or show sources from another patient', async () => {
-    vi.mocked(verifyReportSignature).mockResolvedValueOnce(false);
+    vi.mocked(ReportHelpers.verifyReportSignature).mockResolvedValueOnce(false);
     render(
       <EvidenceReport
         run={completedRun()}
@@ -303,7 +304,10 @@ describe('report evidence and dialogs', () => {
       filename = this.download;
     });
     const run = completedRun();
-    await downloadAgentReport({ report: run.report!, receipt: run.receipt! }, patient);
+    await ReportHelpers.downloadAgentReport(
+      { report: run.report!, receipt: run.receipt! },
+      patient,
+    );
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ type: 'application/pdf' }));
     expect(filename).toBe('TrialTrust-Screening-Report-22222222.pdf');
     vi.runAllTimers();

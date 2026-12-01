@@ -249,7 +249,10 @@ test('runs reject missing patients and unconfigured credentials before starting 
   const r = rig(t);
   assert.throws(() => r.runs.create(run().input), /not found/);
   r.environment.ANTHROPIC_API_KEY = '';
-  assert.throws(() => r.runs.create(run(r.patient.id).input), /not configured/);
+  assert.throws(
+    () => r.runs.create(run(r.patient.id).input),
+    /Screening is currently unavailable/,
+  );
   assert.equal(r.calls(), 0);
 });
 test('shutdown aborts active work and rejects new requests', async (t) => {

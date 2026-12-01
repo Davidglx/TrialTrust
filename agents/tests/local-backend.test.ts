@@ -5,9 +5,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createServer, type AddressInfo } from 'node:net';
 import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { startLocalBackend } from '../helpers/local-backend.js';
+import { LocalBackendHelpers } from '../helpers/local-backend.js';
 import { environment } from './fixtures.js';
-
 async function freePort() {
   const server = createServer();
   server.listen(0, '127.0.0.1');
@@ -16,7 +15,6 @@ async function freePort() {
   await new Promise<void>((resolve) => server.close(() => resolve()));
   return port;
 }
-
 test('background startup waits for health, protects its log and reuses the healthy backend', async (t) => {
   const env = environment();
   env.value.PORT = await freePort();
@@ -26,7 +24,7 @@ test('background startup waits for health, protects its log and reuses the healt
     if (pid) process.kill(pid, 'SIGTERM');
     env.cleanup();
   });
-  const result = await startLocalBackend(env.value);
+  const result = await LocalBackendHelpers.startLocalBackend(env.value);
   pid = result.pid;
   assert.equal(result.started, true);
   assert.ok(pid);
@@ -37,29 +35,31 @@ test('background startup waits for health, protects its log and reuses the healt
     },
   );
   assert.equal(response.status, 200);
-  const second = await startLocalBackend(env.value);
+  const second = await LocalBackendHelpers.startLocalBackend(env.value);
   assert.deepEqual(second, { started: false });
   assert.equal(
     statSync(join(env.value.DATA_DIRECTORY, 'backend.log')).mode & 0o777,
     0o600,
   );
 });
-
 test('background startup refuses non-loopback binding and reports launch failures safely', async (t) => {
   const env = environment();
   env.value.PORT = await freePort();
   env.value.API_ACCESS_TOKEN = 'test-local-access-token-32-characters';
   t.after(() => env.cleanup());
   await assert.rejects(
-    startLocalBackend({ ...env.value, HOST: '0.0.0.0' }),
+    LocalBackendHelpers.startLocalBackend({ ...env.value, HOST: '0.0.0.0' }),
     /loopback/,
   );
   await assert.rejects(
-    startLocalBackend(env.value, env.value.DATA_DIRECTORY),
+    LocalBackendHelpers.startLocalBackend(env.value, env.value.DATA_DIRECTORY),
     /did not become ready/,
   );
   await assert.rejects(
-    startLocalBackend(env.value, join(env.value.DATA_DIRECTORY, 'missing')),
+    LocalBackendHelpers.startLocalBackend(
+      env.value,
+      join(env.value.DATA_DIRECTORY, 'missing'),
+    ),
     /did not become ready/,
   );
   assert.ok(
@@ -69,7 +69,6 @@ test('background startup refuses non-loopback binding and reports launch failure
     ).includes(env.value.API_ACCESS_TOKEN),
   );
 });
-
 test('local entrypoint exits successfully while its detached backend stays available', async (t) => {
   const env = environment();
   env.value.PORT = await freePort();
@@ -124,7 +123,6 @@ test('local entrypoint exits successfully while its detached backend stays avail
   assert.equal(reused.status, 0, reused.stderr);
   assert.match(reused.stdout, /already running/);
 });
-
 test('local entrypoint rejects invalid configuration without printing credentials', () => {
   const result = spawnSync(process.execPath, ['dist/local.js'], {
     env: {

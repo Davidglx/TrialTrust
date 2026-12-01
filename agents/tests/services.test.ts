@@ -11,7 +11,7 @@ import { TrialsService } from '../modules/trials/trials.service.js';
 import { IdentityService } from '../modules/identity/identity.service.js';
 import { IntelligenceService } from '../modules/intelligence/intelligence.service.js';
 import { claudeProvider } from '../modules/intelligence/claude.provider.js';
-import { digest } from '../helpers/canonical-json.js';
+import { CanonicalJsonHelpers } from '../helpers/canonical-json.js';
 import {
   environment,
   patient,
@@ -25,7 +25,6 @@ import {
   pdfBuffer,
   upload,
 } from './fixtures.js';
-
 test('SQLite retains patients and runs across restarts, rejects missing records, and protects files', (t) => {
   const env = environment();
   t.after(env.cleanup);
@@ -72,7 +71,7 @@ test('agent signatures survive restart and detect tampering, expiration, and rep
   );
   assert.equal(
     identity.verifyHandoff(
-      { ...handoff, issuedAt: Date.now() - 90_000 },
+      { ...handoff, issuedAt: Date.now() - 90000 },
       'patient',
       'trial',
     ),
@@ -82,7 +81,7 @@ test('agent signatures survive restart and detect tampering, expiration, and rep
   assert.equal(identity.verifyHandoff(handoff, 'patient', 'trial'), false);
   const content = report();
   const receipt = identity.receipt(content);
-  assert.equal(receipt.reportDigest, digest(content));
+  assert.equal(receipt.reportDigest, CanonicalJsonHelpers.digest(content));
   assert.equal(
     verify(
       null,
@@ -95,7 +94,9 @@ test('agent signatures survive restart and detect tampering, expiration, and rep
   assert.equal(
     verify(
       null,
-      Buffer.from(digest({ ...content, model: 'tampered' })),
+      Buffer.from(
+        CanonicalJsonHelpers.digest({ ...content, model: 'tampered' }),
+      ),
       receipt.publicKey,
       Buffer.from(receipt.signature, 'base64'),
     ),
@@ -225,7 +226,7 @@ test('Claude configuration uses the requested model with no automatic retries', 
     ANTHROPIC_WORKSPACE_ID: 'workspace-test',
   });
   assert.equal(client.maxRetries, 0);
-  assert.equal(client.timeout, 90_000);
+  assert.equal(client.timeout, 90000);
 });
 test('Claude intake and screening enforce schemas, usage, exact citations, and conservative missing evidence', async (t) => {
   const env = environment();
@@ -252,7 +253,7 @@ test('Claude intake and screening enforce schemas, usage, exact citations, and c
   assert.equal(intake.usage.calls, 1);
   assert.equal(screening.data.reviewStatus, 'more_information_needed');
   assert.equal(requests[0].model, 'claude-haiku-5-5');
-  assert.equal(requests[1].max_tokens, 8_000);
+  assert.equal(requests[1].max_tokens, 8000);
   assert.match(String(requests[1].system), /Missing history is unknown/);
   assert.ok(requests[0].output_config);
 });
@@ -331,7 +332,6 @@ test('Claude failure modes never retry, upgrade, or expose provider errors', asy
     /raw credentials/,
   );
 });
-
 test('PDF limits reject excessive pages before extraction and reject scanned/empty documents', async (t) => {
   const env = environment();
   const store = new StorageService(env.value);

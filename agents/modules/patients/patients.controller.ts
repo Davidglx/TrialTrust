@@ -5,23 +5,47 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Req,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
+import type { WalletRequest } from '../../types/wallet-auth.js';
+import { StorageService } from '../storage/storage.service.js';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { parseInput } from '../../helpers/validation.js';
+import { ValidationHelpers } from '../../helpers/validation.js';
 import { patientInputSchema } from './dto/create-patient.dto.js';
 import { PatientsService } from './patients.service.js';
-
 @Controller('patients')
 export class PatientsController {
-  constructor(private readonly patients: PatientsService) {}
+  constructor(
+    private readonly patients: PatientsService,
+    private readonly storage: StorageService,
+  ) {}
   @Post()
-  create(@Body() body: unknown) {
-    return this.patients.create(parseInput(patientInputSchema, body));
+  create(
+    @Body()
+    body: unknown,
+    @Req()
+    request: WalletRequest,
+  ) {
+    const patient = this.patients.create(
+      ValidationHelpers.parseInput(patientInputSchema, body),
+    );
+    this.storage.assignOwner(
+      'patient',
+      patient.id,
+      request.walletSession?.owner,
+    );
+    return patient;
   }
   @Get(':id')
-  get(@Param('id', ParseUUIDPipe) id: string) {
+  get(
+    @Param('id', ParseUUIDPipe)
+    id: string,
+    @Req()
+    request: WalletRequest,
+  ) {
+    this.storage.requireOwner('patient', id, request.walletSession?.owner);
     return this.patients.get(id);
   }
   @Post('upload')
@@ -35,10 +59,20 @@ export class PatientsController {
       },
     }),
   )
-  upload(
-    @UploadedFile() file: Express.Multer.File | undefined,
-    @Body() body: unknown,
+  async upload(
+    @UploadedFile()
+    file: Express.Multer.File | undefined,
+    @Body()
+    body: unknown,
+    @Req()
+    request: WalletRequest,
   ) {
-    return this.patients.upload(file, body);
+    const patient = await this.patients.upload(file, body);
+    this.storage.assignOwner(
+      'patient',
+      patient.id,
+      request.walletSession?.owner,
+    );
+    return patient;
   }
 }
