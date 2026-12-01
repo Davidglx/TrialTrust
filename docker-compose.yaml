@@ -1,0 +1,52 @@
+name: trialtrust
+
+services:
+  app:
+    image: trialtrust-app:production
+    build:
+      context: ./app
+      target: production
+    ports:
+      - "127.0.0.1:${APP_PORT:-4180}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 3s
+      start_period: 5s
+      retries: 3
+
+  ml:
+    profiles: [ml]
+    build:
+      context: ./ml-service
+    ports:
+      - "127.0.0.1:3200:3200"
+    environment:
+      ML_ENABLE_DENSE: "1"
+      ML_MODEL_DIRECTORY: /models
+      ML_RANKER_PATH: /benchmarks/sigir-results-ranker.json
+      ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:-}
+    volumes:
+      - ./ml-service/.cache/models:/models:ro
+      - ./ml-service/benchmarks:/benchmarks:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3200/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      retries: 3

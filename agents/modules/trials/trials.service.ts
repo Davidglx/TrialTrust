@@ -1,10 +1,12 @@
 import {
   BadRequestException,
   Injectable,
+  Optional,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { RetrievalService } from '../retrieval/retrieval.service.js';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import { CanonicalJsonHelpers } from '../../helpers/canonical-json.js';
 import { TrialCriteriaHelpers } from '../../helpers/trial-criteria.js';
@@ -33,11 +35,17 @@ const studySchema = z.object({
 });
 @Injectable()
 export class TrialsService {
+  constructor(@Optional() private readonly retrieval?: RetrievalService) {}
   async search(
     input: TrialSearch,
     signal?: AbortSignal,
   ): Promise<TrialSearchResult> {
-    if (input.registry === 'isrctn') return this.searchIsrctn(input, signal);
+    if (input.registry === 'isrctn') {
+      const result = await this.searchIsrctn(input, signal);
+      return this.retrieval
+        ? this.retrieval.rank(input.condition, result, signal)
+        : result;
+    }
     const query = new URLSearchParams({
       'query.cond': input.condition,
       'filter.overallStatus': 'RECRUITING,NOT_YET_RECRUITING',
@@ -56,10 +64,13 @@ export class TrialsService {
       throw new ServiceUnavailableException(
         'Trial registry returned an invalid response',
       );
-    return {
+    const result = {
       trials: data.data.studies.map((study) => this.normalize(study)),
       nextPageToken: data.data.nextPageToken ?? null,
     };
+    return this.retrieval
+      ? this.retrieval.rank(input.condition, result, signal)
+      : result;
   }
   async get(id: string, signal?: AbortSignal): Promise<TrialSnapshot> {
     if (/^ISRCTN\d{8}$/.test(id)) {

@@ -19,4 +19,10 @@ export interface TrialSnapshot {
 export interface TrialSearchResult {
   trials: TrialSnapshot[];
   nextPageToken: string | null;
+  retrieval?: {
+    mode: 'bm25' | 'semantic' | 'hybrid' | 'learned';
+    corpusDigest: string;
+    modelRevisions: Record<string, string>;
+    scope: 'supplied_candidates';
+  };
 }

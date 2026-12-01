@@ -1,0 +1,52 @@
+name: ml
+on:
+  push:
+    paths: ['ml-service/**', 'agents/modules/retrieval/**', '.github/workflows/ml.yml']
+  pull_request:
+    paths: ['ml-service/**', 'agents/modules/retrieval/**', '.github/workflows/ml.yml']
+  workflow_dispatch:
+    inputs:
+      dense:
+        description: Download pinned MedCPT weights and run the real-model integration test
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ml-service
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.9.13'
+          python-version: '3.12'
+      - run: uv sync --locked
+      - run: uv run --locked ruff check trialtrust_ml tests
+      - run: uv run --locked ruff format --check trialtrust_ml tests
+      - run: uv run --locked pytest -m 'not dense' -q
+  dense:
+    if: github.event_name == 'workflow_dispatch' && inputs.dense
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ml-service
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.9.13'
+          python-version: '3.12'
+      - run: uv sync --locked --extra dense
+      - run: npm ci --prefix ../agents && npm run build --prefix ../agents
+      - run: uv run --locked --extra dense python -m trialtrust_ml.download_models
+      - run: uv run --locked --extra dense pytest -m dense -q
+        env:
+          TRIALTRUST_TEST_MODELS: .cache/models
+          HF_HUB_OFFLINE: '1'
