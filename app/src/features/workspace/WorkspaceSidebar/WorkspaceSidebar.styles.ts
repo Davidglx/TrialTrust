@@ -156,35 +156,29 @@ export const SidebarRoot = styled.aside<{ $historyOpen: boolean }>`
     margin-top: auto;
     padding-top: 24px;
   }
-  .backend-status {
+  .disconnect-wallet {
     display: flex;
     align-items: center;
-    gap: 7px;
-    font-size: 12px;
-    color: #656e75;
-    padding: 0 4px;
-  }
-  .backend-status > button {
+    gap: 10px;
+    width: 100%;
+    padding: 12px 10px;
     background: none;
     border: 0;
-    color: #656e75;
-    display: grid;
-    place-items: center;
-    padding: 8px;
-    margin-left: auto;
+    border-radius: 5px;
+    text-align: left;
+    color: #b74336;
+    font-size: 14px;
+    transition:
+      background 140ms,
+      color 140ms;
   }
-  .connection-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: #8c9297;
+  .disconnect-wallet:hover {
+    background: #fcf0ed;
+    color: #96372c;
   }
-  .connection-dot.online {
-    background: #55856a;
-  }
-  .connection-dot.offline,
-  .connection-dot.unauthorized {
-    background: #b3893c;
+  .disconnect-wallet:focus-visible {
+    outline: 2px solid #b74336;
+    outline-offset: 2px;
   }
   @media (max-width: 850px) {
     position: relative;

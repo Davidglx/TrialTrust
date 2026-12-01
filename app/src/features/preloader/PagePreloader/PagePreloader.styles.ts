@@ -93,3 +93,106 @@ export const SceneRoot = styled.div`
     height: 220px;
   }
 `;
+
+export const QuickPreloaderRoot = styled.div`
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  background: #f6f7f8;
+  color: #20292e;
+  .quick-loader-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px;
+  }
+  .quick-loader-mark {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    margin-bottom: 18px;
+  }
+  .quick-loader-mark::after {
+    content: '';
+    position: absolute;
+    bottom: -8px;
+    left: 12px;
+    right: 12px;
+    height: 4px;
+    border-radius: 50%;
+    background: #20292e12;
+    animation: quick-shadow 1.1s ease-in-out infinite;
+  }
+  .quick-loader-mark svg {
+    width: 64px;
+    height: 64px;
+    overflow: visible;
+    animation: quick-mix 1.1s ease-in-out infinite;
+    transform-origin: 50% 80%;
+  }
+  .quick-loader-mark circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: quick-bubble 1.1s ease-in-out infinite;
+  }
+  .quick-loader-mark circle:nth-child(2) {
+    animation-delay: -0.18s;
+  }
+  .quick-loader-mark circle:nth-child(3) {
+    animation-delay: -0.36s;
+  }
+  .quick-loader-name {
+    font-size: 24px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -1px;
+  }
+  .quick-loader-caption {
+    margin-top: 9px;
+    font-size: 13px;
+    color: #74818a;
+  }
+  @keyframes quick-mix {
+    0%,
+    100% {
+      transform: translateY(0) rotate(-3deg);
+    }
+    50% {
+      transform: translateY(-3px) rotate(3deg);
+    }
+  }
+  @keyframes quick-bubble {
+    0%,
+    100% {
+      transform: translateY(0) scale(1);
+    }
+    45% {
+      transform: translateY(-2px) scale(0.88);
+    }
+    70% {
+      transform: translateY(0.5px) scale(1.05);
+    }
+  }
+  @keyframes quick-shadow {
+    0%,
+    100% {
+      transform: scaleX(1);
+      opacity: 1;
+    }
+    50% {
+      transform: scaleX(0.85);
+      opacity: 0.55;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .quick-loader-mark svg,
+    .quick-loader-mark circle,
+    .quick-loader-mark::after {
+      animation: none;
+    }
+  }
+`;

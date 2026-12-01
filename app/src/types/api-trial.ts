@@ -1,3 +1,4 @@
+export type TrialRegistry = 'clinicaltrials.gov' | 'isrctn';
 export interface TrialCriterion {
   id: string;
   kind: 'inclusion' | 'exclusion' | 'unspecified';
@@ -10,13 +11,14 @@ export interface TrialSnapshot {
   status: string;
   eligibilityText: string;
   criteria: TrialCriterion[];
-  source: 'clinicaltrials.gov' | 'provided';
+  source: 'clinicaltrials.gov' | 'isrctn' | 'provided';
   sourceUrl: string | null;
   retrievedAt: string;
   lastUpdated: string | null;
   digest: string;
 }
 export interface TrialSearch {
+  registry?: TrialRegistry;
   condition: string;
   location?: string;
   pageSize?: number;

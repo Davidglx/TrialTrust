@@ -170,7 +170,7 @@ export function Footer() {
           <span>Built for the Concordium agent ecosystem</span>
           <a href="#faq">Questions</a>
           <a href="https://github.com/Davidglx/TrialTrust" target="_blank" rel="noreferrer">
-            Follow the build
+            View source on GitHub
           </a>
           <span>© {new Date().getFullYear()}</span>
         </div>

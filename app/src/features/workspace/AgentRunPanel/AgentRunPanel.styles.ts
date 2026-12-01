@@ -37,6 +37,9 @@ export const RunRoot = styled.div`
     flex-wrap: wrap;
     margin-top: 28px;
   }
+  .cancel-icon {
+    color: #b74336;
+  }
   .run-actions > span {
     font-size: 12px;
     color: #68737b;

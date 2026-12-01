@@ -49,6 +49,10 @@ export abstract class WalletHelpers {
     const { detectConcordiumProvider } = await import('@concordium/browser-wallet-api-helpers');
     return detectConcordiumProvider(timeout);
   }
+  public static async copyWalletAddress(account: string): Promise<void> {
+    if (!navigator.clipboard?.writeText) throw new Error('Clipboard is unavailable');
+    await navigator.clipboard.writeText(account);
+  }
   public static walletAccountLabel(account: string): string {
     return `${account.slice(0, 6)}…${account.slice(-4)}`;
   }

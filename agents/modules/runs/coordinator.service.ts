@@ -65,6 +65,7 @@ export class CoordinatorService {
         const result = await this.trials.search(
           {
             condition,
+            registry: run.input.search?.registry,
             location: run.input.search?.location,
             pageSize: run.input.maxTrials,
           },

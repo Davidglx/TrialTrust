@@ -1,4 +1,4 @@
-import styled, { createGlobalStyle } from 'styled-components';
+import { createGlobalStyle } from 'styled-components';
 import geistRegular from '@fontsource/geist/files/geist-latin-400-normal.woff2';
 import geistMedium from '@fontsource/geist/files/geist-latin-500-normal.woff2';
 import geistSemibold from '@fontsource/geist/files/geist-latin-600-normal.woff2';
@@ -178,13 +178,4 @@ section[tabindex='-1']:focus,
 #top[tabindex='-1']:focus {
   outline: none;
 }
-`;
-
-export const AppLoading = styled.div`
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  font-size: 14px;
-  color: #6b7e8d;
-  background: #f3f5f6;
 `;

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { StrictMode } from 'react';
 import { WalletHelpers } from '../../src/helpers/wallet-helpers';
 import { WalletAccess } from '../../src/features/wallet/WalletAccess/WalletAccess';
@@ -83,6 +83,22 @@ async function ready() {
   await waitFor(() => expect(hook.result.current.stage).toBe('idle'));
   return hook;
 }
+it('shows only the logo loader during session validation and never flashes the sign-in panel for a valid session', async () => {
+  const pending = deferred<WalletSessionResponse>();
+  vi.mocked(api.session).mockReturnValue(pending.promise);
+  const ready = vi.fn();
+  render(<WalletAccess onReady={ready}>{() => <h1>Restored workspace</h1>}</WalletAccess>);
+  expect(screen.getByRole('status', { name: 'Opening TrialTrust' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Sign in to TrialTrust' })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Restored workspace' })).toBeNull();
+  expect(ready).not.toHaveBeenCalled();
+  await act(async () =>
+    pending.resolve({ enabled: true, genesisHash: genesis, session: session() }),
+  );
+  expect(await screen.findByRole('heading', { name: 'Restored workspace' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Sign in to TrialTrust' })).toBeNull();
+  expect(ready).toHaveBeenCalled();
+});
 it('gates private content until the wallet signs the server challenge and the backend verifies it', async () => {
   window.history.replaceState(null, '', '/workspace?run=existing');
   gate();
@@ -401,4 +417,70 @@ it('closes restored access when the wallet cannot be detected', async () => {
   const hook = renderHook(useWalletSession);
   await waitFor(() => expect(hook.result.current.error).toMatch(/could not be checked/));
   expect(hook.result.current.session).toBeNull();
+});
+
+afterEach(() => vi.useRealTimers());
+it('copies the complete wallet account, confirms success briefly, and keeps disconnect separate', async () => {
+  vi.useFakeTimers();
+  const writeText = vi.fn(async () => {});
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  const disconnect = vi.fn();
+  render(<WalletControl session={session()} onDisconnect={disconnect} />);
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Copy wallet address' }));
+  });
+  expect(writeText).toHaveBeenCalledWith(account);
+  expect(screen.getByRole('button', { name: 'Copy wallet address' }).textContent).toBe('Copied');
+  expect(screen.getByRole('status').textContent).toBe('Wallet address copied.');
+  expect(disconnect).not.toHaveBeenCalled();
+  act(() => vi.advanceTimersByTime(1600));
+  expect(screen.getByRole('button', { name: 'Copy wallet address' }).textContent).toBe(
+    'synthe…test',
+  );
+});
+it('reports a denied clipboard write without falsely confirming a copy and allows retry', async () => {
+  const writeText = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('denied'))
+    .mockResolvedValueOnce(undefined);
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  render(<WalletControl session={session()} onDisconnect={vi.fn()} />);
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Copy wallet address' }));
+  });
+  expect(screen.queryByText('Copied')).toBeNull();
+  expect(screen.getByRole('status').textContent).toContain('Couldn’t copy');
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Copy wallet address' }));
+  });
+  expect(screen.getByRole('status').textContent).toBe('Wallet address copied.');
+});
+it('ignores a late clipboard result when the account changes or the control unmounts', async () => {
+  const first = deferred<void>(),
+    second = deferred<void>();
+  const writeText = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  const view = render(<WalletControl session={session()} onDisconnect={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Copy wallet address' }));
+  view.rerender(
+    <WalletControl session={{ ...session(), account: 'another-account' }} onDisconnect={vi.fn()} />,
+  );
+  await act(async () => {
+    first.resolve();
+  });
+  expect(screen.getByRole('status').textContent).toBe('');
+  fireEvent.click(screen.getByRole('button', { name: 'Copy wallet address' }));
+  expect(writeText).toHaveBeenLastCalledWith('another-account');
+  view.unmount();
+  await act(async () => {
+    second.reject(new Error('denied after unmount'));
+  });
+});
+it('handles browsers without clipboard support', async () => {
+  vi.stubGlobal('navigator', {});
+  render(<WalletControl session={session()} onDisconnect={vi.fn()} />);
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Copy wallet address' }));
+  });
+  expect(screen.getByRole('status').textContent).toContain('Couldn’t copy');
 });

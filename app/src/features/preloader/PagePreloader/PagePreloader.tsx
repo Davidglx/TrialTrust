@@ -7,7 +7,21 @@ import type {
   RealisticFlaskProps,
   PagePreloaderProps,
 } from '../../../types/preloader';
-import { MixerRoot, SceneRoot, PreloaderRoot } from './PagePreloader.styles';
+import { TrustMark } from '../../../components/Brand/Brand';
+import { MixerRoot, SceneRoot, PreloaderRoot, QuickPreloaderRoot } from './PagePreloader.styles';
+export function QuickPreloader() {
+  return (
+    <QuickPreloaderRoot role="status" aria-label="Opening TrialTrust">
+      <div className="quick-loader-content">
+        <div className="quick-loader-mark">
+          <TrustMark />
+        </div>
+        <span className="quick-loader-name">TrialTrust</span>
+        <span className="quick-loader-caption">Opening your workspace…</span>
+      </div>
+    </QuickPreloaderRoot>
+  );
+}
 const beaker = 'M-24-30H24V22Q24 30 16 30H-16Q-24 30-24 22Z';
 function FlaskPour({ reduced }: FlaskPourProps) {
   const id = useId();

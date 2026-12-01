@@ -10,7 +10,7 @@ export interface TrialSnapshot {
   status: string;
   eligibilityText: string;
   criteria: TrialCriterion[];
-  source: 'clinicaltrials.gov' | 'provided';
+  source: 'clinicaltrials.gov' | 'isrctn' | 'provided';
   sourceUrl: string | null;
   retrievedAt: string;
   lastUpdated: string | null;

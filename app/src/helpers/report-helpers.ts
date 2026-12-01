@@ -1,3 +1,5 @@
+import type { AgentClient } from '../types/agent-api';
+import type { RunExportFormat, RunExportProgress } from '../types/workspace';
 import regular from '@fontsource/geist/files/geist-latin-400-normal.woff?url';
 import semibold from '@fontsource/geist/files/geist-latin-600-normal.woff?url';
 import math from '@fontsource/noto-sans-math/files/noto-sans-math-latin-400-normal.woff?url';
@@ -157,10 +159,76 @@ export abstract class ReportHelpers {
     envelope: ReportEnvelope,
     patient?: PatientRecord | null,
   ): Promise<void> {
-    const url = URL.createObjectURL(await this.renderAgentReport(envelope, patient));
+    this.saveDownload(
+      await this.renderAgentReport(envelope, patient),
+      `TrialTrust-Screening-Report-${envelope.report.runId.slice(0, 8)}.pdf`,
+    );
+  }
+
+  public static async createRunArchive(
+    client: AgentClient,
+    ids: string[],
+    format: RunExportFormat,
+    signal: AbortSignal,
+    onProgress: (progress: RunExportProgress) => void,
+  ): Promise<Blob> {
+    const unique = [...new Set(ids)];
+    if (!unique.length || unique.length > 20)
+      throw new Error('Select between 1 and 20 completed runs.');
+    const { zipSync, strToU8 } = await import('fflate');
+    const files: Record<string, Uint8Array> = {};
+    const rows = ['Run ID,Created UTC,Studies,Supported,Needs information,Potential conflicts'];
+    for (let index = 0; index < unique.length; index++) {
+      signal.throwIfAborted();
+      const run = await client.runs.get(unique[index], signal);
+      if (run.id !== unique[index] || run.stage !== 'completed' || !run.report || !run.receipt)
+        throw new Error(
+          `Run ${unique[index].slice(0, 8)} has no completed report. Refresh the history and try again.`,
+        );
+      const patient = await client.patients.get(run.input.patientId, signal);
+      if (patient.id !== run.report.patientId)
+        throw new Error('The patient sources do not match the selected report.');
+      const envelope = { report: run.report, receipt: run.receipt };
+      const folder = `run-${index + 1}-${run.id.replace(/[^a-zA-Z0-9-]/g, '')}`;
+      if (format !== 'json')
+        files[`${folder}/report.pdf`] = new Uint8Array(
+          await (await this.renderAgentReport(envelope, patient)).arrayBuffer(),
+        );
+      signal.throwIfAborted();
+      if (format !== 'pdf') {
+        files[`${folder}/report.json`] = strToU8(JSON.stringify(envelope, null, 2));
+        files[`${folder}/patient-sources.json`] = strToU8(JSON.stringify(patient, null, 2));
+        files[`${folder}/activity.json`] = strToU8(JSON.stringify(run.events, null, 2));
+      }
+      const counts = this.countFindings(run.report.results.flatMap((result) => result.findings));
+      rows.push(
+        [
+          run.id,
+          run.report.createdAt,
+          run.report.trials.length,
+          counts.met,
+          counts.unknown,
+          counts.not_met,
+        ]
+          .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+          .join(','),
+      );
+      onProgress({ completed: index + 1, total: unique.length });
+    }
+    signal.throwIfAborted();
+    files['summary.csv'] = strToU8(rows.join('\r\n'));
+    files['README.txt'] = strToU8(
+      'TrialTrust screening reports. Counts describe evidence, not eligibility. Final decisions remain with the study team. Source JSON includes patient records when selected.',
+    );
+    return new Blob([new Uint8Array(zipSync(files, { level: 0 })).buffer], {
+      type: 'application/zip',
+    });
+  }
+  public static saveDownload(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `TrialTrust-Screening-Report-${envelope.report.runId.slice(0, 8)}.pdf`;
+    anchor.download = filename;
     document.body.append(anchor);
     anchor.click();
     anchor.remove();

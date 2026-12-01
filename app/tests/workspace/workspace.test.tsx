@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { StrictMode } from 'react';
@@ -35,7 +35,8 @@ describe('connected screening workspace', () => {
   it('completes patient intake, real-trial selection, live run and cited report review', async () => {
     const user = userEvent.setup();
     render(<WorkspaceApp />);
-    await waitFor(() => expect(screen.getByText('Workspace connected')).toBeTruthy());
+    await waitFor(() => expect(client.runs.list).toHaveBeenCalled());
+    expect(screen.queryByText('Workspace connected')).toBeNull();
     expect(client.runs.create).not.toHaveBeenCalled();
     await saveSample(user);
     await user.click(screen.getByRole('button', { name: 'Search trials' }));
@@ -57,6 +58,60 @@ describe('connected screening workspace', () => {
     expect(window.location.search).toBe('');
     expect((screen.getByLabelText('Patient summary') as HTMLTextAreaElement).value).toBe('');
   }, 10000);
+  it('opens full run history from the sidebar and returns to a saved report', async () => {
+    const user = userEvent.setup();
+    vi.mocked(client.runs.list).mockResolvedValue([completedRun()]);
+    render(<WorkspaceApp />);
+    await waitFor(() => expect(client.runs.list).toHaveBeenCalled());
+    expect(screen.queryByText('Workspace connected')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Run history' }));
+    expect(await screen.findByRole('heading', { name: 'Your screening runs' })).toBeTruthy();
+    const history = screen.getByRole('main');
+    await user.click(
+      within(history).getByRole('button', { name: `Open run ${runId.slice(0, 8)}` }),
+    );
+    expect(await screen.findByText('Screening summary')).toBeTruthy();
+    await user.click(screen.getAllByRole('button', { name: 'Search ISRCTN studies' })[0]);
+    expect(
+      await screen.findByText(
+        'Search ClinicalTrials.gov or ISRCTN, or bring a study protocol of your own.',
+      ),
+    ).toBeTruthy();
+    expect(client.trials.search).not.toHaveBeenCalled();
+    expect(client.runs.create).not.toHaveBeenCalled();
+    expect(
+      (screen.getByRole('textbox', { name: 'Trial condition' }) as HTMLInputElement).value,
+    ).toBe('Type 2 diabetes');
+    await user.click(screen.getByRole('combobox', { name: 'Study registry' }));
+    expect(screen.getByRole('option', { name: 'ISRCTN' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
+  it('searches ISRCTN and carries its registry into coordinator discovery', async () => {
+    const user = userEvent.setup();
+    render(<WorkspaceApp />);
+    await saveSample(user);
+    await user.click(screen.getByRole('combobox', { name: 'Study registry' }));
+    await user.click(screen.getByRole('option', { name: 'ISRCTN' }));
+    const study = {
+      ...trial,
+      id: 'ISRCTN12345678',
+      source: 'isrctn' as const,
+      sourceUrl: 'https://www.isrctn.com/ISRCTN12345678',
+    };
+    vi.mocked(client.trials.search).mockResolvedValue({ trials: [study], nextPageToken: null });
+    await user.click(screen.getByRole('button', { name: 'Search trials' }));
+    expect(await screen.findByText(study.id)).toBeTruthy();
+    expect(client.trials.search).toHaveBeenCalledWith(
+      expect.objectContaining({ registry: 'isrctn' }),
+      expect.any(AbortSignal),
+    );
+    await user.click(screen.getByRole('button', { name: 'Find and screen' }));
+    expect(client.runs.create).toHaveBeenCalledWith(
+      expect.objectContaining({ search: expect.objectContaining({ registry: 'isrctn' }) }),
+      expect.any(AbortSignal),
+    );
+  });
   it('screens a provided protocol and validates its required fields', async () => {
     const user = userEvent.setup();
     render(<WorkspaceApp />);

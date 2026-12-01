@@ -82,41 +82,6 @@ export const ApproachRoot = styled.section`
     margin-top: 30px;
     letter-spacing: 0.04em;
   }
-  & .build-note {
-    display: flex;
-    align-items: center;
-    gap: 30px;
-    border-block: 1px solid var(--line);
-    margin-top: 30px;
-    padding: 25px 0;
-  }
-  & .build-label {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-family: var(--mono);
-    font-size: 9px;
-    white-space: nowrap;
-    color: #9a9c9f;
-  }
-  & .build-note p {
-    font-size: 11px;
-    line-height: 1.8;
-    color: #909295;
-    max-width: 590px;
-  }
-  & .build-note > a {
-    font-size: 11px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-left: auto;
-    white-space: nowrap;
-  }
-  & .build-note > a:hover {
-    color: #263641;
-    text-decoration-color: #263641;
-  }
   @media (max-width: 900px) {
     &.approach-section {
       padding-top: 35px;
@@ -167,18 +132,6 @@ export const ApproachRoot = styled.section`
     & .principle-note {
       font-size: 7px;
       line-height: 1.8;
-    }
-  }
-  @media (max-width: 900px) {
-    & .build-note {
-      flex-wrap: wrap;
-      gap: 14px;
-    }
-  }
-  @media (max-width: 900px) {
-    & .build-note p {
-      width: 100%;
-      order: 3;
     }
   }
   @media (max-width: 600px) {
@@ -247,41 +200,10 @@ export const ApproachRoot = styled.section`
       font-size: 7px;
     }
   }
-  @media (max-width: 600px) {
-    & .build-note {
-      margin-top: 21px;
-      padding-block: 20px;
-    }
-  }
-  @media (max-width: 600px) {
-    & .build-label {
-      font-size: 8px;
-    }
-  }
-  @media (max-width: 600px) {
-    & .build-note p {
-      font-size: 10px;
-    }
-  }
-  @media (max-width: 600px) {
-    & .build-note > a {
-      font-size: 10px;
-      gap: 6px;
-    }
-  }
 
-  & .principle-note,
-  & .build-label {
+  & .principle-note {
     font-family: 'Geist', sans-serif;
     font-size: 12px;
     letter-spacing: 0;
-  }
-  & .build-note > a {
-    text-decoration: underline;
-    text-underline-offset: 5px;
-    text-decoration-color: #bfc6cc;
-    transition:
-      color 120ms,
-      text-decoration-color 120ms;
   }
 `;

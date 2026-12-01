@@ -1,3 +1,4 @@
+import { SelectField } from '../../../components/SelectField/SelectField';
 import { useState, type FormEvent } from 'react';
 import { Search, MapPin, ClipboardList, LoaderCircle, ExternalLink, Check } from 'lucide-react';
 import type { RunInput } from '../../../types/api-run';
@@ -68,6 +69,7 @@ export function TrialDiscovery({
       patientId: patient.id,
       maxTrials: limit,
       search: {
+        ...(discovery.registry === 'isrctn' ? { registry: discovery.registry } : {}),
         ...(discovery.condition.trim() ? { conditions: [discovery.condition.trim()] } : {}),
         ...(discovery.location.trim() ? { location: discovery.location.trim() } : {}),
       },
@@ -81,7 +83,7 @@ export function TrialDiscovery({
             <Search size={20} />
             <h2>Find the right trials to review</h2>
           </Row>
-          <p>Search the live registry or bring a study protocol of your own.</p>
+          <p>Search ClinicalTrials.gov or ISRCTN, or bring a study protocol of your own.</p>
         </PanelTitle>
         <Tabs
           onKeyDown={NavigationHelpers.handleTabNavigation}
@@ -96,7 +98,7 @@ export function TrialDiscovery({
             id="registry-tab"
             onClick={() => setMode('registry')}
           >
-            ClinicalTrials.gov
+            Registry search
           </button>
           <button
             role="tab"
@@ -122,6 +124,18 @@ export function TrialDiscovery({
                   void discovery.search();
                 }}
               >
+                <div style={{ maxWidth: 260, marginBottom: 18 }}>
+                  <SelectField
+                    label="Study registry"
+                    value={discovery.registry}
+                    onChange={discovery.setRegistry}
+                    disabled={discovery.busy}
+                    options={[
+                      { value: 'clinicaltrials.gov', label: 'ClinicalTrials.gov' },
+                      { value: 'isrctn', label: 'ISRCTN' },
+                    ]}
+                  />
+                </div>
                 <SearchFields>
                   <Field>
                     Condition
@@ -136,11 +150,13 @@ export function TrialDiscovery({
                   <Field>
                     <span>
                       <MapPin size={13} />
-                      Location
+                      {discovery.registry === 'isrctn' ? 'Recruitment country' : 'Location'}
                     </span>
                     <input
                       aria-label="Trial location"
-                      placeholder="Any location"
+                      placeholder={
+                        discovery.registry === 'isrctn' ? 'e.g. United Kingdom' : 'Any location'
+                      }
                       value={discovery.location}
                       onChange={(event) => discovery.setLocation(event.target.value)}
                       maxLength={200}
@@ -156,6 +172,12 @@ export function TrialDiscovery({
                   </PrimaryButton>
                 </SearchFields>
               </form>
+              {discovery.registry === 'isrctn' && (
+                <p className="registry-note">
+                  Searches recent ISRCTN records with open or upcoming recruitment. Refine the
+                  condition or country if needed.
+                </p>
+              )}
               {discovery.error && <ErrorMessage role="alert">{discovery.error}</ErrorMessage>}
               {discovery.trials.length > 0 ? (
                 <>
@@ -177,9 +199,16 @@ export function TrialDiscovery({
                                 aria-label={`Select ${trial.id}`}
                               />
                               <span className="trial-id">{trial.id}</span>
+                              <span>
+                                {trial.source === 'isrctn' ? 'ISRCTN' : 'ClinicalTrials.gov'}
+                              </span>
                             </label>
                             <Tag $tone={trial.status === 'RECRUITING' ? 'success' : 'neutral'}>
-                              {trial.status === 'RECRUITING' ? 'Recruiting' : 'Not yet recruiting'}
+                              {trial.status === 'RECRUITING'
+                                ? 'Recruiting'
+                                : trial.status === 'NOT_YET_RECRUITING'
+                                  ? 'Not yet recruiting'
+                                  : trial.status.replace(/_/g, ' ').toLowerCase()}
                             </Tag>
                           </div>
                           <h3>{trial.title}</h3>

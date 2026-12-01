@@ -227,6 +227,7 @@ export abstract class AgentHelpers {
             condition: input.condition,
             pageSize: String(input.pageSize ?? 5),
           });
+          if (input.registry) query.set('registry', input.registry);
           if (input.location) query.set('location', input.location);
           if (input.pageToken) query.set('pageToken', input.pageToken);
           return request<TrialSearchResult>(`/trials?${query}`, 'GET', undefined, signal);

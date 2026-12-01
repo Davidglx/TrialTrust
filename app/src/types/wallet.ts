@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { WalletApi } from '@concordium/browser-wallet-api-helpers';
 import type { AccountTransactionSignature } from '@concordium/web-sdk';
 export type BrowserWallet = Pick<
@@ -40,4 +41,15 @@ export type WalletStage =
 export interface WalletWalkthroughStep {
   title: string;
   description: string;
+}
+
+export type WalletCopyStatus = 'idle' | 'copying' | 'copied' | 'error';
+export interface WalletControlProps {
+  session: WalletSession;
+  onDisconnect: () => void;
+}
+
+export interface WalletAccessProps {
+  children: (session: WalletSession | null, onDisconnect: () => void) => ReactNode;
+  onReady?: () => void;
 }

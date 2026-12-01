@@ -1,8 +1,8 @@
 import { motion } from 'motion/react';
 import { useState } from 'react';
-import { Activity, FileText, Search, FileCheck2, Plus, RotateCw, History } from 'lucide-react';
+import { Activity, FileText, Search, FileCheck2, Plus, LogOut, History } from 'lucide-react';
 import { TrustMark } from '../../../components/Brand/Brand';
-import type { WorkspaceStep, ConnectionStatus } from '../../../types/workspace';
+import type { WorkspaceStep } from '../../../types/workspace';
 import type { RunSummary } from '../../../types/api-run';
 import { AgentHelpers } from '../../../helpers/agent-helpers';
 import { SidebarRoot } from './WorkspaceSidebar.styles';
@@ -11,6 +11,7 @@ const steps = [
   { id: 'trials', label: 'Find trials', Icon: Search },
   { id: 'run', label: 'Agent run', Icon: Activity },
   { id: 'report', label: 'Evidence report', Icon: FileCheck2 },
+  { id: 'history', label: 'Run history', Icon: History },
 ] as const;
 export function WorkspaceSidebar({
   step,
@@ -19,11 +20,10 @@ export function WorkspaceSidebar({
   hasRun,
   hasReport,
   locked,
-  status,
   recentRuns,
   onResume,
   onNew,
-  onRetry,
+  onDisconnect,
 }: {
   step: WorkspaceStep;
   onStep: (step: WorkspaceStep) => void;
@@ -31,11 +31,10 @@ export function WorkspaceSidebar({
   hasRun: boolean;
   hasReport: boolean;
   locked: boolean;
-  status: ConnectionStatus;
   recentRuns: RunSummary[];
   onResume: (id: string) => void;
   onNew: () => void;
-  onRetry: () => void;
+  onDisconnect?: () => void;
 }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   return (
@@ -117,23 +116,14 @@ export function WorkspaceSidebar({
           </p>
         )}
       </div>
-      <div className="sidebar-bottom">
-        <div className="backend-status">
-          <span className={`connection-dot ${status}`} />
-          <span>
-            {status === 'online'
-              ? 'Workspace connected'
-              : status === 'checking'
-                ? 'Checking connection'
-                : status === 'unauthorized'
-                  ? 'Access restricted'
-                  : 'Connection interrupted'}
-          </span>
-          <button aria-label="Retry connection" onClick={onRetry}>
-            <RotateCw size={12} />
+      {onDisconnect && (
+        <div className="sidebar-bottom">
+          <button type="button" className="disconnect-wallet" onClick={onDisconnect}>
+            <LogOut size={17} aria-hidden="true" />
+            Disconnect
           </button>
         </div>
-      </div>
+      )}
     </SidebarRoot>
   );
 }
