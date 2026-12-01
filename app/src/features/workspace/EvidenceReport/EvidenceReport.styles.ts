@@ -30,6 +30,46 @@ export const ReportRoot = styled.div`
     color: #68727a;
     margin-top: 7px;
   }
+  .report-registry-summary {
+    padding: 16px 20px;
+    background: #fff;
+    border: 1px solid #e1e6e9;
+    border-radius: 6px;
+    font-size: 13px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+  .report-registry-summary strong {
+    font-weight: 500;
+  }
+  .report-registry-summary span {
+    color: #516773;
+  }
+  .report-registry-summary p {
+    width: 100%;
+    color: #75818a;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .more-studies-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+    flex-wrap: wrap;
+  }
+  .more-studies-panel > div:first-child {
+    flex: 1;
+    min-width: 220px;
+  }
+  .more-studies-panel p {
+    font-size: 14px;
+    line-height: 1.75;
+    color: #6b7780;
+    margin-top: 8px;
+    max-width: 650px;
+  }
   .report-toolbar {
     display: flex;
     align-items: center;

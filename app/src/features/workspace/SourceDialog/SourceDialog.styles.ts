@@ -37,6 +37,39 @@ export const SourceDialogRoot = styled.dialog`
     margin-top: 15px;
     line-height: 1.4;
   }
+  .source-record-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 18px 28px 0;
+    color: #737d84;
+    font-size: 12px;
+  }
+  .source-context-note {
+    font-size: 13px;
+    line-height: 1.6;
+    color: #6d7880;
+    margin-bottom: 18px;
+  }
+  .source-line {
+    padding: 16px;
+    border-bottom: 1px solid #e7ecef;
+  }
+  .source-line > span {
+    display: block;
+    font-size: 11px;
+    color: #73818a;
+    margin-bottom: 6px;
+  }
+  .source-line.cited {
+    background: #faf8ee;
+    border-left: 3px solid #c4af48;
+    border-radius: 4px;
+  }
+  .source-line p {
+    font-size: 14px;
+    line-height: 1.85;
+  }
   .source-quote {
     background: #f2f5f6;
     margin: 26px 28px 0;

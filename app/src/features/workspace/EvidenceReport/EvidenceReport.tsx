@@ -1,7 +1,8 @@
+import type { EvidenceReportProps } from '../../../types/report-evidence';
 import { useEffect, useState } from 'react';
 import { Check, CircleAlert, Download, FileCheck2, ShieldCheck, ExternalLink } from 'lucide-react';
-import type { AgentRun, FindingStatus } from '../../../types/api-run';
-import type { EvidenceReference, PatientRecord } from '../../../types/api-patient';
+import type { FindingStatus } from '../../../types/api-run';
+import type { EvidenceReference } from '../../../types/api-patient';
 import { ReportHelpers } from '../../../helpers/report-helpers';
 import { EvidenceCitation } from '../EvidenceCitation/EvidenceCitation';
 import { EvidenceFlowGraph } from '../EvidenceFlowGraph/EvidenceFlowGraph';
@@ -25,15 +26,7 @@ const statusLabels: Record<FindingStatus, string> = {
   not_met: 'Potential conflict',
   unknown: 'More information',
 };
-export function EvidenceReport({
-  run,
-  patient,
-  onNewCase,
-}: {
-  run: AgentRun;
-  patient: PatientRecord | null;
-  onNewCase: () => void;
-}) {
+export function EvidenceReport({ run, patient, onNewCase, onFindTrials }: EvidenceReportProps) {
   const [verification, setVerification] = useState<'checking' | 'valid' | 'invalid'>('checking');
   const [filter, setFilter] = useState<'all' | FindingStatus>('all');
   const [source, setSource] = useState<EvidenceReference | null>(null);
@@ -91,6 +84,11 @@ export function EvidenceReport({
         </div>
         <Row>
           <SecondaryButton onClick={onNewCase}>New case</SecondaryButton>
+          {onFindTrials && (
+            <SecondaryButton onClick={() => onFindTrials('isrctn')}>
+              Search ISRCTN studies
+            </SecondaryButton>
+          )}
           <PrimaryButton
             onClick={() => void download()}
             disabled={downloading}
@@ -100,6 +98,26 @@ export function EvidenceReport({
             {downloading ? 'Preparing PDF…' : 'Download PDF'}
           </PrimaryButton>
         </Row>
+      </div>
+      <div className="report-registry-summary">
+        <strong>Registries in this report</strong>
+        <span>
+          {[
+            ...new Set(
+              report.trials.map((trial) =>
+                trial.source === 'isrctn'
+                  ? 'ISRCTN'
+                  : trial.source === 'provided'
+                    ? 'Provided protocol'
+                    : 'ClinicalTrials.gov',
+              ),
+            ),
+          ].join(' · ')}
+        </span>
+        <p>
+          This saved report includes only the studies screened in this run. Open another registry's
+          search form to review additional studies with the same patient.
+        </p>
       </div>
       <EvidenceFlowGraph report={report} patient={patient} />
       <WorkspaceReveal>
@@ -131,118 +149,159 @@ export function EvidenceReport({
           ))}
         </div>
       </div>
-      {report.results.map((result) => {
-        const trial = report.trials.find((item) => item.id === result.trialId);
-        const findings = result.findings.filter((f) => filter === 'all' || f.status === filter);
-        return (
-          <WorkspaceReveal key={result.trialId}>
-            <Panel className="trial-report">
-              <div className="trial-report-head">
-                <Row>
-                  <Tag>{trial?.source === 'provided' ? 'Provided protocol' : result.trialId}</Tag>
-                  {trial?.sourceUrl && (
-                    <a href={trial.sourceUrl} target="_blank" rel="noreferrer">
-                      Registry record
-                      <ExternalLink size={12} />
-                    </a>
-                  )}
-                </Row>
-                <h3>{ReportHelpers.formatEvidenceText(trial?.title ?? result.trialId)}</h3>
-                <span>
-                  {findings.length} of {result.findings.length} findings shown
-                </span>
-              </div>
-              {findings.length ? (
-                findings.map((finding) => {
-                  const criterion = trial?.criteria.find((item) => item.id === finding.criterionId);
-                  return (
-                    <FindingRow
-                      as={motion.article}
-                      layout="position"
-                      key={finding.criterionId}
-                      $status={finding.status}
-                      initial={false}
-                      whileInView={{ opacity: [0.6, 1], y: [18, 0] }}
-                      viewport={{ once: true, amount: 0.08 }}
-                      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-                    >
-                      <div className="finding-main">
-                        <span className="finding-symbol">
-                          {finding.status === 'met' ? (
-                            <Check size={16} />
-                          ) : (
-                            <CircleAlert size={16} />
-                          )}
-                        </span>
-                        <div>
-                          <div className="criterion-kind">
-                            {criterion?.kind === 'exclusion'
-                              ? 'EXCLUSION REQUIREMENT'
-                              : criterion?.kind === 'inclusion'
-                                ? 'INCLUSION REQUIREMENT'
-                                : 'TRIAL REQUIREMENT'}
-                          </div>
-                          <h4>
-                            {ReportHelpers.formatEvidenceText(
-                              criterion?.text ?? finding.criterionId,
+      {filter !== 'all' &&
+        !report.results.some((result) =>
+          result.findings.some((finding) => finding.status === filter),
+        ) && (
+          <Panel>
+            <EmptyState>
+              <FileCheck2 size={28} />
+              <h3>No findings match this filter</h3>
+              <p>Choose All to review every criterion in this report.</p>
+              <SecondaryButton onClick={() => setFilter('all')}>Show all findings</SecondaryButton>
+            </EmptyState>
+          </Panel>
+        )}
+      {report.results
+        .filter(
+          (result) =>
+            filter === 'all' || result.findings.some((finding) => finding.status === filter),
+        )
+        .map((result) => {
+          const trial = report.trials.find((item) => item.id === result.trialId);
+          const findings = result.findings.filter((f) => filter === 'all' || f.status === filter);
+          return (
+            <WorkspaceReveal key={result.trialId}>
+              <Panel className="trial-report">
+                <div className="trial-report-head">
+                  <Row>
+                    <Tag>{trial?.source === 'provided' ? 'Provided protocol' : result.trialId}</Tag>
+                    {trial?.sourceUrl && (
+                      <a href={trial.sourceUrl} target="_blank" rel="noreferrer">
+                        Registry record
+                        <ExternalLink size={12} />
+                      </a>
+                    )}
+                  </Row>
+                  <h3>{ReportHelpers.formatEvidenceText(trial?.title ?? result.trialId)}</h3>
+                  <span>
+                    {findings.length} of {result.findings.length} findings shown
+                  </span>
+                </div>
+                {findings.length ? (
+                  findings.map((finding) => {
+                    const criterion = trial?.criteria.find(
+                      (item) => item.id === finding.criterionId,
+                    );
+                    return (
+                      <FindingRow
+                        as={motion.article}
+                        layout="position"
+                        key={finding.criterionId}
+                        $status={finding.status}
+                        initial={false}
+                        whileInView={{ opacity: [0.6, 1], y: [18, 0] }}
+                        viewport={{ once: true, amount: 0.08 }}
+                        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+                      >
+                        <div className="finding-main">
+                          <span className="finding-symbol">
+                            {finding.status === 'met' ? (
+                              <Check size={16} />
+                            ) : (
+                              <CircleAlert size={16} />
                             )}
-                          </h4>
-                          <p>{ReportHelpers.formatEvidenceText(finding.explanation, citations)}</p>
-                        </div>
-                        <Tag
-                          $tone={
-                            finding.status === 'met'
-                              ? 'success'
-                              : finding.status === 'unknown'
-                                ? 'warning'
-                                : 'neutral'
-                          }
-                        >
-                          {statusLabels[finding.status]}
-                        </Tag>
-                      </div>
-                      <div className="finding-evidence">
-                        {finding.evidence.map((reference, n) => {
-                          const citation = citations.find(
-                            (item) => item.sourceId === reference.sourceId,
-                          )!;
-                          return (
-                            <EvidenceCitation
-                              key={`${reference.sourceId}-${n}`}
-                              reference={reference}
-                              citation={citation}
-                              onOpen={() => setSource(reference)}
-                            />
-                          );
-                        })}
-                        {finding.missingInformation.length > 0 && (
-                          <div className="missing-information">
-                            <strong>Still needed</strong>
-                            <ul>
-                              {finding.missingInformation.map((question, n) => (
-                                <li key={n}>
-                                  {ReportHelpers.formatEvidenceText(question, citations)}
-                                </li>
-                              ))}
-                            </ul>
+                          </span>
+                          <div>
+                            <div className="criterion-kind">
+                              {criterion?.kind === 'exclusion'
+                                ? 'EXCLUSION REQUIREMENT'
+                                : criterion?.kind === 'inclusion'
+                                  ? 'INCLUSION REQUIREMENT'
+                                  : 'TRIAL REQUIREMENT'}
+                            </div>
+                            <h4>
+                              {ReportHelpers.formatEvidenceText(
+                                criterion?.text ?? finding.criterionId,
+                              )}
+                            </h4>
+                            <p>
+                              {ReportHelpers.formatEvidenceText(finding.explanation, citations)}
+                            </p>
                           </div>
-                        )}
-                      </div>
-                    </FindingRow>
-                  );
-                })
-              ) : (
-                <p className="no-findings">No findings match this filter for this trial.</p>
-              )}
-              {trial && (
-                <Disclosure label="Full protocol criteria">
-                  {ReportHelpers.formatEvidenceText(trial.eligibilityText)}
-                </Disclosure>
-              )}
-            </Panel>
-          </WorkspaceReveal>
-        );
-      })}
+                          <Tag
+                            $tone={
+                              finding.status === 'met'
+                                ? 'success'
+                                : finding.status === 'unknown'
+                                  ? 'warning'
+                                  : 'neutral'
+                            }
+                          >
+                            {statusLabels[finding.status]}
+                          </Tag>
+                        </div>
+                        <div className="finding-evidence">
+                          {finding.evidence.map((reference, n) => {
+                            const citation = citations.find(
+                              (item) => item.sourceId === reference.sourceId,
+                            )!;
+                            return (
+                              <EvidenceCitation
+                                key={`${reference.sourceId}-${n}`}
+                                reference={reference}
+                                citation={citation}
+                                onOpen={() => setSource(reference)}
+                              />
+                            );
+                          })}
+                          {finding.missingInformation.length > 0 && (
+                            <div className="missing-information">
+                              <strong>Still needed</strong>
+                              <ul>
+                                {finding.missingInformation.map((question, n) => (
+                                  <li key={n}>
+                                    {ReportHelpers.formatEvidenceText(question, citations)}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      </FindingRow>
+                    );
+                  })
+                ) : (
+                  <p className="no-findings">No findings match this filter for this trial.</p>
+                )}
+                {trial && (
+                  <Disclosure label="Full protocol criteria">
+                    {ReportHelpers.formatEvidenceText(trial.eligibilityText)}
+                  </Disclosure>
+                )}
+              </Panel>
+            </WorkspaceReveal>
+          );
+        })}
+      {onFindTrials && (
+        <Panel className="more-studies-panel">
+          <div>
+            <h3>Explore more studies</h3>
+            <p>
+              Choose ClinicalTrials.gov or ISRCTN, review the search condition, then search for
+              additional studies. Your current report stays available in Run history.
+            </p>
+          </div>
+          <Row>
+            <SecondaryButton onClick={() => onFindTrials('clinicaltrials.gov')}>
+              Search ClinicalTrials.gov
+            </SecondaryButton>
+            <PrimaryButton onClick={() => onFindTrials('isrctn')}>
+              Search ISRCTN studies
+            </PrimaryButton>
+          </Row>
+        </Panel>
+      )}
       <Panel className="receipt-panel">
         <div className="receipt-heading">
           <ShieldCheck size={20} />
@@ -276,6 +335,7 @@ export function EvidenceReport({
       {source && selectedSource && (
         <SourceDialog
           source={selectedSource}
+          patient={patient}
           reference={source}
           citationNumber={citations.find((item) => item.sourceId === source.sourceId)?.number}
           onClose={() => setSource(null)}

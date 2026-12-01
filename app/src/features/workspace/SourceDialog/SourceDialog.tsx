@@ -1,24 +1,23 @@
 import { useId } from 'react';
 import { useModalDialog } from '../../../hooks/dialog-hooks';
 import { X, FileText } from 'lucide-react';
-import type { EvidenceReference, PatientSource } from '../../../types/api-patient';
+import type { SourceDialogProps } from '../../../types/report-evidence';
 import { QuietButton, Tag } from '../WorkspaceUI/WorkspaceUI.styles';
+import { PatientHelpers } from '../../../helpers/patient-helpers';
 import { SourceDialogRoot } from './SourceDialog.styles';
 export function SourceDialog({
   source,
   reference,
   onClose,
   citationNumber,
-}: {
-  source: PatientSource;
-  reference: EvidenceReference;
-  onClose: () => void;
-  citationNumber?: number;
-}) {
+  patient,
+}: SourceDialogProps) {
   const ref = useModalDialog();
   const id = useId();
 
   const index = reference.quote ? source.text.indexOf(reference.quote) : -1;
+  const context = PatientHelpers.sourceContext(source, patient?.sources);
+  const duplicate = source.text.trim() === reference.quote.trim();
   return (
     <SourceDialogRoot
       ref={ref}
@@ -40,10 +39,18 @@ export function SourceDialog({
           <X size={20} />
         </QuietButton>
       </div>
-      <div className="source-quote">
-        <span>VERBATIM EXTRACT</span>
-        <blockquote>{reference.quote}</blockquote>
-      </div>
+      {patient && (
+        <div className="source-record-meta">
+          <span>{patient.provenance === 'synthetic' ? 'Synthetic record' : 'Patient record'}</span>
+          <span>Saved {new Date(patient.createdAt).toLocaleDateString()}</span>
+        </div>
+      )}
+      {!duplicate && (
+        <div className="source-quote">
+          <span>VERBATIM EXTRACT</span>
+          <blockquote>{reference.quote}</blockquote>
+        </div>
+      )}
       <div className="source-body">
         <h3>Full source</h3>
         {index < 0 && (
@@ -52,17 +59,35 @@ export function SourceDialog({
             below.
           </div>
         )}
-        <p>
-          {index < 0 ? (
-            source.text
-          ) : (
-            <>
-              {source.text.slice(0, index)}
-              <mark>{reference.quote}</mark>
-              {source.text.slice(index + reference.quote.length)}
-            </>
-          )}
-        </p>
+        <div className="source-context-note">
+          {context.length > 1
+            ? 'The cited source is highlighted within the surrounding record. Other lines provide context.'
+            : 'The stored source is shown below. No additional surrounding text was supplied.'}
+        </div>
+        <div className="source-context">
+          {context.map((item) => {
+            const selected = item.id === source.id;
+            return (
+              <section key={item.id} className={selected ? 'source-line cited' : 'source-line'}>
+                <span>
+                  {item.label}
+                  {selected ? ' · Cited source' : ''}
+                </span>
+                <p>
+                  {!selected || index < 0 ? (
+                    item.text
+                  ) : (
+                    <>
+                      {item.text.slice(0, index)}
+                      <mark>{reference.quote}</mark>
+                      {item.text.slice(index + reference.quote.length)}
+                    </>
+                  )}
+                </p>
+              </section>
+            );
+          })}
+        </div>
       </div>
     </SourceDialogRoot>
   );

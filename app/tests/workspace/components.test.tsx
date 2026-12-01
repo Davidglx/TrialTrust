@@ -149,12 +149,12 @@ describe('live run and workspace navigation', () => {
     await user.click(screen.getByRole('button', { name: 'Review evidence report' }));
     expect(onReport).toHaveBeenCalledTimes(1);
   });
-  it('disables unavailable steps and wires new cases, recents, settings and retry', async () => {
+  it('disables unavailable steps and wires new cases, recents and wallet disconnect', async () => {
     const user = userEvent.setup();
     const onStep = vi.fn();
     const onResume = vi.fn();
     const onNew = vi.fn();
-    const onRetry = vi.fn();
+    const onDisconnect = vi.fn();
     render(
       <WorkspaceSidebar
         step="patient"
@@ -163,11 +163,10 @@ describe('live run and workspace navigation', () => {
         hasRun={false}
         hasReport={false}
         locked={false}
-        status="offline"
         recentRuns={[queuedRun()]}
         onResume={onResume}
         onNew={onNew}
-        onRetry={onRetry}
+        onDisconnect={onDisconnect}
       />,
     );
     expect(
@@ -177,10 +176,10 @@ describe('live run and workspace navigation', () => {
     expect(onStep).toHaveBeenCalledWith('patient');
     await user.click(screen.getByRole('button', { name: 'New case' }));
     await user.click(screen.getByRole('button', { name: `Open run ${runId.slice(0, 8)}` }));
-    await user.click(screen.getByRole('button', { name: 'Retry connection' }));
+    await user.click(screen.getByRole('button', { name: 'Disconnect' }));
     expect(onNew).toHaveBeenCalledTimes(1);
     expect(onResume).toHaveBeenCalledWith(runId);
-    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(onDisconnect).toHaveBeenCalledTimes(1);
   });
 });
 describe('report evidence and dialogs', () => {
@@ -259,6 +258,51 @@ describe('report evidence and dialogs', () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+  });
+  it('shows surrounding saved source lines once and keeps the cited line highlighted', () => {
+    render(
+      <SourceDialog
+        source={patient.sources[0]}
+        patient={patient}
+        reference={{ sourceId: 'text:1', quote: '55 years old' }}
+        onClose={() => {}}
+        citationNumber={1}
+      />,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Type 2 diabetes diagnosed in 2018')).toBeTruthy();
+    expect(within(dialog).getAllByText('55 years old')).toHaveLength(1);
+    expect(within(dialog).queryByText('VERBATIM EXTRACT')).toBeNull();
+    expect(dialog.querySelector('.cited mark')?.textContent).toBe('55 years old');
+    expect(within(dialog).getByText('Synthetic record')).toBeTruthy();
+  });
+  it('replaces empty study cards with one clear filtered-report state', async () => {
+    const user = userEvent.setup();
+    const run = completedRun();
+    run.report!.results[0].findings = run.report!.results[0].findings.filter(
+      (finding) => finding.status !== 'not_met',
+    );
+    render(<EvidenceReport run={run} patient={patient} onNewCase={() => {}} />);
+    await user.click(screen.getByRole('button', { name: 'Conflicts' }));
+    expect(screen.getByText('No findings match this filter')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'A study of metabolic health' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Show all findings' }));
+    expect(screen.getByRole('heading', { name: 'A study of metabolic health' })).toBeTruthy();
+  });
+  it('exposes additional registry searches at the top and bottom without changing the saved report', async () => {
+    const user = userEvent.setup();
+    const find = vi.fn();
+    const run = completedRun();
+    render(<EvidenceReport run={run} patient={patient} onNewCase={() => {}} onFindTrials={find} />);
+    expect(screen.getByText('Registries in this report')).toBeTruthy();
+    expect(screen.getByText('Explore more studies')).toBeTruthy();
+    const actions = screen.getAllByRole('button', { name: 'Search ISRCTN studies' });
+    expect(actions).toHaveLength(2);
+    await user.click(actions[0]);
+    await user.click(actions[1]);
+    await user.click(screen.getByRole('button', { name: 'Search ClinicalTrials.gov' }));
+    expect(find.mock.calls).toEqual([['isrctn'], ['isrctn'], ['clinicaltrials.gov']]);
+    expect(run.report!.trials).toHaveLength(1);
   });
   it('source dialog handles missing quote and native escape/backdrop cancellation', () => {
     const onClose = vi.fn();

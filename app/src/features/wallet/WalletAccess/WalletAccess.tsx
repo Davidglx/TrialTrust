@@ -1,36 +1,35 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { Wallet, LoaderCircle, ExternalLink, ArrowRight, ShieldCheck } from 'lucide-react';
-import type { ReactNode } from 'react';
-import type { WalletSession } from '../../../types/wallet';
+import { useEffect } from 'react';
+import { QuickPreloader } from '../../preloader/PagePreloader/PagePreloader';
+import type { WalletAccessProps } from '../../../types/wallet';
 import { Brand } from '../../../components/Brand/Brand';
 import { useWalletSession } from '../../../hooks/wallet-hooks';
 import { WalletWalkthrough } from '../WalletWalkthrough/WalletWalkthrough';
 import { WalletHelpers } from '../../../helpers/wallet-helpers';
 import { AccessRoot } from './WalletAccess.styles';
-export function WalletAccess({
-  children,
-}: {
-  children: (session: WalletSession | null, onDisconnect: () => void) => ReactNode;
-}) {
+export function WalletAccess({ children, onReady }: WalletAccessProps) {
   const wallet = useWalletSession();
   const reduced = useReducedMotion();
+  useEffect(() => {
+    if (wallet.stage !== 'checking') onReady?.();
+  }, [wallet.stage, onReady]);
+  if (wallet.stage === 'checking') return <QuickPreloader />;
   if (wallet.session || !wallet.enabled)
     return children(wallet.session, () => {
       void wallet.disconnect();
     });
   const busy = !['idle', 'connected'].includes(wallet.stage);
   const label =
-    wallet.stage === 'checking'
-      ? 'Checking session…'
-      : wallet.stage === 'connecting'
-        ? 'Open your wallet…'
-        : wallet.stage === 'signing'
-          ? 'Confirm the sign-in message…'
-          : wallet.stage === 'verifying'
-            ? 'Verifying your wallet…'
-            : wallet.stage === 'disconnecting'
-              ? 'Signing out…'
-              : 'Connect wallet';
+    wallet.stage === 'connecting'
+      ? 'Open your wallet…'
+      : wallet.stage === 'signing'
+        ? 'Confirm the sign-in message…'
+        : wallet.stage === 'verifying'
+          ? 'Verifying your wallet…'
+          : wallet.stage === 'disconnecting'
+            ? 'Signing out…'
+            : 'Connect wallet';
   return (
     <AccessRoot>
       <header className="access-header">

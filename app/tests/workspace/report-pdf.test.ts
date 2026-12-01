@@ -35,13 +35,16 @@ async function readPdf(blob: Blob) {
   });
   const document = await task.promise;
   const pages: string[] = [];
+  const links: { url?: string; dest?: unknown }[] = [];
+  const destinations = await document.getDestinations();
   for (let n = 1; n <= document.numPages; n++) {
     const page = await document.getPage(n);
+    links.push(...(await page.getAnnotations()));
     const content = await page.getTextContent();
     pages.push(content.items.map((item) => ('str' in item ? item.str : '')).join(' '));
   }
   await task.destroy();
-  return { bytes, pages, text: pages.join(' ') };
+  return { bytes, pages, text: pages.join(' '), links, destinations };
 }
 describe('branded PDF report', () => {
   it('creates a real branded PDF containing every finding, source quote, question and honest verification note', async () => {
@@ -69,6 +72,7 @@ describe('branded PDF report', () => {
     for (const page of pdf.pages) {
       expect(page).toContain('TrialTrust');
       expect(page).toContain('Prepared for study-team review');
+      expect(page).toMatch(/\d+ \/ \d+/);
     }
     for (const phrase of [
       'A study of metabolic health',
@@ -88,6 +92,13 @@ describe('branded PDF report', () => {
     expect(pdf.text.replace(/\s/g, '')).toContain('eGFR≥60mL/min/1.73m²;α≤β');
     expect(pdf.text.replace(/\s/g, '')).toContain('Measuredconcentrationinμmol/L');
     expect(pdf.text).not.toContain(report.model);
+    expect(
+      pdf.links.some((link) => link.url === 'https://clinicaltrials.gov/study/NCT12345678'),
+    ).toBe(true);
+    for (const target of ['study-0', 'source-1', 'source-2']) {
+      expect(pdf.links.some((link) => link.dest === target)).toBe(true);
+      expect(pdf.destinations.get(target)).toBeTruthy();
+    }
   });
   it('paginates lengthy findings without dropping the final evidence or mixing sources from another patient', async () => {
     const run = completedRun();
@@ -114,6 +125,7 @@ describe('branded PDF report', () => {
         { ...patient, id: 'different' },
       ),
     );
+    await writeFile('/private/tmp/trialtrust-report-long-preview.pdf', pdf.bytes);
     expect(pdf.pages.length).toBeGreaterThan(6);
     expect(pdf.text).toContain('FINAL EVIDENCE PRESERVED');
     expect(pdf.text).toContain('Not documented');
@@ -123,5 +135,37 @@ describe('branded PDF report', () => {
     expect(pdf.text).not.toContain('Patient summary, line 1');
     expect(pdf.text).toContain('could not be verified before export');
     expect(pdf.text).toContain('Protocol supplied by the user.');
+    expect(pdf.destinations.get('source-1')).toBeTruthy();
   }, 20000);
+  it('keeps both registry URLs clickable and study destinations distinct in a mixed-source report', async () => {
+    const run = completedRun();
+    const report = run.report!;
+    const original = {
+      ...report.trials[0],
+      source: 'clinicaltrials.gov' as const,
+      sourceUrl: 'https://clinicaltrials.gov/study/NCT12345678',
+    };
+    report.trials[0] = original;
+    const extra = {
+      ...original,
+      id: 'ISRCTN12345678',
+      title: 'An ISRCTN asthma study',
+      source: 'isrctn' as const,
+      sourceUrl: 'https://www.isrctn.com/ISRCTN12345678',
+    };
+    report.trials.push(extra);
+    report.results.push({ ...report.results[0], trialId: extra.id });
+    const pdf = await readPdf(
+      await ReportHelpers.renderAgentReport({ report, receipt: run.receipt! }, patient),
+    );
+    await writeFile('/private/tmp/trialtrust-linked-registries-preview.pdf', pdf.bytes);
+    for (const url of [original.sourceUrl, extra.sourceUrl])
+      expect(pdf.links.filter((link) => link.url === url).length).toBeGreaterThanOrEqual(3);
+    expect(pdf.text).toContain('ISRCTN');
+    expect(pdf.text).toContain('ClinicalTrials.gov');
+    expect(pdf.links.some((link) => link.dest === 'study-1')).toBe(true);
+    expect(pdf.destinations.get('study-0')).not.toEqual(pdf.destinations.get('study-1'));
+    for (const link of pdf.links)
+      if (typeof link.dest === 'string') expect(pdf.destinations.get(link.dest)).toBeTruthy();
+  });
 });

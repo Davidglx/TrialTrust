@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { BrowserWallet, WalletSession, WalletStage } from '../types/wallet';
+import type { BrowserWallet, WalletSession, WalletStage, WalletCopyStatus } from '../types/wallet';
 import { WalletHelpers } from '../helpers/wallet-helpers';
 export function useWalletSession() {
   const api = useMemo(() => WalletHelpers.createWalletAuthClient(), []);
@@ -228,4 +228,31 @@ export function useWalletSession() {
     }
   }
   return { session, stage, error, missingWallet, enabled, connect, disconnect, retry: restore };
+}
+
+export function useWalletAddressCopy(account: string) {
+  const [status, setStatus] = useState<WalletCopyStatus>('idle');
+  const attempt = useRef(0);
+  useEffect(() => {
+    setStatus('idle');
+    return () => {
+      attempt.current++;
+    };
+  }, [account]);
+  useEffect(() => {
+    if (status !== 'copied') return;
+    const timer = window.setTimeout(() => setStatus('idle'), 1600);
+    return () => window.clearTimeout(timer);
+  }, [status]);
+  const copy = useCallback(async () => {
+    const current = ++attempt.current;
+    setStatus('copying');
+    try {
+      await WalletHelpers.copyWalletAddress(account);
+      if (attempt.current === current) setStatus('copied');
+    } catch {
+      if (attempt.current === current) setStatus('error');
+    }
+  }, [account]);
+  return { status, copy };
 }

@@ -34,27 +34,27 @@ export abstract class WorkflowHelpers {
       actor: 'Coordinator',
       title: 'Checking the specialist before handoff',
       summary:
-        'The planned identity checks connect the specialist to a registered owner and published agent card.',
+        'This example shows how a signed handoff connects the coordinator to the screening specialist.',
       working: 'Coordinator is previewing the specialist identity checks…',
       handoff: 'Identity-check example complete. Case passed to the specialist.',
       events: [
         {
           kind: 'identity',
-          label: 'Inspect the specialist agent card',
+          label: 'Check the specialist signing key',
           detail:
-            'A live integration will retrieve the card and check its registered owner and active status. This action is simulated.',
+            'The example identifies the specialist signing key used to verify the handoff. This action is simulated.',
         },
         {
           kind: 'identity',
-          label: 'Compare the agent card digest',
+          label: 'Verify the handoff signature',
           detail:
-            'The planned check compares the published card digest with the registry. No registry verification runs in this preview.',
+            'The example checks the handoff signature against the patient and trial snapshots. No signature verification runs in this preview.',
         },
         {
           kind: 'report',
           label: 'Prepare the screening handoff',
           detail:
-            'The illustrative request carries the case context and the selected criteria. Signing and payment are not executed.',
+            'The illustrative request carries the case context and the selected criteria. This replay does not execute a live screening handoff.',
         },
       ],
     },
@@ -136,12 +136,12 @@ export abstract class WorkflowHelpers {
       actor: 'coordinator to specialist',
       duration: '0.8s',
       description:
-        'Before the handoff, the coordinator checks the specialist’s identity and the integrity of its published card.',
+        'Before screening, the coordinator checks the signature that binds the specialist handoff to the patient and trial snapshots.',
       logs: [
-        'request specialist agent card',
-        'check registered owner and active status',
-        'compare card digest with registered digest',
-        'verify response to a fresh signing challenge',
+        'prepare specialist handoff',
+        'identify the specialist signing key',
+        'attach patient and trial snapshot digests',
+        'verify the handoff signature',
         'handoff allowed in this illustrative run',
       ],
     },
@@ -165,7 +165,7 @@ export abstract class WorkflowHelpers {
       actor: 'specialist',
       duration: '0.3s',
       description:
-        'The planned receipt links the report to its provider, source snapshot, and payment for independent review.',
+        'The report reference keeps the findings and source snapshots together for independent review.',
       logs: [
         'collect source references and report version',
         'attach provider and task identifiers',

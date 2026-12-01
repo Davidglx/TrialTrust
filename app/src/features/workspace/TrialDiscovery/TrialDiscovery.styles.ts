@@ -1,5 +1,11 @@
 import styled from 'styled-components';
 export const DiscoveryRoot = styled.div`
+  .registry-note {
+    font-size: 12px;
+    line-height: 1.7;
+    color: #6c757d;
+    margin: 0 0 18px;
+  }
   .protocol-fields {
     display: grid;
     gap: 22px;

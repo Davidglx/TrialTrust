@@ -1,5 +1,5 @@
 import type { EvidenceReference, PatientProfile, PatientProvenance } from './api-patient';
-import type { ProvidedTrial, TrialSnapshot } from './api-trial';
+import type { ProvidedTrial, TrialSnapshot, TrialRegistry } from './api-trial';
 export type RunStage =
   | 'queued'
   | 'intake'
@@ -33,7 +33,7 @@ export interface RunEvent {
 export interface RunInput {
   patientId: string;
   maxTrials: number;
-  search?: { conditions?: string[]; location?: string };
+  search?: { conditions?: string[]; location?: string; registry?: TrialRegistry };
   trialIds?: string[];
   trials?: ProvidedTrial[];
 }

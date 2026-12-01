@@ -49,7 +49,7 @@ function ReportFooter() {
       style={s.footer}
       fixed
       render={({ pageNumber, totalPages }) =>
-        `Private · Prepared for study-team review                                                ${pageNumber} / ${totalPages}`
+        `Private · Prepared for study-team review                                                  ${pageNumber} / ${totalPages}`
       }
     />
   );
@@ -80,26 +80,26 @@ export function ScreeningReportPdf({
       language="en"
     >
       <Page size="A4" style={s.page}>
-        <ReportHeader />
-        <ReportFooter />
-        <Text style={s.eyebrow}>SCREENING REPORT</Text>
-        <Text style={s.title}>Clinical trial screening</Text>
-        <Text style={s.subtitle}>
-          Patient evidence, study requirements, and the questions still to resolve. Final
-          eligibility and enrollment decisions remain with the study team.
-        </Text>
+        <View style={s.hero}>
+          <Text style={s.heroEyebrow}>EVIDENCE-LED PRESCREENING</Text>
+          <Text style={s.heroTitle}>Clinical trial screening</Text>
+          <Text style={s.heroSubtitle}>
+            Patient evidence, study requirements, and the questions still to resolve. Final
+            eligibility and enrollment decisions remain with the study team.
+          </Text>
+        </View>
         <View style={s.metadata} wrap={false}>
-          <View>
+          <View style={s.metadataItem}>
             <Text style={s.label}>PREPARED</Text>
             <Text style={s.value}>{date} UTC</Text>
           </View>
-          <View>
+          <View style={s.metadataItem}>
             <Text style={s.label}>RECORD TYPE</Text>
             <Text style={s.value}>
               {report.provenance === 'synthetic' ? 'Synthetic demonstration' : 'Patient record'}
             </Text>
           </View>
-          <View>
+          <View style={s.metadataItem}>
             <Text style={s.label}>STUDIES REVIEWED</Text>
             <Text style={s.value}>{report.trials.length}</Text>
           </View>
@@ -114,12 +114,64 @@ export function ScreeningReportPdf({
             </View>
           ))}
         </View>
+        <View style={s.reviewNote} wrap={false}>
+          <Text style={s.studyTitle}>Review priorities</Text>
+          <Text>
+            {outstanding.length
+              ? `${outstanding.length} distinct information requests remain. Each is listed beside its criterion, together with the evidence behind the finding.`
+              : 'No missing-information requests were recorded. Review all findings and the full study protocol before making an eligibility decision.'}
+          </Text>
+          {findings.some((f) => f.status === 'not_met') && (
+            <Text style={{ marginTop: 5 }}>
+              Potential conflicts are present. Start with those findings before reviewing supported
+              criteria.
+            </Text>
+          )}
+        </View>
         <Text style={s.section} minPresenceAhead={70}>
-          Patient overview
+          Studies at a glance
         </Text>
+        <Text style={s.caption}>
+          Underlined study titles open findings in this PDF. Registry links open the original study.
+          Counts describe evidence, not eligibility.
+        </Text>
+        {report.results.map((result, index) => {
+          const trial = report.trials.find((item) => item.id === result.trialId);
+          const counts = ReportHelpers.countFindings(result.findings);
+          return (
+            <View key={result.trialId} style={s.studyIndex} wrap={false}>
+              <Text style={s.studyNumber}>{String(index + 1).padStart(2, '0')}</Text>
+              <View style={{ flex: 1 }}>
+                <Text style={s.studyId}>
+                  {trial?.source === 'provided'
+                    ? 'PROVIDED PROTOCOL'
+                    : `${trial?.source === 'isrctn' ? 'ISRCTN' : 'ClinicalTrials.gov'} · ${result.trialId}`}
+                </Text>
+                <Link style={s.indexTitle} src={`#study-${index}`}>
+                  {ReportHelpers.formatEvidenceText(trial?.title ?? result.trialId)}
+                </Link>
+                {trial?.sourceUrl && (
+                  <Link src={trial.sourceUrl} style={s.registryLink}>
+                    Open registry record ↗
+                  </Link>
+                )}
+                <Text style={s.caption}>
+                  {counts.met} supported · {counts.unknown} need information · {counts.not_met}{' '}
+                  potential conflicts
+                </Text>
+              </View>
+            </View>
+          );
+        })}
+        <ReportHeader />
+        <ReportFooter />
+      </Page>
+      <Page size="A4" style={s.page}>
+        <Text style={s.eyebrow}>PATIENT CONTEXT</Text>
+        <Text style={s.title}>Patient overview</Text>
         <View style={s.fact}>
           <Text style={s.factLabel}>Age</Text>
-          <Text>
+          <Text style={{ flex: 1 }}>
             {report.profile.ageYears === null
               ? 'Not documented'
               : `${report.profile.ageYears} years`}
@@ -127,67 +179,70 @@ export function ScreeningReportPdf({
         </View>
         <View style={s.fact}>
           <Text style={s.factLabel}>Documented conditions</Text>
-          <Text>
+          <Text style={{ flex: 1 }}>
             {report.profile.conditions.join('; ') || 'No conditions extracted from the record.'}
           </Text>
         </View>
         {report.profile.facts.map((fact, n) => (
           <View style={s.fact} key={n}>
             <Text style={s.factLabel}>{fact.label}</Text>
-            <Text>{fact.value}</Text>
+            <Text style={{ flex: 1 }}>{fact.value}</Text>
           </View>
         ))}
-        <Text style={s.section} minPresenceAhead={60}>
-          Questions to resolve
-        </Text>
-        {outstanding.length ? (
-          outstanding.map((question, n) => (
-            <View style={s.nextStep} key={n}>
-              <Text style={s.bullet}>•</Text>
-              <Text style={{ flex: 1 }}>
-                {ReportHelpers.formatEvidenceText(question, citations)}
-              </Text>
-            </View>
-          ))
-        ) : (
-          <Text style={s.paragraph}>
-            No missing-information requests were recorded. Review all findings and the full study
-            protocol before making an eligibility decision.
+        <View style={s.reviewNote} wrap={false}>
+          <Text style={s.studyTitle}>Read in context</Text>
+          <Text>
+            This overview contains facts extracted from the supplied record. Consult the original
+            sources and the criterion findings for context.
           </Text>
-        )}
-        {findings.some((f) => f.status === 'not_met') && (
-          <Text style={s.paragraph}>
-            Potential conflicts are present. Review the relevant criteria and their supporting
-            evidence in the findings section.
-          </Text>
-        )}
+        </View>
+        <ReportHeader />
+        <ReportFooter />
       </Page>
-      {report.results.map((result) => {
+      {report.results.map((result, studyIndex) => {
         const trial = report.trials.find((item) => item.id === result.trialId);
         return (
           <Page key={result.trialId} size="A4" style={s.page}>
-            <ReportHeader />
-            <ReportFooter />
             <Text style={s.eyebrow}>
-              CRITERION FINDINGS ·{' '}
-              {trial?.source === 'provided' ? 'PROVIDED PROTOCOL' : result.trialId}
+              STUDY {String(studyIndex + 1).padStart(2, '0')} ·{' '}
+              {trial?.source === 'provided'
+                ? 'PROVIDED PROTOCOL'
+                : `${trial?.source === 'isrctn' ? 'ISRCTN' : 'ClinicalTrials.gov'} · ${result.trialId}`}
             </Text>
-            <Text style={[s.title, { fontSize: 23 }]}>{trial?.title ?? result.trialId}</Text>
+            <Text id={`study-${studyIndex}`} style={[s.title, { fontSize: 23 }]}>
+              {trial?.title ?? result.trialId}
+            </Text>
             <Text style={s.subtitle}>
               {result.findings.length} criteria reviewed ·{' '}
               {trial?.source === 'provided'
                 ? 'Study requirements supplied with the screening request.'
                 : `Study record retrieved ${trial?.retrievedAt ? new Date(trial.retrievedAt).toLocaleDateString('en-GB', { timeZone: 'UTC' }) : 'date unavailable'}.`}
             </Text>
-            {result.findings.map((finding) => {
+            {trial?.sourceUrl && (
+              <Link src={trial.sourceUrl} style={s.registryLink}>
+                View original study on {trial.source === 'isrctn' ? 'ISRCTN' : 'ClinicalTrials.gov'}{' '}
+                ↗
+              </Link>
+            )}
+            {result.findings.map((finding, findingIndex) => {
               const criterion = trial?.criteria.find((item) => item.id === finding.criterionId);
               return (
                 <View key={finding.criterionId} style={s.finding}>
-                  <View style={s.findingHeading} minPresenceAhead={45}>
+                  <View style={s.findingHeading} minPresenceAhead={65}>
+                    <Text style={s.findingLabel}>
+                      {String(findingIndex + 1).padStart(2, '0')} /{' '}
+                      {criterion?.kind === 'exclusion'
+                        ? 'EXCLUSION REQUIREMENT'
+                        : criterion?.kind === 'inclusion'
+                          ? 'INCLUSION REQUIREMENT'
+                          : 'TRIAL REQUIREMENT'}
+                    </Text>
+                    <Text style={[s.status, tones[finding.status]]}>{labels[finding.status]}</Text>
+                  </View>
+                  <View minPresenceAhead={40}>
                     <Text style={s.criterion}>
                       {ReportHelpers.formatEvidenceText(criterion?.text ?? finding.criterionId)}
                     </Text>
-                    <Text style={[s.status, tones[finding.status]]}>{labels[finding.status]}</Text>
                   </View>
                   <Text style={s.paragraph}>
                     {ReportHelpers.formatEvidenceText(finding.explanation, citations)}
@@ -195,9 +250,12 @@ export function ScreeningReportPdf({
                   {finding.evidence.map((reference, n) => (
                     <View style={s.evidence} key={n}>
                       <Text style={s.quote}>“{reference.quote}”</Text>
-                      <Text style={s.citation}>
+                      <Link
+                        style={s.citation}
+                        src={`#source-${citations.find((item) => item.sourceId === reference.sourceId)!.number}`}
+                      >
                         {`[${citations.find((item) => item.sourceId === reference.sourceId)!.number}] ${citations.find((item) => item.sourceId === reference.sourceId)!.label}`}
-                      </Text>
+                      </Link>
                     </View>
                   ))}
                   {finding.missingInformation.length > 0 && (
@@ -213,12 +271,12 @@ export function ScreeningReportPdf({
                 </View>
               );
             })}
+            <ReportHeader />
+            <ReportFooter />
           </Page>
         );
       })}
       <Page size="A4" style={s.page}>
-        <ReportHeader />
-        <ReportFooter />
         <Text style={s.eyebrow}>REPORT NOTES</Text>
         <Text style={s.title}>Sources & review record</Text>
         <Text style={s.section} minPresenceAhead={60}>
@@ -245,7 +303,7 @@ export function ScreeningReportPdf({
             <Text>
               {trial.source === 'provided'
                 ? 'Protocol supplied by the user.'
-                : `ClinicalTrials.gov · ${trial.id}`}
+                : `${trial.source === 'isrctn' ? 'ISRCTN' : 'ClinicalTrials.gov'} · ${trial.id}`}
             </Text>
             {trial.sourceUrl && (
               <Link src={trial.sourceUrl} style={s.link}>
@@ -258,15 +316,19 @@ export function ScreeningReportPdf({
         <Text style={s.section} minPresenceAhead={60}>
           Patient source references
         </Text>
-        {sources.length ? (
-          sources.map((source) => (
+        {citations.map((citation) => (
+          <Text key={citation.sourceId} id={`source-${citation.number}`} style={s.paragraph}>
+            [{citation.number}] {citation.label}
+          </Text>
+        ))}
+        {sources
+          .filter((source) => !citations.some((citation) => citation.sourceId === source.id))
+          .map((source) => (
             <Text key={source.id} style={s.paragraph}>
-              {citations.some((item) => item.sourceId === source.id)
-                ? `[${citations.find((item) => item.sourceId === source.id)!.number}] ${source.label}`
-                : source.label}
+              {source.label}
             </Text>
-          ))
-        ) : (
+          ))}
+        {!sources.length && (
           <Text style={s.paragraph}>
             The original source labels were unavailable when this PDF was exported. Numbered
             references accompany the quoted evidence.
@@ -285,6 +347,8 @@ export function ScreeningReportPdf({
         <Text style={s.reference}>Screening reference: {report.runId}</Text>
         <Text style={s.reference}>Patient reference: {report.patientId}</Text>
         <Text style={s.reference}>Source report fingerprint: {receipt.reportDigest}</Text>
+        <ReportHeader />
+        <ReportFooter />
       </Page>
     </Document>
   );

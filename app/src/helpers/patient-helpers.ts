@@ -1,5 +1,5 @@
 import type { IntakeMode, SyntheticCase } from '../types/workspace';
-import type { PatientInput, PatientProvenance } from '../types/api-patient';
+import type { PatientInput, PatientProvenance, PatientSource } from '../types/api-patient';
 export abstract class PatientHelpers {
   public static readonly syntheticCases: readonly SyntheticCase[] = [
     {
@@ -25,6 +25,14 @@ export abstract class PatientHelpers {
     },
   ];
 
+  public static sourceContext(
+    source: PatientSource,
+    sources: PatientSource[] = [],
+  ): PatientSource[] {
+    const family = source.id.split(':')[0];
+    const related = sources.filter((item) => item.id.split(':')[0] === family);
+    return related.some((item) => item.id === source.id) ? related : [source];
+  }
   public static buildPatientInput(
     mode: IntakeMode,
     text: string,

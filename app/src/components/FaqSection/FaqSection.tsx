@@ -2,13 +2,9 @@ import { FaqRoot } from './FaqSection.styles';
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 
-type Question = {
-  question: string;
-  answer: string[];
-  source?: { label: string; href: string };
-};
+import type { FaqQuestion } from '../../types/faq';
 
-const questions: Question[] = [
+const questions: FaqQuestion[] = [
   {
     question: 'Who is TrialTrust for?',
     answer: [
@@ -16,17 +12,17 @@ const questions: Question[] = [
     ],
   },
   {
-    question: 'What will the full application do?',
+    question: 'What can I do in the workspace?',
     answer: [
-      'We are building the complete workflow: patient-record intake, real trial search, evidence-based prescreening, specialist agents, sponsored testnet payments, and signed screening reports.',
-      'Each finding will retain its source, and missing information will remain visible for the study team to resolve.',
+      'Save a patient summary or upload a record, search ClinicalTrials.gov or ISRCTN, and screen selected studies or a protocol you provide. Review the agent activity, cited evidence, and outstanding information in the resulting report.',
+      'Saved runs remain available in Run history, where you can search, filter, and download completed reports individually or together.',
     ],
   },
   {
-    question: 'Will TrialTrust use real data?',
+    question: 'Does TrialTrust use real study data?',
     answer: [
-      'The full application will use real study records from public registries such as ClinicalTrials.gov. Patient summaries and lab results will come from records supplied by authorized users or connected clinical systems.',
-      'Public trial records describe studies. They do not give the application access to private patient charts. The live data connections are part of the build.',
+      'The workspace searches live study records from ClinicalTrials.gov and ISRCTN. Patient summaries and laboratory results come from the records you supply; a public study registry does not provide access to private patient charts.',
+      'The public landing-page example uses a fictional case and illustrative criteria. In the workspace, a synthetic sample can be screened against live registry studies.',
     ],
     source: {
       label: 'About ClinicalTrials.gov study data',
@@ -34,28 +30,72 @@ const questions: Question[] = [
     },
   },
   {
-    question: 'Why does this screen use a synthetic case?',
+    question: 'What is ClinicalTrials.gov?',
     answer: [
-      'Case 014 is a test patient, and the trial criteria shown here are an illustrative snapshot. They let you explore the workflow and test situations such as missing lab results before live data connections are available.',
-      'Synthetic cases support development and testing. The full application is being built for real trial data and patient records supplied with authorization.',
+      'ClinicalTrials.gov is a public database of clinical research studies and information about their results, maintained by the US National Library of Medicine. TrialTrust uses study records and eligibility criteria from this registry when you choose it in Find trials.',
+    ],
+    source: {
+      label: 'About ClinicalTrials.gov',
+      href: 'https://clinicaltrials.gov/about-site/about-ctg',
+    },
+  },
+  {
+    question: 'What is ISRCTN?',
+    answer: [
+      'ISRCTN is a public clinical study registry covering interventional and observational studies. Each registered study has an ISRCTN identifier. TrialTrust offers it as another source of study records and eligibility criteria.',
+    ],
+    source: { label: 'About the ISRCTN registry', href: 'https://www.isrctn.com/page/about' },
+  },
+  {
+    question: 'How do I search ClinicalTrials.gov or ISRCTN?',
+    answer: [
+      'Save a patient record, open Find trials, and choose the Study registry dropdown. Select ClinicalTrials.gov or ISRCTN, review the condition and optional location, then choose Search trials. For ISRCTN, the location field expects a recruitment country.',
+      'From a saved report, Search ISRCTN studies opens that registry’s search form using the same patient context. Review the search condition before submitting it.',
     ],
   },
   {
-    question: 'How will patient information be handled?',
+    question: 'Why does my report only show studies from one registry?',
     answer: [
-      'The planned design keeps patient records off chain and limits access to the people and services authorized for a case. On-chain report commitments will support verification without publishing medical records.',
+      'A saved report records the studies selected for that screening run. Adding another registry to TrialTrust does not add studies to an existing report. Use Explore more studies to search another registry and select studies for another screening run. Your earlier report stays in Run history.',
+    ],
+  },
+  {
+    question: 'Why might a study be missing from search results?',
+    answer: [
+      'The workspace looks for studies that are recruiting or not yet recruiting. A specific condition or location can narrow the results. ISRCTN search checks up to 20 recent matching records and has no Load more option, so try a broader condition or another recruitment country.',
+      'Study records and recruitment status can change. Use the registry-record link to check the original entry. If you have a protocol that is not available in either search, use Provided protocol to supply its eligibility criteria.',
+    ],
+  },
+  {
+    question: 'Can I download several screening reports at once?',
+    answer: [
+      'Yes. Open Run history, select up to 20 completed runs, and choose Download ZIP. You can include PDFs, source JSON with activity, or both. Each archive includes a summary CSV.',
+      'PDF study titles and numbered source references link to the relevant sections. Registry links open the original study records.',
+    ],
+  },
+  {
+    question: 'Why does this screen use a synthetic case?',
+    answer: [
+      'Case 014 is a test patient, and the trial criteria shown here are an illustrative snapshot. They let you explore the workflow and test situations such as missing laboratory results without using a real patient record.',
+      'The workspace also supports synthetic records, live registry searches, and patient records you are authorized to review.',
+    ],
+  },
+  {
+    question: 'How is patient information handled?',
+    answer: [
+      'Patient records stay off chain. Wallet sign-in scopes saved cases and reports to your account. The configured screening service processes the supplied record; registry searches use the condition and optional location rather than the full patient summary.',
     ],
   },
   {
     question: 'How does Concordium fit in?',
     answer: [
-      'We are integrating agent identity through the Agent Registry, sponsored testnet payments through x402, and report commitments through a Rust contract. Together, these connections will link a screening report to the agent and transaction that produced it.',
+      'Concordium Wallet currently identifies your workspace account through a signed sign-in message. Connecting and signing in do not submit a payment or publish patient records on chain.',
     ],
   },
   {
     question: 'Who decides whether a patient is eligible?',
     answer: [
-      'The study team makes the final eligibility and enrollment decision using the complete patient record and current trial protocol. TrialTrust will organize candidate trials, supporting evidence, and unresolved questions for that review.',
+      'The study team makes the final eligibility and enrollment decision using the complete patient record and current trial protocol. TrialTrust organizes candidate studies, supporting evidence, and unresolved questions for that review.',
     ],
   },
 ];

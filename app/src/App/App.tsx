@@ -1,35 +1,38 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
+import { QuickPreloader } from '../features/preloader/PagePreloader/PagePreloader';
 import { SiteEntry } from '../features/preloader/SiteEntry/SiteEntry';
-const WalletAccess = lazy(() =>
-  import('../features/wallet/WalletAccess/WalletAccess').then((module) => ({
-    default: module.WalletAccess,
+import { useAppNavigation } from '../hooks/navigation-hooks';
+import { GlobalStyles } from './App.styles';
+const Website = lazy(() => import('../Website/Website'));
+const WorkspaceEntry = lazy(() =>
+  import('../features/workspace/WorkspaceApp/WorkspaceApp').then((module) => ({
+    default: module.WorkspaceEntry,
   })),
 );
-import { GlobalStyles, AppLoading } from './App.styles';
-const Website = lazy(() => import('../Website/Website'));
-const WorkspaceApp = lazy(() => import('../features/workspace/WorkspaceApp/WorkspaceApp'));
 export default function App() {
-  const workspace = window.location.pathname.replace(/\/$/, '') === '/workspace';
+  const route = useAppNavigation();
+  const [readyKey, setReadyKey] = useState<number | null>(null);
+  const markReady = useCallback(() => setReadyKey(route.key), [route.key]);
+  const pending = route.workspace && readyKey !== route.key;
   return (
     <>
       <GlobalStyles />
-      <Suspense fallback={<AppLoading role="status">Opening TrialTrust…</AppLoading>}>
-        {workspace ? (
-          <WalletAccess>
-            {(session, onDisconnect) => (
-              <WorkspaceApp
-                key={session?.account ?? 'local'}
-                walletSession={session}
-                onDisconnectWallet={onDisconnect}
-              />
-            )}
-          </WalletAccess>
-        ) : (
+      {route.workspace ? (
+        <>
+          <div hidden={pending}>
+            <Suspense fallback={null}>
+              <WorkspaceEntry key={route.key} onReady={markReady} />
+            </Suspense>
+          </div>
+          {pending && <QuickPreloader />}
+        </>
+      ) : (
+        <Suspense fallback={<QuickPreloader />}>
           <SiteEntry>
             <Website />
           </SiteEntry>
-        )}
-      </Suspense>
+        </Suspense>
+      )}
     </>
   );
 }

@@ -1,10 +1,12 @@
+import { ReportHelpers } from '../helpers/report-helpers';
+import type { RunExportFormat, RunHistoryFilter, RunExportProgress } from '../types/workspace';
 import { useCallback, useEffect, useState, useRef } from 'react';
 import type { AgentClient, AgentHealth } from '../types/agent-api';
 import type { RunSummary, AgentRun, RunEvent, RunInput } from '../types/api-run';
 import type { ConnectionStatus } from '../types/workspace';
 import { AgentApiError, AgentHelpers } from '../helpers/agent-helpers';
 import type { PatientInput, PatientProvenance, PatientRecord } from '../types/api-patient';
-import type { TrialSnapshot } from '../types/api-trial';
+import type { TrialSnapshot, TrialRegistry } from '../types/api-trial';
 export function useAgentConnection(client: AgentClient, revision: number) {
   const [health, setHealth] = useState<AgentHealth | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('checking');
@@ -253,6 +255,7 @@ export function usePatientIntake(client: AgentClient) {
 }
 
 export function useTrialDiscovery(client: AgentClient) {
+  const [registry, updateRegistry] = useState<TrialRegistry>('clinicaltrials.gov');
   const [condition, setCondition] = useState('');
   const [location, setLocation] = useState('');
   const [trials, setTrials] = useState<TrialSnapshot[]>([]);
@@ -262,12 +265,14 @@ export function useTrialDiscovery(client: AgentClient) {
   const [searched, setSearched] = useState(false);
   const [error, setError] = useState('');
   const active = useRef<AbortController | null>(null);
-  const lastQuery = useRef<{ condition: string; location: string } | null>(null);
+  const lastQuery = useRef<{ condition: string; location: string; registry: TrialRegistry } | null>(
+    null,
+  );
   useEffect(() => () => active.current?.abort(), [client]);
   async function search(more = false) {
     const query = more
       ? lastQuery.current
-      : { condition: condition.trim(), location: location.trim() };
+      : { condition: condition.trim(), location: location.trim(), registry };
     if (!query?.condition) {
       setError('Enter a condition to search the trial registry.');
       return;
@@ -281,6 +286,7 @@ export function useTrialDiscovery(client: AgentClient) {
       const result = await client.trials.search(
         {
           condition: query.condition,
+          ...(query.registry === 'isrctn' ? { registry: query.registry } : {}),
           location: query.location || undefined,
           pageSize: 5,
           pageToken: more ? (nextPage ?? undefined) : undefined,
@@ -306,6 +312,17 @@ export function useTrialDiscovery(client: AgentClient) {
         setBusy(false);
       }
     }
+  }
+  function setRegistry(value: TrialRegistry) {
+    active.current?.abort();
+    active.current = null;
+    updateRegistry(value);
+    setTrials([]);
+    setSelected([]);
+    setNextPage(null);
+    setSearched(false);
+    setBusy(false);
+    setError('');
   }
   function toggle(id: string) {
     setError('');
@@ -333,6 +350,8 @@ export function useTrialDiscovery(client: AgentClient) {
   return {
     condition,
     setCondition,
+    registry,
+    setRegistry,
     location,
     setLocation,
     trials,
@@ -344,5 +363,113 @@ export function useTrialDiscovery(client: AgentClient) {
     search,
     toggle,
     reset,
+  };
+}
+
+export function useRunHistory(client: AgentClient, runs: RunSummary[]) {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<RunHistoryFilter>('all');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [format, setFormat] = useState<RunExportFormat>('pdf');
+  const [progress, setProgress] = useState<RunExportProgress | null>(null);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), [client]);
+  const visible = runs.filter((run) => {
+    const matches =
+      filter === 'all' ||
+      (filter === 'active' ? !AgentHelpers.isTerminalRun(run.stage) : run.stage === filter);
+    return (
+      matches &&
+      `${run.id} ${AgentHelpers.runStageLabels[run.stage]} ${new Date(run.createdAt).toLocaleDateString()}`
+        .toLowerCase()
+        .includes(query.trim().toLowerCase())
+    );
+  });
+  const eligible = visible.filter((run) => run.stage === 'completed');
+  function toggle(id: string) {
+    if (active.current || !runs.some((run) => run.id === id && run.stage === 'completed')) return;
+    setMessage('');
+    setError('');
+    setSelected((current) =>
+      current.includes(id)
+        ? current.filter((value) => value !== id)
+        : current.length < 20
+          ? [...current, id]
+          : current,
+    );
+  }
+  function selectVisible() {
+    if (active.current) return;
+    const ids = eligible.map((run) => run.id);
+    setSelected((current) =>
+      ids.every((id) => current.includes(id))
+        ? current.filter((id) => !ids.includes(id))
+        : [...new Set([...current, ...ids])].slice(0, 20),
+    );
+  }
+  async function download() {
+    if (active.current || !selected.length) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setProgress({ completed: 0, total: selected.length });
+    setMessage('');
+    setError('');
+    try {
+      const blob = await ReportHelpers.createRunArchive(
+        client,
+        selected,
+        format,
+        controller.signal,
+        (value) => {
+          if (!controller.signal.aborted) setProgress(value);
+        },
+      );
+      if (!controller.signal.aborted) {
+        ReportHelpers.saveDownload(
+          blob,
+          `TrialTrust-Runs-${new Date().toISOString().slice(0, 10)}.zip`,
+        );
+        setMessage(
+          `${selected.length} run${selected.length === 1 ? '' : 's'} downloaded. The ZIP includes a summary CSV.`,
+        );
+      }
+    } catch (failure) {
+      if (!controller.signal.aborted)
+        setError(
+          failure instanceof Error ? failure.message : 'The export failed. Please try again.',
+        );
+    } finally {
+      if (active.current === controller) {
+        active.current = null;
+        setProgress(null);
+      }
+    }
+  }
+  function cancelExport() {
+    active.current?.abort();
+    active.current = null;
+    setProgress(null);
+    setMessage('Export cancelled. No download was created.');
+  }
+  return {
+    query,
+    setQuery,
+    filter,
+    setFilter,
+    selected,
+    visible,
+    eligible,
+    format,
+    setFormat,
+    progress,
+    message,
+    error,
+    toggle,
+    selectVisible,
+    clearSelection: () => setSelected([]),
+    download,
+    cancelExport,
   };
 }

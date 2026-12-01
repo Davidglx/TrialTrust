@@ -6,6 +6,7 @@ export const createRunSchema = z
     patientId: z.uuid(),
     search: z
       .object({
+        registry: z.enum(['clinicaltrials.gov', 'isrctn']).optional(),
         conditions: z
           .array(z.string().trim().min(1).max(200))
           .min(1)
@@ -16,7 +17,7 @@ export const createRunSchema = z
       .strict()
       .optional(),
     trialIds: z
-      .array(z.string().regex(/^NCT\d{8}$/))
+      .array(z.string().regex(/^(?:NCT|ISRCTN)\d{8}$/))
       .min(1)
       .max(5)
       .optional(),

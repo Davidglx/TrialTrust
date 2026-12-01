@@ -1,3 +1,5 @@
+import { WalletAccess } from '../../wallet/WalletAccess/WalletAccess';
+import type { WorkspaceEntryProps } from '../../../types/workspace';
 import type { WalletSession } from '../../../types/wallet';
 import { WalletControl } from '../../wallet/WalletControl/WalletControl';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -11,6 +13,7 @@ import { useAgentConnection } from '../../../hooks/workspace-hooks';
 import { usePatientIntake } from '../../../hooks/workspace-hooks';
 import { useTrialDiscovery } from '../../../hooks/workspace-hooks';
 import { useAgentRun } from '../../../hooks/workspace-hooks';
+import { RunHistory } from '../RunHistory/RunHistory';
 import { WorkspaceSidebar } from '../WorkspaceSidebar/WorkspaceSidebar';
 import { PatientIntake } from '../PatientIntake/PatientIntake';
 import { TrialDiscovery } from '../TrialDiscovery/TrialDiscovery';
@@ -26,6 +29,11 @@ const headings: Record<
     description: string;
   }
 > = {
+  history: {
+    eyebrow: 'SCREENING HISTORY',
+    title: 'Run history',
+    description: 'Find previous reviews and download your reports together.',
+  },
   patient: {
     eyebrow: 'PATIENT INTAKE',
     title: 'New screening',
@@ -169,11 +177,10 @@ export default function WorkspaceApp({
           hasRun={Boolean(agent.run)}
           hasReport={Boolean(agent.run?.report)}
           locked={locked || agent.busy}
-          status={connection.status}
           recentRuns={connection.recentRuns}
           onResume={(id) => void openRun(id)}
           onNew={newCase}
-          onRetry={connection.retry}
+          onDisconnect={walletSession ? onDisconnectWallet : undefined}
         />
         <div className="workspace-body">
           <header className="workspace-topbar">
@@ -181,13 +188,15 @@ export default function WorkspaceApp({
               <span>Workspace</span>
               <ChevronRight size={12} />
               <strong>
-                {step === 'patient'
-                  ? 'Patient record'
-                  : step === 'trials'
-                    ? 'Trial discovery'
-                    : step === 'run'
-                      ? 'Screening run'
-                      : 'Evidence report'}
+                {step === 'history'
+                  ? 'Run history'
+                  : step === 'patient'
+                    ? 'Patient record'
+                    : step === 'trials'
+                      ? 'Trial discovery'
+                      : step === 'run'
+                        ? 'Screening run'
+                        : 'Evidence report'}
               </strong>
             </div>
             <Row>
@@ -253,6 +262,15 @@ export default function WorkspaceApp({
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
               >
+                {step === 'history' && (
+                  <RunHistory
+                    client={client}
+                    runs={connection.recentRuns}
+                    onOpen={(id) => void openRun(id)}
+                    onRefresh={connection.retry}
+                    locked={locked || agent.busy}
+                  />
+                )}
                 {step === 'patient' && (
                   <PatientIntake
                     key={draft}
@@ -293,7 +311,20 @@ export default function WorkspaceApp({
                   />
                 )}
                 {step === 'report' && agent.run && (
-                  <EvidenceReport run={agent.run} patient={intake.patient} onNewCase={newCase} />
+                  <EvidenceReport
+                    run={agent.run}
+                    patient={intake.patient}
+                    onNewCase={newCase}
+                    onFindTrials={
+                      intake.patient?.id === agent.run.input.patientId
+                        ? (registry) => {
+                            discovery.reset(agent.run?.report?.profile.conditions[0] ?? '');
+                            discovery.setRegistry(registry);
+                            setStep('trials');
+                          }
+                        : undefined
+                    }
+                  />
                 )}
               </motion.div>
             </AnimatePresence>
@@ -305,5 +336,19 @@ export default function WorkspaceApp({
         </div>
       </WorkspaceRoot>
     </MotionConfig>
+  );
+}
+
+export function WorkspaceEntry({ onReady }: WorkspaceEntryProps) {
+  return (
+    <WalletAccess onReady={onReady}>
+      {(session, onDisconnect) => (
+        <WorkspaceApp
+          key={session?.account ?? 'local'}
+          walletSession={session}
+          onDisconnectWallet={onDisconnect}
+        />
+      )}
+    </WalletAccess>
   );
 }

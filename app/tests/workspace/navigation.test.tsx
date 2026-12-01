@@ -65,11 +65,9 @@ describe('workspace keyboard navigation', () => {
         hasRun={false}
         hasReport={false}
         locked={false}
-        status="online"
         recentRuns={[]}
         onResume={() => {}}
         onNew={() => {}}
-        onRetry={() => {}}
       />,
     );
     const button = screen.getByText('Runs').closest('button')!;

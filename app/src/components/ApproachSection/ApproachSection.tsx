@@ -4,17 +4,17 @@ import { Reveal } from '../motion/Reveal/Reveal';
 const principles = [
   {
     title: 'Know the agent',
-    text: 'The coordinator will verify the specialist’s registered owner, signing key, and published agent card before sharing a case.',
+    text: 'The coordinator verifies a signed handoff before the screening specialist reviews a case.',
     note: 'Identity before handoff',
   },
   {
     title: 'Keep the receipt',
-    text: 'A signed screening report will link the result to the agent, source version, and payment that produced it.',
+    text: 'Each signed source report keeps the findings and trial snapshots together for verification and study-team review.',
     note: 'Traceable work',
   },
   {
     title: 'Protect the record',
-    text: 'The planned audit contract will store report commitments. Patient details stay off chain, and the study team makes the final decision.',
+    text: 'Wallet sign-in controls access to saved cases and reports. Patient details stay off chain, and the study team makes the final decision.',
     note: 'Private patient records',
   },
 ];
@@ -50,16 +50,6 @@ export function ApproachSection() {
           </Reveal>
         ))}
       </div>
-      <Reveal className="build-note">
-        <span className="build-label">In development</span>
-        <p>
-          We're building the full screening workflow: patient-record intake, real trial search,
-          specialist agents, sponsored testnet payments, and signed reports.
-        </p>
-        <a href="https://github.com/Davidglx/TrialTrust" target="_blank" rel="noreferrer">
-          Follow the build
-        </a>
-      </Reveal>
     </ApproachRoot>
   );
 }
