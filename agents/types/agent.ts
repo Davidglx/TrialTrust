@@ -6,7 +6,7 @@ export interface AgentCard {
   publicKey: string;
   keyId: string;
   identity: 'local_signing_key';
-  registryVerification: 'not_connected';
+  registryVerification: 'not_connected' | 'configured';
 }
 export interface SignedHandoff {
   patientDigest: string;

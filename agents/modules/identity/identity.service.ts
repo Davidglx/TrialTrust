@@ -25,10 +25,11 @@ export class IdentityService {
   private readonly privateKey: KeyObject;
   readonly publicKey: string;
   readonly keyId: string;
+  private readonly signingKey: string;
   private readonly seenNonces = new Map<string, number>();
   constructor(
     @Inject(ENVIRONMENT)
-    environment: Environment,
+    private readonly environment: Environment,
   ) {
     mkdirSync(environment.DATA_DIRECTORY, { recursive: true, mode: 0o700 });
     const path = join(environment.DATA_DIRECTORY, 'agent-signing-key.pem');
@@ -42,7 +43,12 @@ export class IdentityService {
     }
     chmodSync(path, 0o600);
     this.privateKey = createPrivateKey(readFileSync(path));
-    this.publicKey = createPublicKey(this.privateKey)
+    const publicKey = createPublicKey(this.privateKey);
+    const raw = publicKey.export({ format: 'jwk' });
+    if (raw.crv !== 'Ed25519' || !raw.x)
+      throw new Error('The specialist requires an Ed25519 signing key');
+    this.signingKey = Buffer.from(raw.x, 'base64url').toString('hex');
+    this.publicKey = publicKey
       .export({ type: 'spki', format: 'pem' })
       .toString();
     this.keyId = CanonicalJsonHelpers.digest(this.publicKey);
@@ -69,8 +75,25 @@ export class IdentityService {
       publicKey: this.publicKey,
       keyId: this.keyId,
       identity: 'local_signing_key',
-      registryVerification: 'not_connected',
+      registryVerification:
+        card.id === 'screening-specialist' &&
+        this.environment.SPECIALIST_REGISTRY_CONTRACT
+          ? 'configured'
+          : 'not_connected',
     })) as AgentCard[];
+  }
+  specialistRegistration() {
+    const specialist = this.cards().find(
+      (card) => card.id === 'screening-specialist',
+    )!;
+    const { registryVerification: _registryVerification, ...descriptor } =
+      specialist;
+    const cardHash = CanonicalJsonHelpers.digest(descriptor);
+    return {
+      signingKey: this.signingKey,
+      cardHash,
+      parameter: this.signingKey + cardHash,
+    };
   }
   handoff(patientDigest: string, trialDigest: string): SignedHandoff {
     const payload = {

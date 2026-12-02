@@ -1,9 +1,22 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import {
+  AccountAddress,
+  BlockHash,
+  ConcordiumGRPCClient,
+  Energy,
+  Parameter,
+  ReceiveName,
+  ReturnValue,
+  type ConsensusStatus,
+  type InvokeContractResult,
+} from '@concordium/web-sdk';
+import { TESTNET_GENESIS_HASH } from '../config/wallet-network.js';
 import Anthropic from '@anthropic-ai/sdk';
 import { StorageService } from '../modules/storage/storage.service.js';
 import { PatientsService } from '../modules/patients/patients.service.js';
 import { TrialsService } from '../modules/trials/trials.service.js';
+import { AgentRegistryService } from '../modules/identity/agent-registry.service.js';
 import { IdentityService } from '../modules/identity/identity.service.js';
 import { IntelligenceService } from '../modules/intelligence/intelligence.service.js';
 import { CoordinatorService } from '../modules/runs/coordinator.service.js';
@@ -26,14 +39,20 @@ function rig(
     configured?: boolean;
     hold?: boolean;
     intakeData?: unknown;
+    registryOwner?: string;
   } = {},
 ) {
   const env = environment();
   env.value.MAX_QUEUED_RUNS = options.maxQueued ?? 10;
   if (options.configured === false) env.value.ANTHROPIC_API_KEY = '';
+  if (options.registryOwner) {
+    env.value.SPECIALIST_REGISTRY_CONTRACT = '15,0';
+    env.value.SPECIALIST_REGISTRY_OWNER = options.registryOwner;
+  }
   const storage = new StorageService(env.value);
   const patients = new PatientsService(storage);
   const identity = new IdentityService(env.value);
+  const specialistRegistry = new AgentRegistryService(env.value, identity);
   let calls = 0;
   const client = {
     messages: {
@@ -69,6 +88,7 @@ function rig(
     intelligence,
     identity,
     env.value,
+    specialistRegistry,
   );
   const runs = new RunsService(
     storage,
@@ -82,6 +102,7 @@ function rig(
   storage.savePatient(p);
   t.after(async () => {
     await runs.onModuleDestroy();
+    specialistRegistry.onModuleDestroy();
     storage.onApplicationShutdown();
     env.cleanup();
   });
@@ -106,6 +127,76 @@ async function until(condition: () => boolean) {
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
 }
+
+test('checks the finalized registry binding before sending anything to the specialist', async (t) => {
+  const owner = AccountAddress.fromBuffer(new Uint8Array(32).fill(1).buffer);
+  const r = rig(t, { registryOwner: owner.address });
+  const finalized = BlockHash.fromHexString('a'.repeat(64));
+  const consensus = {
+    genesisBlock: BlockHash.fromHexString(TESTNET_GENESIS_HASH),
+    lastFinalizedBlock: finalized,
+  } as ConsensusStatus;
+  const status = t.mock.method(
+    ConcordiumGRPCClient.prototype,
+    'getConsensusStatus',
+    async () => consensus,
+  );
+  let verification = '01';
+  const invoke = t.mock.method(
+    ConcordiumGRPCClient.prototype,
+    'invokeContract',
+    async (
+      ...[context, block]: Parameters<ConcordiumGRPCClient['invokeContract']>
+    ): Promise<InvokeContractResult> => {
+      assert.deepEqual(block, finalized);
+      assert.equal(context.contract.index, 15n);
+      assert.equal(context.contract.subindex, 0n);
+      assert.equal(
+        ReceiveName.toString(context.method),
+        'trialtrust_registry.verify',
+      );
+      assert.equal(
+        Parameter.toHexString(context.parameter!),
+        '01'.repeat(32) + r.identity.specialistRegistration().parameter,
+      );
+      return {
+        tag: 'success',
+        usedEnergy: Energy.create(10n),
+        events: [],
+        returnValue: ReturnValue.fromHexString(verification),
+      };
+    },
+  );
+  const first = r.runs.create(run(r.patient.id).input);
+  await until(() => terminalStages.has(r.runs.get(first.id).stage));
+  assert.equal(r.runs.get(first.id).stage, 'completed');
+  assert.equal(r.calls(), 2);
+
+  for (const returned of ['00', '0100']) {
+    verification = returned;
+    const blocked = r.runs.create(run(r.patient.id).input);
+    await until(() => terminalStages.has(r.runs.get(blocked.id).stage));
+    assert.equal(r.runs.get(blocked.id).error?.code, 'SPECIALIST_UNVERIFIED');
+    assert.ok(
+      !r.runs
+        .get(blocked.id)
+        .events.some((event) => event.stage === 'screening'),
+    );
+  }
+  assert.equal(r.calls(), 4);
+  status.mock.mockImplementation(async () => ({
+    ...consensus,
+    genesisBlock: finalized,
+  }));
+  const wrongNetwork = r.runs.create(run(r.patient.id).input);
+  await until(() => terminalStages.has(r.runs.get(wrongNetwork.id).stage));
+  assert.equal(
+    r.runs.get(wrongNetwork.id).error?.code,
+    'SPECIALIST_REGISTRY_UNAVAILABLE',
+  );
+  assert.equal(invoke.mock.callCount(), 3);
+  assert.equal(r.calls(), 5);
+});
 
 test('coordinator completes a provided protocol with signed report, ordered progress, and honest missing labs', async (t) => {
   const r = rig(t);

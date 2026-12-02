@@ -6,6 +6,7 @@ import { TrialCriteriaHelpers } from '../../helpers/trial-criteria.js';
 import type { AgentRun, RunStage, ScreeningReport } from '../../types/run.js';
 import type { TrialSnapshot } from '../../types/trial.js';
 import type { ModelUsage, ScreeningResult } from '../../types/screening.js';
+import { AgentRegistryService } from '../identity/agent-registry.service.js';
 import { IdentityService } from '../identity/identity.service.js';
 import { IntelligenceService } from '../intelligence/intelligence.service.js';
 import { PatientsService } from '../patients/patients.service.js';
@@ -19,6 +20,7 @@ export class CoordinatorService {
     private readonly identity: IdentityService,
     @Inject(ENVIRONMENT)
     private readonly environment: Environment,
+    private readonly registry: AgentRegistryService,
   ) {}
   async execute(
     run: AgentRun,
@@ -100,8 +102,12 @@ export class CoordinatorService {
       signal.throwIfAborted();
       progress(
         'verification',
-        'Verifying the local specialist handoff signature',
+        this.registry.configured
+          ? 'Checking the specialist registry and handoff signature'
+          : 'Verifying the local specialist handoff signature',
       );
+      await this.registry.requireVerifiedSpecialist();
+      signal.throwIfAborted();
       const handoff = this.identity.handoff(
         CanonicalJsonHelpers.digest(patient),
         trial.digest,

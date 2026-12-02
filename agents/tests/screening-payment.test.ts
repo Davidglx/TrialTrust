@@ -26,6 +26,8 @@ import {
 import { TESTNET_GENESIS_HASH } from '../config/wallet-network.js';
 import { CanonicalJsonHelpers } from '../helpers/canonical-json.js';
 import { PaymentTransactionHelpers } from '../helpers/payment-transaction.js';
+import { AgentRegistryService } from '../modules/identity/agent-registry.service.js';
+import { AgentError } from '../helpers/run-errors.js';
 import { IdentityService } from '../modules/identity/identity.service.js';
 import { IntelligenceService } from '../modules/intelligence/intelligence.service.js';
 import { PatientsService } from '../modules/patients/patients.service.js';
@@ -101,6 +103,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
     },
   } as unknown as Anthropic;
   const identity = new IdentityService(env.value);
+  const registry = new AgentRegistryService(env.value, identity);
   const intelligence = new IntelligenceService(model, env.value);
   function runsFor(database: StorageService) {
     const patients = new PatientsService(database);
@@ -114,17 +117,25 @@ test('paid screening persists a sponsored transfer before submission and resumes
         intelligence,
         identity,
         env.value,
+        registry,
       ),
       identity,
       env.value,
     );
   }
   let runs = runsFor(storage);
-  let payments = new ScreeningPaymentService(storage, runs, chain, env.value);
+  let payments = new ScreeningPaymentService(
+    storage,
+    runs,
+    chain,
+    registry,
+    env.value,
+  );
   t.after(async () => {
     await runs.onModuleDestroy();
     storage.onApplicationShutdown();
     chain.onModuleDestroy();
+    registry.onModuleDestroy();
     env.cleanup();
   });
   storage.savePatient(record);
@@ -267,6 +278,20 @@ test('paid screening persists a sponsored transfer before submission and resumes
       throw new Error('Response lost');
     },
   );
+  const registryCheck = t.mock.method(registry, 'requireVerifiedSpecialist');
+  registryCheck.mock.mockImplementationOnce(async () => {
+    throw new AgentError(
+      'SPECIALIST_UNVERIFIED',
+      'Specialist registry rejected this key',
+    );
+  });
+  await assert.rejects(
+    payments.settle(id, await proof(id), session),
+    /Specialist registry rejected this key/,
+  );
+  assert.equal(payments.get(id, session).status, 'quoted');
+  assert.equal(submissions.length, 0);
+
   await assert.rejects(
     payments.settle(id, await proof(randomUUID()), session),
     /quoted transfer/,
@@ -310,7 +335,13 @@ test('paid screening persists a sponsored transfer before submission and resumes
   storage.onApplicationShutdown();
   storage = new StorageService(env.value);
   runs = runsFor(storage);
-  payments = new ScreeningPaymentService(storage, runs, chain, env.value);
+  payments = new ScreeningPaymentService(
+    storage,
+    runs,
+    chain,
+    registry,
+    env.value,
+  );
   assert.deepEqual(payments.get(id, session), {
     ...pending,
     transaction: legacyHash,
