@@ -9,7 +9,7 @@ include = ["src/**", "README.md", "Cargo.toml"]
 [dependencies]
 base64 = "0.22"
 ed25519-dalek = { version = "2.2", features = ["pem"] }
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "cookies", "rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value", "float_roundtrip"] }
 serde_json_canonicalizer = "0.4.1"

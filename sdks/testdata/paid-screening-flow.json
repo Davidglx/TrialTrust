@@ -1,0 +1,377 @@
+{
+  "id": "59af1ac9-e4d8-469f-8f49-793904ced398",
+  "nextId": "006de032-ef1a-4206-8fc7-915667761ec4",
+  "patientId": "a792a233-499a-47a3-a635-85ada081be01",
+  "account": "fixture-account",
+  "transaction": "bebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebe",
+  "signature": {
+    "0": {
+      "0": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+    }
+  },
+  "steps": [
+    {
+      "path": "/api/auth/challenge",
+      "method": "POST",
+      "body": {
+        "account": "fixture-account",
+        "genesisHash": "4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796"
+      },
+      "status": 201,
+      "response": {
+        "id": "abababababababababababababababababababababababababababababababab",
+        "message": "Fixture sign-in challenge",
+        "expiresAt": 1796238300000
+      },
+      "cookies": [
+        "tt_wallet_challenge=abababababababababababababababababababababababababababababababab; Max-Age=90; Path=/api; HttpOnly; SameSite=Strict"
+      ]
+    },
+    {
+      "path": "/api/auth/verify",
+      "method": "POST",
+      "body": {
+        "id": "abababababababababababababababababababababababababababababababab",
+        "signature": {
+          "0": {
+            "0": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
+          }
+        }
+      },
+      "cookie": "tt_wallet_challenge=abababababababababababababababababababababababababababababababab",
+      "status": 201,
+      "response": {
+        "account": "fixture-account",
+        "network": "testnet",
+        "expiresAt": 1796238300000
+      },
+      "cookies": [
+        "tt_wallet_challenge=; Max-Age=0; Path=/api; HttpOnly; SameSite=Strict",
+        "tt_wallet_session=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef; Max-Age=28800; Path=/api; HttpOnly; SameSite=Strict"
+      ]
+    },
+    {
+      "path": "/api/patients",
+      "method": "POST",
+      "body": {
+        "provenance": "synthetic",
+        "text": "Synthetic case"
+      },
+      "status": 201,
+      "response": {
+        "id": "a792a233-499a-47a3-a635-85ada081be01",
+        "provenance": "synthetic",
+        "createdAt": "2026-12-02T00:00:00.000Z",
+        "sources": []
+      },
+      "cookie": "tt_wallet_session=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    },
+    {
+      "path": "/api/screening-payments/browser",
+      "method": "GET",
+      "status": 200,
+      "response": {
+        "available": true
+      },
+      "cookie": "tt_wallet_session=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    },
+    {
+      "path": "/api/screening-payments/59af1ac9-e4d8-469f-8f49-793904ced398",
+      "method": "POST",
+      "body": {
+        "patientId": "a792a233-499a-47a3-a635-85ada081be01",
+        "trialIds": [
+          "NCT12345678",
+          "ISRCTN12345678"
+        ]
+      },
+      "status": 402,
+      "response": {
+        "id": "59af1ac9-e4d8-469f-8f49-793904ced398",
+        "status": "quoted",
+        "expiresAt": 1796238300000,
+        "studies": [
+          {
+            "id": "NCT12345678",
+            "title": "Synthetic study"
+          },
+          {
+            "id": "ISRCTN12345678",
+            "title": "Second study"
+          }
+        ],
+        "quote": {
+          "x402Version": 2,
+          "resource": {
+            "url": "https://example.test/api/screening-payments/59af1ac9-e4d8-469f-8f49-793904ced398/settle",
+            "description": "TrialTrust specialist screening",
+            "mimeType": "application/json"
+          },
+          "accepts": [
+            {
+              "scheme": "exact",
+              "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+              "asset": "CCD",
+              "amount": "10000",
+              "payTo": "fixture-recipient",
+              "maxTimeoutSeconds": 300,
+              "extra": {
+                "feePayer": "fixture-sponsor",
+                "expiresAt": 1796238300,
+                "memo": "59af1ac9-e4d8-469f-8f49-793904ced398"
+              }
+            }
+          ]
+        }
+      },
+      "cookie": "tt_wallet_session=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    },
+    {
+      "path": "/api/screening-payments/59af1ac9-e4d8-469f-8f49-793904ced398",
+      "method": "GET",
+      "status": 200,
+      "response": {
+        "id": "59af1ac9-e4d8-469f-8f49-793904ced398",
+        "status": "quoted",
+        "expiresAt": 1796238300000,
+        "studies": [
+          {
+            "id": "NCT12345678",
+            "title": "Synthetic study"
+          },
+          {
+            "id": "ISRCTN12345678",
+            "title": "Second study"
+          }
+        ],
+        "quote": {
+          "x402Version": 2,
+          "resource": {
+            "url": "https://example.test/api/screening-payments/59af1ac9-e4d8-469f-8f49-793904ced398/settle",
+            "description": "TrialTrust specialist screening",
+            "mimeType": "application/json"
+          },
+          "accepts": [
+            {
+              "scheme": "exact",
+              "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+              "asset": "CCD",
+              "amount": "10000",
+              "payTo": "fixture-recipient",
+              "maxTimeoutSeconds": 300,
+              "extra": {
+                "feePayer": "fixture-sponsor",
+                "expiresAt": 1796238300,
+                "memo": "59af1ac9-e4d8-469f-8f49-793904ced398"
+              }
+            }
+          ]
+        }
+      },
+      "cookie": "tt_wallet_session=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    },
+    {
+      "path": "/api/screening-payments/59af1ac9-e4d8-469f-8f49-793904ced398/refresh",
+      "method": "POST",
+      "status": 201,
+      "response": {
+        "id": "006de032-ef1a-4206-8fc7-915667761ec4",
+        "status": "quoted",
+        "expiresAt": 1796238300000,
+        "studies": [
+          {
+            "id": "NCT12345678",
+            "title": "Synthetic study"
+          },
+          {
+            "id": "ISRCTN12345678",
+            "title": "Second study"
+          }
+        ],
+        "quote": {
+          "x402Version": 2,
+          "resource": {
+            "url": "https://example.test/api/screening-payments/006de032-ef1a-4206-8fc7-915667761ec4/settle",
+            "description": "TrialTrust specialist screening",
+            "mimeType": "application/json"
+          },
+          "accepts": [
+            {
+              "scheme": "exact",
+              "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+              "asset": "CCD",
+              "amount": "10000",
+              "payTo": "fixture-recipient",
+              "maxTimeoutSeconds": 300,
+              "extra": {
+                "feePayer": "fixture-sponsor",
+                "expiresAt": 1796238300,
+                "memo": "006de032-ef1a-4206-8fc7-915667761ec4"
+              }
+            }
+          ]
+        }
+      },
+      "cookie": "tt_wallet_session=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    },
+    {
+      "path": "/api/screening-payments/59af1ac9-e4d8-469f-8f49-793904ced398/browser",
+      "method": "POST",
+      "status": 201,
+      "response": {
+        "id": "59af1ac9-e4d8-469f-8f49-793904ced398",
+        "status": "browser",
+        "expiresAt": 1796238300000,
+        "studies": [
+          {
+            "id": "NCT12345678",
+            "title": "Synthetic study"
+          },
+          {
+            "id": "ISRCTN12345678",
+            "title": "Second study"
+          }
+        ],
+        "quote": {
+          "x402Version": 2,
+          "resource": {
+            "url": "https://example.test/api/screening-payments/59af1ac9-e4d8-469f-8f49-793904ced398/settle",
+            "description": "TrialTrust specialist screening",
+            "mimeType": "application/json"
+          },
+          "accepts": [
+            {
+              "scheme": "exact",
+              "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+              "asset": "CCD",
+              "amount": "10000",
+              "payTo": "fixture-recipient",
+              "maxTimeoutSeconds": 300,
+              "extra": {
+                "feePayer": "fixture-sponsor",
+                "expiresAt": 1796238300,
+                "memo": "59af1ac9-e4d8-469f-8f49-793904ced398"
+              }
+            }
+          ]
+        },
+        "sponsoredTransaction": "wallet-fixture"
+      },
+      "cookie": "tt_wallet_session=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    },
+    {
+      "path": "/api/screening-payments/59af1ac9-e4d8-469f-8f49-793904ced398/browser/confirm",
+      "method": "POST",
+      "body": {
+        "transaction": "bebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebe"
+      },
+      "status": 201,
+      "response": {
+        "id": "59af1ac9-e4d8-469f-8f49-793904ced398",
+        "status": "browser",
+        "expiresAt": 1796238300000,
+        "studies": [
+          {
+            "id": "NCT12345678",
+            "title": "Synthetic study"
+          },
+          {
+            "id": "ISRCTN12345678",
+            "title": "Second study"
+          }
+        ],
+        "quote": {
+          "x402Version": 2,
+          "resource": {
+            "url": "https://example.test/api/screening-payments/59af1ac9-e4d8-469f-8f49-793904ced398/settle",
+            "description": "TrialTrust specialist screening",
+            "mimeType": "application/json"
+          },
+          "accepts": [
+            {
+              "scheme": "exact",
+              "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+              "asset": "CCD",
+              "amount": "10000",
+              "payTo": "fixture-recipient",
+              "maxTimeoutSeconds": 300,
+              "extra": {
+                "feePayer": "fixture-sponsor",
+                "expiresAt": 1796238300,
+                "memo": "59af1ac9-e4d8-469f-8f49-793904ced398"
+              }
+            }
+          ]
+        }
+      },
+      "cookie": "tt_wallet_session=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    },
+    {
+      "path": "/api/screening-payments/59af1ac9-e4d8-469f-8f49-793904ced398/browser/confirm",
+      "method": "POST",
+      "body": {
+        "transaction": "bebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebe"
+      },
+      "status": 201,
+      "response": {
+        "id": "59af1ac9-e4d8-469f-8f49-793904ced398",
+        "status": "settled",
+        "expiresAt": 1796238300000,
+        "runId": "59af1ac9-e4d8-469f-8f49-793904ced398",
+        "runStage": "queued",
+        "transaction": "bebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebe",
+        "payment": {
+          "scheme": "exact",
+          "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+          "asset": "CCD",
+          "amount": "10000",
+          "payer": "fixture-account",
+          "payTo": "fixture-recipient",
+          "transaction": "bebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebe"
+        }
+      },
+      "cookie": "tt_wallet_session=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    },
+    {
+      "path": "/api/screening-payments/006de032-ef1a-4206-8fc7-915667761ec4/settle",
+      "method": "POST",
+      "proof": "e30=",
+      "status": 202,
+      "response": {
+        "id": "006de032-ef1a-4206-8fc7-915667761ec4",
+        "status": "pending",
+        "expiresAt": 1796238300000,
+        "transaction": "bebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebe"
+      },
+      "cookie": "tt_wallet_session=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    },
+    {
+      "path": "/api/screening-payments/006de032-ef1a-4206-8fc7-915667761ec4/settle",
+      "method": "POST",
+      "status": 409,
+      "response": {
+        "id": "006de032-ef1a-4206-8fc7-915667761ec4",
+        "status": "rejected",
+        "expiresAt": 1796238300000,
+        "transaction": "bebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebe"
+      },
+      "cookie": "tt_wallet_session=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    },
+    {
+      "path": "/api/screening-payments/59af1ac9-e4d8-469f-8f49-793904ced398",
+      "method": "POST",
+      "body": {
+        "patientId": "a792a233-499a-47a3-a635-85ada081be01",
+        "trialIds": [
+          "NCT12345678",
+          "ISRCTN12345678"
+        ]
+      },
+      "status": 402,
+      "response": {
+        "message": "Unrelated error"
+      },
+      "cookie": "tt_wallet_session=efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    }
+  ]
+}

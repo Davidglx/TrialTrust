@@ -79,7 +79,10 @@ Use `GetTrial` for an individual study and `GetRun` to poll run status. For pagi
 
 `GetReport` keeps the signed report JSON intact, including fields absent from the SDK's typed model. Pass the envelope to `VerifyReportSignature` and use `DecodeReport` to read the typed fields. The verifier checks the digest, signature, signing key ID, and payment fields. An expected key ID authenticates the signer against a trusted identity. The receipt also exposes the recorded anchor status and transaction.
 
-This client reads runs and reports created through the TrialTrust workspace.
+
+## Paid screening
+
+See the [paid screening guide](https://github.com/Davidglx/TrialTrust/blob/main/sdks/paid-screening.md) to sign in with a Testnet wallet, quote and pay for selected studies, and get the run ID.
 
 ## Tests
 

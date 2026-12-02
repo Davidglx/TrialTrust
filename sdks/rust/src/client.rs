@@ -1,5 +1,6 @@
+use crate::payments::is_payment_job_response;
 use crate::{AgentRun, ReportEnvelope, RunSummary, TrialSearch, TrialSearchResult, TrialSnapshot};
-use reqwest::{blocking, header, redirect, Url};
+use reqwest::{blocking, header, redirect, Method, Url};
 use serde::{de::DeserializeOwned, Deserialize};
 use std::{
     io::{self, Read},
@@ -14,6 +15,10 @@ pub enum Error {
     InvalidBaseUrl,
     #[error("expected a trial or run identifier")]
     InvalidIdentifier,
+    #[error("expected a lowercase Testnet transaction hash")]
+    InvalidPaymentTransaction,
+    #[error("expected an encoded x402 payment signature")]
+    InvalidPaymentProof,
     #[error("invalid API authorization token")]
     InvalidToken,
     #[error("TrialTrust HTTP {status}: {message}")]
@@ -28,6 +33,15 @@ pub enum Error {
     Read(#[from] io::Error),
     #[error("could not decode TrialTrust response: {0}")]
     Json(#[from] serde_json::Error),
+}
+
+#[derive(Default)]
+pub(crate) struct RequestOptions<'a> {
+    pub post: bool,
+    pub body: Option<Vec<u8>>,
+    pub wallet: bool,
+    pub payment_job_id: Option<&'a str>,
+    pub proof: Option<&'a str>,
 }
 
 /// A reusable blocking client. Create it outside an async runtime.
@@ -62,6 +76,7 @@ impl Client {
             })
             .transpose()?;
         let http = blocking::Client::builder()
+            .cookie_store(true)
             .timeout(Duration::from_secs(30))
             .redirect(redirect::Policy::none())
             .build()?;
@@ -111,7 +126,7 @@ impl Client {
         self.get(self.endpoint(&["runs", resource_id(id)?, "report"])?)
     }
 
-    fn endpoint(&self, path: &[&str]) -> Result<Url, Error> {
+    pub(crate) fn endpoint(&self, path: &[&str]) -> Result<Url, Error> {
         let mut url = self.base_url.clone();
         url.path_segments_mut()
             .map_err(|_| Error::InvalidBaseUrl)?
@@ -121,11 +136,39 @@ impl Client {
     }
 
     fn get<T: DeserializeOwned>(&self, url: Url) -> Result<T, Error> {
+        self.request(url, RequestOptions::default())
+    }
+
+    pub(crate) fn request<T: DeserializeOwned>(
+        &self,
+        url: Url,
+        options: RequestOptions<'_>,
+    ) -> Result<T, Error> {
+        let method = if options.post || options.body.is_some() {
+            Method::POST
+        } else {
+            Method::GET
+        };
+        let is_post = method == Method::POST;
         let mut request = self
             .http
-            .get(url)
+            .request(method, url)
             .header(header::ACCEPT, "application/json");
-        if let Some(authorization) = &self.authorization {
+        if is_post {
+            request = request.header(header::ORIGIN, self.base_url.origin().ascii_serialization());
+        }
+        if let Some(body) = options.body {
+            request = request
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(body);
+        }
+        if let Some(proof) = options.proof {
+            let mut value =
+                header::HeaderValue::from_str(proof).map_err(|_| Error::InvalidPaymentProof)?;
+            value.set_sensitive(true);
+            request = request.header("Payment-Signature", value);
+        }
+        if let Some(authorization) = self.authorization.as_ref().filter(|_| !options.wallet) {
             request = request.header(header::AUTHORIZATION, authorization);
         }
         let response = request.send()?;
@@ -146,8 +189,19 @@ impl Client {
             struct Message {
                 message: String,
             }
+            let mut body = Vec::new();
+            if is_json {
+                let _ = response.take(16 << 10).read_to_end(&mut body);
+            }
+            if is_json
+                && options
+                    .payment_job_id
+                    .is_some_and(|id| is_payment_job_response(&body, status.as_u16(), id))
+            {
+                return Ok(serde_json::from_slice(&body)?);
+            }
             let message = if is_json {
-                serde_json::from_reader::<_, Message>(response.take(16 << 10))
+                serde_json::from_slice::<Message>(&body)
                     .ok()
                     .map(|body| body.message)
                     .filter(|message| !message.is_empty())
