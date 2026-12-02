@@ -110,6 +110,14 @@ export const Checkout = styled(Panel)`
     font-size: 12px;
     color: #526573;
   }
+  .checkout-amount {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .checkout-amount img {
+    flex: none;
+  }
   .checkout-total {
     color: #202629;
     font-size: clamp(28px, 4vw, 36px);
@@ -117,13 +125,8 @@ export const Checkout = styled(Panel)`
     line-height: 1.2;
     letter-spacing: -1.35px;
     font-variant-numeric: tabular-nums;
+    gap: 8px;
     margin-top: 3px;
-  }
-  .checkout-total span {
-    color: #52616b;
-    font-size: 15px;
-    font-weight: 500;
-    letter-spacing: 0;
   }
   .checkout-breakdown {
     display: grid;

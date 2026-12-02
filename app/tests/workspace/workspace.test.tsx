@@ -244,7 +244,10 @@ describe('connected screening workspace', () => {
       expect(within(checkout).getByText(new RegExp(trial.id))).toBeTruthy();
       const total = within(checkout).getByRole('region', { name: 'Payment summary' });
       expect(within(total).getByRole('heading', { name: 'Total due' })).toBeTruthy();
-      expect(within(total).getAllByText('0.01 CCD').length).toBeGreaterThan(0);
+      expect(within(total).getAllByText('0.01')).toHaveLength(2);
+      const currencyIcons = within(checkout).getAllByRole('img', { name: 'CCD' });
+      expect(currencyIcons).toHaveLength(2);
+      expect(currencyIcons.every((icon) => total.contains(icon))).toBe(true);
       expect(within(total).getByText('Covered by sponsor')).toBeTruthy();
       expect(sendSponsoredTransaction).not.toHaveBeenCalled();
       await user.click(screen.getByRole('button', { name: 'Pay in wallet' }));
