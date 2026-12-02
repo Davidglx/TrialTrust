@@ -3,8 +3,12 @@ import type {
   PatientProfile,
   EvidenceReference,
 } from '../types/patient.js';
-import type { SpecialistResult, ScreeningResult } from '../types/screening.js';
-import type { TrialSnapshot } from '../types/trial.js';
+import type {
+  Finding,
+  SpecialistResult,
+  ScreeningResult,
+} from '../types/screening.js';
+import type { TrialCriterion, TrialSnapshot } from '../types/trial.js';
 export abstract class EvidenceValidationHelpers {
   public static evidenceExists(
     reference: EvidenceReference,
@@ -31,22 +35,29 @@ export abstract class EvidenceValidationHelpers {
     }
     return profile;
   }
-  public static validateFindings(
-    output: SpecialistResult,
-    patient: PatientRecord,
-    trial: TrialSnapshot,
-  ): ScreeningResult {
-    const expected = new Set(trial.criteria.map((criterion) => criterion.id));
-    const actual = new Set(
-      output.findings.map((finding) => finding.criterionId),
-    );
+  public static validateFindingCoverage(
+    findings: Finding[],
+    criteria: TrialCriterion[],
+  ): void {
+    const expected = new Set(criteria.map((criterion) => criterion.id));
+    const actual = new Set(findings.map((finding) => finding.criterionId));
     if (
-      actual.size !== output.findings.length ||
+      actual.size !== findings.length ||
       expected.size !== actual.size ||
       [...actual].some((id) => !expected.has(id))
     ) {
       throw new Error('INCOMPLETE_CRITERIA_COVERAGE');
     }
+  }
+  public static validateFindings(
+    output: SpecialistResult,
+    patient: PatientRecord,
+    trial: TrialSnapshot,
+  ): ScreeningResult {
+    EvidenceValidationHelpers.validateFindingCoverage(
+      output.findings,
+      trial.criteria,
+    );
     const findings = trial.criteria.map((criterion) => {
       const finding = output.findings.find(
         (item) => item.criterionId === criterion.id,

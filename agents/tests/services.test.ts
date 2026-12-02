@@ -257,6 +257,63 @@ test('Claude intake and screening enforce schemas, usage, exact citations, and c
   assert.match(String(requests[1].system), /Missing history is unknown/);
   assert.ok(requests[0].output_config);
 });
+test('screens long protocols in bounded batches with full context and ordered coverage', async (t) => {
+  const env = environment();
+  t.after(env.cleanup);
+  const snapshot = {
+    ...trial(),
+    criteria: Array.from({ length: 59 }, (_, index) => ({
+      id: `criterion:${index + 1}`,
+      kind: 'inclusion' as const,
+      text: `Documented requirement ${index + 1}`,
+    })),
+  };
+  const batches: string[][] = [];
+  const client = {
+    messages: {
+      create: async (request: {
+        max_tokens: number;
+        messages: { content: string }[];
+      }) => {
+        const input = JSON.parse(request.messages[0].content);
+        assert.deepEqual(input.trial, snapshot);
+        assert.equal(request.max_tokens, 8000);
+        batches.push(input.criterionIds);
+        if (input.criterionIds.length > 16)
+          return modelResponse({}, 'max_tokens');
+        return modelResponse({
+          findings: [...input.criterionIds].reverse().map((criterionId) => ({
+            criterionId,
+            status: 'unknown',
+            explanation: 'No source documents this requirement.',
+            evidence: [],
+            missingInformation: [],
+          })),
+        });
+      },
+    },
+  } as unknown as Anthropic;
+  const service = new IntelligenceService(client, env.value);
+  const result = await service.screen(
+    patient(),
+    snapshot,
+    new AbortController().signal,
+  );
+  assert.deepEqual(
+    batches.map(({ length }) => length),
+    [16, 16, 16, 11],
+  );
+  assert.deepEqual(
+    result.data.findings.map(({ criterionId }) => criterionId),
+    snapshot.criteria.map(({ id }) => id),
+  );
+  assert.equal(result.data.trialDigest, snapshot.digest);
+  assert.deepEqual(result.usage, {
+    inputTokens: 400,
+    outputTokens: 320,
+    calls: 4,
+  });
+});
 test('Claude failure modes never retry, upgrade, or expose provider errors', async (t) => {
   const env = environment();
   t.after(env.cleanup);
