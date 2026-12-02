@@ -123,6 +123,18 @@ test('paid screening persists a sponsored transfer before submission and resumes
       env.value,
     );
   }
+  const registryTrial = {
+    ...trial(),
+    id: 'NCT12345678',
+    source: 'clinicaltrials.gov' as const,
+  };
+  let registryLookups = 0;
+  const trials = {
+    get: async () => {
+      registryLookups++;
+      return registryTrial;
+    },
+  } as unknown as TrialsService;
   let runs = runsFor(storage);
   let payments = new ScreeningPaymentService(
     storage,
@@ -130,6 +142,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
     chain,
     registry,
     env.value,
+    trials,
   );
   t.after(async () => {
     await runs.onModuleDestroy();
@@ -341,6 +354,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
     chain,
     registry,
     env.value,
+    trials,
   );
   assert.deepEqual(payments.get(id, session), {
     ...pending,
@@ -380,7 +394,25 @@ test('paid screening persists a sponsored transfer before submission and resumes
     payments.browserAvailable({ ...session, account: payTo.address }),
     false,
   );
-  payments.quote(browserId, record.id, provided, session);
+  const registryQuote = await payments.quoteRegistry(
+    browserId,
+    record.id,
+    [registryTrial.id],
+    session,
+  );
+  assert.deepEqual(registryQuote.studies, [
+    { id: registryTrial.id, title: registryTrial.title },
+  ]);
+  assert.deepEqual(
+    await payments.quoteRegistry(
+      browserId,
+      record.id,
+      [registryTrial.id],
+      session,
+    ),
+    registryQuote,
+  );
+  assert.equal(registryLookups, 1);
   t.mock.method(rpc, 'getNextAccountNonce', async () => ({
     nonce: SequenceNumber.create(2),
     allFinal: true,

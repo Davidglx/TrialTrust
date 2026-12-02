@@ -23,34 +23,55 @@ import type { WalletRequest } from '../../types/wallet-auth.js';
 import { providedTrialSchema } from '../trials/dto/provided-trial.dto.js';
 import { ScreeningPaymentService } from './screening-payment.service.js';
 
-const quoteSchema = z
-  .object({ patientId: z.uuid(), trial: providedTrialSchema })
-  .strict();
+const quoteSchema = z.union([
+  z.object({ patientId: z.uuid(), trial: providedTrialSchema }).strict(),
+  z
+    .object({
+      patientId: z.uuid(),
+      trialIds: z
+        .array(z.string().regex(/^(?:NCT|ISRCTN)\d{8}$/))
+        .min(1)
+        .max(5),
+    })
+    .strict(),
+]);
 @Controller('screening-payments')
 export class ScreeningPaymentController {
   constructor(private readonly payments: ScreeningPaymentService) {}
 
   @Post(':id')
-  quote(
+  async quote(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: unknown,
     @Req() request: WalletRequest,
     @Res({ passthrough: true }) response: Response,
   ) {
     const input = ValidationHelpers.parseInput(quoteSchema, body);
-    const job = this.payments.quote(
-      id,
-      input.patientId,
-      input.trial,
-      request.walletSession,
-    );
+    const job =
+      'trialIds' in input
+        ? await this.payments.quoteRegistry(
+            id,
+            input.patientId,
+            input.trialIds,
+            request.walletSession,
+          )
+        : this.payments.quote(
+            id,
+            input.patientId,
+            input.trial,
+            request.walletSession,
+          );
     return this.respond(job, response);
   }
 
   @Get('browser')
   @Header('Cache-Control', 'no-store')
   browserAvailable(@Req() request: WalletRequest) {
-    return { available: this.payments.browserAvailable(request.walletSession) };
+    const buyerAccount = this.payments.browserBuyer(request.walletSession);
+    return {
+      available: this.payments.browserAvailable(request.walletSession),
+      buyerAccount,
+    };
   }
 
   @Post(':id/browser')

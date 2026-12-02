@@ -43,6 +43,16 @@ async function saveSample(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Save patient record' }));
   await screen.findByRole('heading', { name: 'Find the right trials to review' });
 }
+async function startProvidedProtocol(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('tab', { name: 'Provided protocol' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Protocol title' }), {
+    target: { value: 'Demo protocol' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Eligibility criteria' }), {
+    target: { value: 'Inclusion criteria:\n- Adults' },
+  });
+  await user.click(screen.getByRole('button', { name: 'Screen this protocol' }));
+}
 describe('connected screening workspace', () => {
   it('requires wallet approval and resumes the paid run after a reload without sending twice', async () => {
     const user = userEvent.setup();
@@ -75,6 +85,7 @@ describe('connected screening workspace', () => {
     const quote = {
       id: runId,
       status: 'quoted',
+      studies: [{ id: trial.id, title: trial.title }],
       expiresAt: expiry * 1000,
       quote: {
         accepts: [
@@ -107,7 +118,7 @@ describe('connected screening workspace', () => {
       if (request.method === 'POST') {
         expect(JSON.parse(String(request.body))).toMatchObject({
           patientId,
-          trial: { title: 'Synthetic demo protocol' },
+          trialIds: [trial.id],
         });
         return Response.json(quote, { status: 402 });
       }
@@ -141,18 +152,29 @@ describe('connected screening workspace', () => {
             transaction: hash,
           },
         })
-        .mockResolvedValue(completedRun());
+        .mockResolvedValue({
+          ...completedRun(),
+          report: {
+            ...completedRun().report!,
+            payment: {
+              scheme: 'exact',
+              network: 'ccd:4221332d34e1694168c2a0c0b3fd0f27',
+              asset: 'CCD',
+              amount: '10000',
+              payer: buyer.address,
+              payTo: payTo.address,
+              transaction: hash,
+            },
+          },
+        });
       const view = render(<WorkspaceApp walletSession={session} />);
       await saveSample(user);
-      await user.click(screen.getByRole('tab', { name: 'Provided protocol' }));
-      fireEvent.change(screen.getByRole('textbox', { name: 'Protocol title' }), {
-        target: { value: 'Synthetic demo protocol' },
-      });
-      fireEvent.change(screen.getByRole('textbox', { name: 'Eligibility criteria' }), {
-        target: { value: 'Inclusion criteria:\n- Adults' },
-      });
-      await user.click(await screen.findByRole('button', { name: 'Start paid screening' }));
-      expect(await screen.findByText(/0.01 CCD on Concordium Testnet/)).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: 'Search trials' }));
+      await user.click(await screen.findByRole('checkbox', { name: `Select ${trial.id}` }));
+      await user.click(screen.getByRole('button', { name: 'Review payment' }));
+      const checkout = await screen.findByRole('region', { name: 'Paid screening' });
+      expect(within(checkout).getByText(new RegExp(trial.id))).toBeTruthy();
+      expect(within(checkout).getByText(/0.01 CCD on Concordium Testnet/)).toBeTruthy();
       expect(sendSponsoredTransaction).not.toHaveBeenCalled();
       await user.click(screen.getByRole('button', { name: 'Approve in wallet' }));
       await screen.findByText('Select the connected Testnet account in Concordium Wallet.');
@@ -170,7 +192,11 @@ describe('connected screening workspace', () => {
       render(<WorkspaceApp walletSession={session} />);
       await user.click(await screen.findByRole('button', { name: 'Open paid screening run' }));
       await user.click(await screen.findByRole('button', { name: 'Retry paid screening' }));
-      await screen.findByText('Report verification');
+      await screen.findByText('Concordium Testnet payment');
+      const transactionLink = await screen.findByRole('link', { name: 'View transaction' });
+      expect(transactionLink.getAttribute('href')).toBe(
+        `https://ccdexplorer.io/testnet/transaction/${hash}`,
+      );
       expect(confirmAttempts).toBe(3);
       expect(sendSponsoredTransaction).toHaveBeenCalledTimes(1);
       expect(client.runs.create).not.toHaveBeenCalled();
@@ -216,19 +242,20 @@ describe('connected screening workspace', () => {
       localStorage.removeItem(storageKey);
     }
   });
-  it('completes patient intake, real-trial selection, live run and cited report review', async () => {
+  it('completes patient intake, provided protocol, live run and cited report review', async () => {
     const user = userEvent.setup();
     render(<WorkspaceApp />);
     await waitFor(() => expect(client.runs.list).toHaveBeenCalled());
     expect(screen.queryByText('Workspace connected')).toBeNull();
     expect(client.runs.create).not.toHaveBeenCalled();
     await saveSample(user);
-    await user.click(screen.getByRole('button', { name: 'Search trials' }));
-    await screen.findByText(trial.title);
-    await user.click(screen.getByRole('checkbox', { name: `Select ${trial.id}` }));
-    await user.click(screen.getByRole('button', { name: 'Screen selected trials' }));
+    await startProvidedProtocol(user);
     expect(client.runs.create).toHaveBeenCalledWith(
-      { patientId, maxTrials: 1, trialIds: [trial.id] },
+      expect.objectContaining({
+        patientId,
+        maxTrials: 1,
+        trials: [expect.objectContaining({ title: 'Demo protocol' })],
+      }),
       expect.any(AbortSignal),
     );
     await user.click(await screen.findByRole('button', { name: 'Review evidence report' }));
@@ -338,7 +365,7 @@ describe('connected screening workspace', () => {
     await user.click(screen.getByRole('option', { name: 'ISRCTN' }));
     expect(screen.queryByText('Relevance-ranked')).toBeNull();
   });
-  it('searches ISRCTN and carries its registry into coordinator discovery', async () => {
+  it('searches ISRCTN without offering free registry screening', async () => {
     const user = userEvent.setup();
     render(<WorkspaceApp />);
     await saveSample(user);
@@ -367,11 +394,11 @@ describe('connected screening workspace', () => {
       expect.objectContaining({ registry: 'isrctn' }),
       expect.any(AbortSignal),
     );
-    await user.click(screen.getByRole('button', { name: 'Find and screen' }));
-    expect(client.runs.create).toHaveBeenCalledWith(
-      expect.objectContaining({ search: expect.objectContaining({ registry: 'isrctn' }) }),
-      expect.any(AbortSignal),
+    await user.click(screen.getByRole('checkbox', { name: `Select ${study.id}` }));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Review payment' }).disabled).toBe(
+      true,
     );
+    expect(client.runs.create).not.toHaveBeenCalled();
   });
   it('screens a provided protocol and validates its required fields', async () => {
     const user = userEvent.setup();
@@ -403,23 +430,42 @@ describe('connected screening workspace', () => {
       ),
     );
   });
-  it('starts automatic discovery with an explicit trial cap', async () => {
-    const user = userEvent.setup();
-    render(<WorkspaceApp />);
-    await saveSample(user);
-    await user.click(screen.getByLabelText('Maximum trials'));
-    await user.click(screen.getByRole('option', { name: '2 trials' }));
-    await user.click(screen.getByRole('button', { name: 'Find and screen' }));
-    await waitFor(() =>
-      expect(client.runs.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          patientId,
-          maxTrials: 2,
-          search: { conditions: ['Type 2 diabetes'] },
+  it('shows the configured buyer on a free report for the sponsor wallet', async () => {
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+    vi.mocked(client.runs.get).mockResolvedValue(completedRun());
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          available: false,
+          buyerAccount: '3c72pVLFVLK6ts66wm5m81KYTQaozhYatQ1WmpqVRCdFnrg13L',
         }),
-        expect.any(AbortSignal),
       ),
     );
+    render(
+      <WorkspaceApp
+        walletSession={{ account: 'sponsor', network: 'testnet', expiresAt: Date.now() + 60000 }}
+      />,
+    );
+    await screen.findByText('Free screening');
+    await screen.findByText(/reconnect with the Testnet buyer 3c72pV…g13L/);
+    expect(screen.queryByRole('link', { name: 'View transaction' })).toBeNull();
+  });
+  it('opens registry screening directly from a legacy free report for the buyer', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ available: true })),
+    );
+    render(
+      <WorkspaceApp
+        walletSession={{ account: 'buyer', network: 'testnet', expiresAt: Date.now() + 60000 }}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Open registry screening' }));
+    await screen.findByRole('button', { name: 'Review payment' });
+    expect(client.runs.create).not.toHaveBeenCalled();
   });
   it('restores a report from its URL under strict mode and loads its patient sources', async () => {
     window.history.replaceState(null, '', '/workspace?run=' + runId);
@@ -487,7 +533,7 @@ describe('connected screening workspace', () => {
     });
     render(<WorkspaceApp />);
     await saveSample(user);
-    await user.click(screen.getByRole('button', { name: 'Find and screen' }));
+    await startProvidedProtocol(user);
     await user.click(await screen.findByRole('button', { name: 'Cancel run' }));
     await screen.findByText('Run cancelled.');
     await user.click(screen.getByRole('button', { name: 'Back to trials' }));

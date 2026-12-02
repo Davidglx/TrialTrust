@@ -6,14 +6,12 @@ import {
   ClipboardList,
   LoaderCircle,
   ExternalLink,
-  Check,
   ListOrdered,
 } from 'lucide-react';
 import type { RunInput } from '../../../types/api-run';
 import type { PatientRecord } from '../../../types/api-patient';
 import type { useTrialDiscovery } from '../../../hooks/workspace-hooks';
 import { NavigationHelpers } from '../../../helpers/navigation-helpers';
-import { TrialCountSelect } from '../TrialCountSelect/TrialCountSelect';
 import { WorkspaceReveal } from '../WorkspaceReveal/WorkspaceReveal';
 import { Disclosure } from '../Disclosure/Disclosure';
 import {
@@ -38,6 +36,7 @@ export function TrialDiscovery({
   onStart,
   onPaidStart,
   paidBusy = false,
+  registryPaymentHint,
 }: {
   patient: PatientRecord;
   discovery: ReturnType<typeof useTrialDiscovery>;
@@ -46,12 +45,12 @@ export function TrialDiscovery({
   onStart: (input: RunInput) => void;
   onPaidStart?: (input: RunInput) => void;
   paidBusy?: boolean;
+  registryPaymentHint: string;
 }) {
   const [mode, setMode] = useState<'registry' | 'protocol'>('registry');
   const [title, setTitle] = useState('');
   const [protocol, setProtocol] = useState('');
   const [problem, setProblem] = useState('');
-  const [limit, setLimit] = useState(3);
   function submitProtocol(start: (input: RunInput) => void) {
     setProblem('');
     if (!title.trim() || !protocol.trim()) {
@@ -73,17 +72,6 @@ export function TrialDiscovery({
           eligibilityText: protocol.trim(),
         },
       ],
-    });
-  }
-  function autoDiscover() {
-    onStart({
-      patientId: patient.id,
-      maxTrials: limit,
-      search: {
-        ...(discovery.registry === 'isrctn' ? { registry: discovery.registry } : {}),
-        ...(discovery.condition.trim() ? { conditions: [discovery.condition.trim()] } : {}),
-        ...(discovery.location.trim() ? { location: discovery.location.trim() } : {}),
-      },
     });
   }
   return (
@@ -282,7 +270,7 @@ export function TrialDiscovery({
                   <p>
                     {discovery.searched
                       ? 'Try a broader condition or a different location.'
-                      : 'Search a condition to choose trials, or let the coordinator discover candidates from the saved patient record.'}
+                      : 'Search by condition, then select the studies you want to screen.'}
                   </p>
                 </EmptyState>
               )}
@@ -291,37 +279,25 @@ export function TrialDiscovery({
                   <strong>
                     {discovery.selected.length
                       ? `${discovery.selected.length} trial${discovery.selected.length === 1 ? '' : 's'} selected`
-                      : 'Let the coordinator find candidates'}
+                      : 'Paid registry screening'}
                   </strong>
-                  <p>
-                    {discovery.selected.length
-                      ? 'Each trial will be screened against the saved record.'
-                      : 'Use the condition above, or the diagnoses documented in the record.'}
-                  </p>
+                  <p>{registryPaymentHint}</p>
                 </div>
-                {discovery.selected.length ? (
-                  <PrimaryButton
-                    disabled={busy || locked}
-                    onClick={() =>
-                      onStart({
-                        patientId: patient.id,
-                        trialIds: discovery.selected,
-                        maxTrials: discovery.selected.length,
-                      })
-                    }
-                  >
-                    {busy ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />}Screen
-                    selected trials
-                  </PrimaryButton>
-                ) : (
-                  <Row>
-                    <TrialCountSelect value={limit} onChange={setLimit} disabled={busy || locked} />
-                    <PrimaryButton disabled={busy || locked} onClick={autoDiscover}>
-                      {busy ? <LoaderCircle size={15} className="spin" /> : <Search size={15} />}
-                      Find and screen
-                    </PrimaryButton>
-                  </Row>
-                )}
+                <PrimaryButton
+                  disabled={
+                    !discovery.selected.length || !onPaidStart || paidBusy || busy || locked
+                  }
+                  onClick={() =>
+                    onPaidStart?.({
+                      patientId: patient.id,
+                      trialIds: discovery.selected,
+                      maxTrials: discovery.selected.length,
+                    })
+                  }
+                >
+                  {paidBusy && <LoaderCircle className="spin" size={15} />}
+                  Review payment
+                </PrimaryButton>
               </SelectionBar>
             </>
           ) : (

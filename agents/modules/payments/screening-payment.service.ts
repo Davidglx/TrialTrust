@@ -14,7 +14,10 @@ import { AgentError } from '../../helpers/run-errors.js';
 import { CanonicalJsonHelpers } from '../../helpers/canonical-json.js';
 import { TrialCriteriaHelpers } from '../../helpers/trial-criteria.js';
 import type { ScreeningPaymentJob } from '../../types/screening-payment.js';
+import type { TrialSnapshot } from '../../types/trial.js';
 import type { WalletSession } from '../../types/wallet-auth.js';
+import type { CreateRun } from '../runs/dto/create-run.dto.js';
+import { TrialsService } from '../trials/trials.service.js';
 import type { ProvidedTrial } from '../trials/dto/provided-trial.dto.js';
 import { AgentRegistryService } from '../identity/agent-registry.service.js';
 import { RunsService } from '../runs/runs.service.js';
@@ -30,6 +33,7 @@ export class ScreeningPaymentService {
     private readonly concordium: ConcordiumPaymentService,
     private readonly registry: AgentRegistryService,
     @Inject(ENVIRONMENT) private readonly environment: Environment,
+    private readonly trials: TrialsService,
   ) {}
 
   quote(
@@ -40,6 +44,50 @@ export class ScreeningPaymentService {
   ) {
     const buyer = this.requireBuyer(session);
     const input = { patientId, trials: [trial], maxTrials: 1 };
+    const existing = this.existingQuote(id, input, buyer);
+    if (existing) return this.view(existing);
+    this.checkQuoteInput(input, buyer);
+    TrialCriteriaHelpers.providedTrial(trial);
+    return this.createQuote(id, input, buyer);
+  }
+
+  async quoteRegistry(
+    id: string,
+    patientId: string,
+    trialIds: string[],
+    session?: WalletSession,
+  ) {
+    const buyer = this.requireBuyer(session);
+    const uniqueIds = [...new Set(trialIds)];
+    const input = {
+      patientId,
+      trialIds: uniqueIds,
+      maxTrials: uniqueIds.length,
+    };
+    const existing = this.existingQuote(id, input, buyer);
+    if (existing) return this.view(existing);
+    this.checkQuoteInput(input, buyer);
+    const snapshots = await Promise.all(
+      uniqueIds.map(async (trialId) => {
+        try {
+          const trial = await this.trials.get(trialId);
+          TrialCriteriaHelpers.assertScreenable(trial);
+          return trial;
+        } catch (error) {
+          if (error instanceof AgentError)
+            throw new BadRequestException(error.message);
+          throw error;
+        }
+      }),
+    );
+    // Avoid replacing an existing quote when registry lookups overlap.
+    const latest = this.existingQuote(id, input, buyer);
+    return latest
+      ? this.view(latest)
+      : this.createQuote(id, input, buyer, snapshots);
+  }
+
+  private existingQuote(id: string, input: CreateRun, buyer: WalletSession) {
     const saved = this.storage.findPaymentJob(id);
     if (saved) {
       this.requireOwner(saved, buyer);
@@ -50,22 +98,34 @@ export class ScreeningPaymentService {
         throw new ConflictException(
           'This payment job already has a different screening request',
         );
-      return this.view(saved);
+      return saved;
     }
     if (this.storage.findRun(id))
       throw new ConflictException('Choose a new payment job identifier');
+    return undefined;
+  }
+
+  private checkQuoteInput(input: CreateRun, buyer: WalletSession) {
     this.runs.checkCapacity(input, buyer.owner);
-    if (this.storage.getPatient(patientId).provenance !== 'synthetic')
+    if (this.storage.getPatient(input.patientId).provenance !== 'synthetic')
       throw new BadRequestException(
         'Paid screening accepts synthetic cases only',
       );
-    TrialCriteriaHelpers.providedTrial(trial);
+  }
+
+  private createQuote(
+    id: string,
+    input: CreateRun,
+    buyer: WalletSession,
+    registrySnapshots?: TrialSnapshot[],
+  ) {
     const expiresAt = Math.floor(Date.now() / 1000 + 300) * 1000;
     const job: ScreeningPaymentJob = {
       id,
       owner: buyer.owner,
       buyer: buyer.account,
       input,
+      ...(registrySnapshots ? { registrySnapshots } : {}),
       expiresAt,
       quote: {
         x402Version: 2,
@@ -101,6 +161,12 @@ export class ScreeningPaymentService {
 
   get(id: string, session?: WalletSession) {
     return this.view(this.load(id, session));
+  }
+
+  browserBuyer(session?: WalletSession): string | undefined {
+    return session?.network === 'testnet'
+      ? this.environment.PAID_SCREENING_BUYER || undefined
+      : undefined;
   }
 
   browserAvailable(session?: WalletSession): boolean {
@@ -166,7 +232,13 @@ export class ScreeningPaymentService {
       };
       if (!this.storage.updatePaymentJob(job, updated))
         return this.get(id, session);
-      this.runs.createPaid(job.input, job.owner, job.id, payment);
+      this.runs.createPaid(
+        job.input,
+        job.owner,
+        job.id,
+        payment,
+        job.registrySnapshots,
+      );
       return this.view(updated);
     } finally {
       this.processing.delete(id);
@@ -216,7 +288,13 @@ export class ScreeningPaymentService {
         }
       }
       if (job.state.status === 'settled')
-        this.runs.createPaid(job.input, job.owner, job.id, job.state.payment);
+        this.runs.createPaid(
+          job.input,
+          job.owner,
+          job.id,
+          job.state.payment,
+          job.registrySnapshots,
+        );
       return this.view(job);
     } finally {
       this.processing.delete(id);
@@ -253,6 +331,14 @@ export class ScreeningPaymentService {
     return {
       id: job.id,
       status: job.state.status,
+      ...(job.registrySnapshots
+        ? {
+            studies: job.registrySnapshots.map(({ id, title }) => ({
+              id,
+              title,
+            })),
+          }
+        : {}),
       expiresAt: job.expiresAt,
       quote:
         job.state.status === 'quoted' || job.state.status === 'browser'

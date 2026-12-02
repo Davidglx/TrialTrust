@@ -61,7 +61,16 @@ test('real main entrypoint starts a loopback server and shuts down cleanly', asy
   const missingKeyRun = await fetch(`http://127.0.0.1:${port}/api/runs`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ patientId: '11111111-1111-4111-8111-111111111111' }),
+    body: JSON.stringify({
+      patientId: '11111111-1111-4111-8111-111111111111',
+      trials: [
+        {
+          id: 'test',
+          title: 'Test protocol',
+          eligibilityText: 'Inclusion criteria: Adults',
+        },
+      ],
+    }),
   });
   assert.equal(missingKeyRun.status, 503);
   child.kill('SIGTERM');

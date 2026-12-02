@@ -26,7 +26,14 @@ const statusLabels: Record<FindingStatus, string> = {
   not_met: 'Potential conflict',
   unknown: 'More information',
 };
-export function EvidenceReport({ run, patient, onNewCase, onFindTrials }: EvidenceReportProps) {
+export function EvidenceReport({
+  run,
+  patient,
+  onNewCase,
+  onFindTrials,
+  registryPaymentHint,
+  onReviewRegistry,
+}: EvidenceReportProps) {
   const [verification, setVerification] = useState<'checking' | 'valid' | 'invalid'>('checking');
   const [filter, setFilter] = useState<'all' | FindingStatus>('all');
   const [source, setSource] = useState<EvidenceReference | null>(null);
@@ -54,6 +61,13 @@ export function EvidenceReport({ run, patient, onNewCase, onFindTrials }: Eviden
         </EmptyState>
       </Panel>
     );
+  const payment = report.payment;
+  const transaction =
+    verification === 'valid' &&
+    payment?.network === 'ccd:4221332d34e1694168c2a0c0b3fd0f27' &&
+    /^[a-f0-9]{64}$/.test(payment.transaction)
+      ? payment.transaction
+      : null;
   const citations = ReportHelpers.reportCitations(report, patient);
   async function download() {
     if (downloading) return;
@@ -98,6 +112,28 @@ export function EvidenceReport({ run, patient, onNewCase, onFindTrials }: Eviden
             {downloading ? 'Preparing PDF…' : 'Download PDF'}
           </PrimaryButton>
         </Row>
+      </div>
+      <div className="report-registry-summary payment-summary">
+        <strong>{payment ? 'Concordium Testnet payment' : 'Free screening'}</strong>
+        {transaction ? (
+          <a
+            href={`https://ccdexplorer.io/testnet/transaction/${transaction}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            View transaction <ExternalLink size={12} aria-hidden="true" />
+          </a>
+        ) : payment ? (
+          <span>
+            {verification === 'invalid' ? 'Report verification failed' : 'Checking signed payment'}
+          </span>
+        ) : (
+          <span>No payment recorded</span>
+        )}
+        {!payment && registryPaymentHint && <p>{registryPaymentHint}</p>}
+        {!payment && onReviewRegistry && (
+          <SecondaryButton onClick={onReviewRegistry}>Open registry screening</SecondaryButton>
+        )}
       </div>
       <div className="report-registry-summary">
         <strong>Registries in this report</strong>
@@ -331,20 +367,9 @@ export function EvidenceReport({ run, patient, onNewCase, onFindTrials }: Eviden
                 : 'Checking'}
           </Tag>
         </div>
-        {verification === 'valid' &&
-          report.payment?.network === 'ccd:4221332d34e1694168c2a0c0b3fd0f27' &&
-          /^[a-f0-9]{64}$/.test(report.payment.transaction) && (
-            <p className="payment-record">
-              Testnet payment recorded in the signed report.{' '}
-              <a
-                href={`https://ccdexplorer.io/testnet/transaction/${report.payment.transaction}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                View transaction
-              </a>
-            </p>
-          )}
+        {transaction && (
+          <p className="payment-record">Testnet payment recorded in the signed report.</p>
+        )}
       </Panel>
       {source && selectedSource && (
         <SourceDialog

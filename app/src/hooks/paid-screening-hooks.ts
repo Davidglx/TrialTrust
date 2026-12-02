@@ -9,6 +9,7 @@ import type { RunInput } from '../types/api-run';
 
 export function usePaidScreening(account?: string) {
   const [available, setAvailable] = useState(false);
+  const [buyerAccount, setBuyerAccount] = useState<string>();
   const [job, setJob] = useState<PaidScreeningJob>();
   const [hash, setHash] = useState('');
   const [error, setError] = useState('');
@@ -24,6 +25,7 @@ export function usePaidScreening(account?: string) {
     operation.current = controller;
     active.current = false;
     setAvailable(false);
+    setBuyerAccount(undefined);
     setJob(undefined);
     setHash('');
     setError('');
@@ -33,8 +35,10 @@ export function usePaidScreening(account?: string) {
     if (account) {
       void (async () => {
         try {
-          const { available: enabled } = await paidScreeningApi.available();
-          if (!enabled || controller.signal.aborted) return;
+          const { available: enabled, buyerAccount: buyer } = await paidScreeningApi.available();
+          if (controller.signal.aborted) return;
+          setBuyerAccount(buyer);
+          if (!enabled) return;
           const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
           if (!saved || typeof saved.id !== 'string' || !/^[a-f0-9-]{36}$/.test(saved.id)) {
             setAvailable(true);
@@ -82,10 +86,9 @@ export function usePaidScreening(account?: string) {
   }
 
   async function quote(input: RunInput) {
-    if (!available || job || input.trials?.length !== 1) return;
-    const [trial] = input.trials;
+    if (!available || job || (!input.trialIds?.length && input.trials?.length !== 1)) return;
     await act(async (signal) => {
-      const quoted = await paidScreeningApi.quote(input.patientId, trial);
+      const quoted = await paidScreeningApi.quote(input);
       signal.throwIfAborted();
       save(quoted.id);
       setJob(quoted);
@@ -178,6 +181,7 @@ export function usePaidScreening(account?: string) {
 
   return {
     available,
+    buyerAccount,
     job,
     quote,
     hash,

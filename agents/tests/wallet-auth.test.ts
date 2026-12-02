@@ -408,7 +408,10 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
     first,
   );
   assert.equal(browserAvailability.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await browserAvailability.json(), { available: true });
+  assert.deepEqual(await browserAvailability.json(), {
+    available: true,
+    buyerAccount: account,
+  });
   assert.deepEqual(
     await (
       await request(
@@ -418,7 +421,7 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
         'https://trusted.example',
       )
     ).json(),
-    { available: false },
+    { available: false, buyerAccount: account },
   );
   const paymentPath = `/screening-payments/${randomUUID()}`;
   const paymentRequest = {
@@ -524,12 +527,25 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
   );
   assert.equal(storage.getPatient(legacy.id).id, legacy.id);
   assert.equal(
-    (await request('/runs', { patientId: saved.id }, second)).status,
-    404,
+    (await request('/runs', { patientId: saved.id }, first)).status,
+    402,
   );
-  const createdRun = await (
-    await request('/runs', { patientId: saved.id }, first)
-  ).json();
+  assert.equal(
+    (
+      await request(
+        '/runs',
+        { patientId: saved.id, trialIds: ['NCT12345678'] },
+        first,
+      )
+    ).status,
+    402,
+  );
+  const provided = {
+    patientId: saved.id,
+    trials: [run(saved.id).input.trials![0]],
+  };
+  assert.equal((await request('/runs', provided, second)).status, 404);
+  const createdRun = await (await request('/runs', provided, first)).json();
   assert.equal(
     (await request(`/runs/${createdRun.id}`, undefined, first)).status,
     200,

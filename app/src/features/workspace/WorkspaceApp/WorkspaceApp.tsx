@@ -8,6 +8,7 @@ import { ChevronRight, LoaderCircle, Plus } from 'lucide-react';
 import type { WorkspaceStep, SyntheticCase } from '../../../types/workspace';
 import type { PatientInput, PatientProvenance } from '../../../types/api-patient';
 import type { RunInput } from '../../../types/api-run';
+import { WalletHelpers } from '../../../helpers/wallet-helpers';
 import { AgentHelpers } from '../../../helpers/agent-helpers';
 import { useAgentConnection } from '../../../hooks/workspace-hooks';
 import { usePatientIntake } from '../../../hooks/workspace-hooks';
@@ -78,6 +79,16 @@ export default function WorkspaceApp({
   const discovery = useTrialDiscovery(client);
   const agent = useAgentRun(client);
   const payment = usePaidScreening(walletSession?.account);
+  const registryPaymentHint =
+    intake.patient?.provenance === 'real'
+      ? 'Testnet registry screening requires a synthetic record.'
+      : payment.job
+        ? 'Finish the checkout shown above before starting another paid screening.'
+        : payment.available
+          ? 'Review the Testnet payment before screening the selected studies.'
+          : payment.buyerAccount
+            ? `Disconnect and reconnect with the Testnet buyer ${WalletHelpers.walletAccountLabel(payment.buyerAccount)}.`
+            : 'Registry screening requires a configured Testnet buyer.';
   const connection = useAgentConnection(client, agent.revision);
   const initialRun = useRef(AgentHelpers.readRunId(window.location.search));
   const restore = useRef<AbortController | null>(null);
@@ -313,6 +324,7 @@ export default function WorkspaceApp({
                         : undefined
                     }
                     paidBusy={payment.busy}
+                    registryPaymentHint={registryPaymentHint}
                   />
                 )}
                 {step === 'run' && agent.run && (
@@ -341,6 +353,12 @@ export default function WorkspaceApp({
                     run={agent.run}
                     patient={intake.patient}
                     onNewCase={newCase}
+                    registryPaymentHint={walletSession ? registryPaymentHint : undefined}
+                    onReviewRegistry={
+                      payment.available && intake.patient?.provenance === 'synthetic'
+                        ? () => setStep('trials')
+                        : undefined
+                    }
                     onFindTrials={
                       intake.patient?.id === agent.run.input.patientId
                         ? (registry) => {

@@ -36,7 +36,9 @@ export class CoordinatorService {
     progress('discovery', 'Collecting trial eligibility snapshots');
     const snapshots = new Map<string, TrialSnapshot>();
     let oversizedCandidates = false;
-    if (run.input.trials) {
+    if (run.registrySnapshots) {
+      for (const trial of run.registrySnapshots) snapshots.set(trial.id, trial);
+    } else if (run.input.trials) {
       for (const input of run.input.trials.slice(0, run.input.maxTrials)) {
         if (snapshots.has(input.id))
           throw new AgentError(

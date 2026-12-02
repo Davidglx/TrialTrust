@@ -65,6 +65,15 @@ export function PaidScreening({
           </>
         )}
       </PanelTitle>
+      {job.studies && !job.runId && (
+        <ul style={{ marginBottom: 16, paddingLeft: 20 }}>
+          {job.studies.map((study) => (
+            <li key={study.id}>
+              {study.title} · {study.id}
+            </li>
+          ))}
+        </ul>
+      )}
       {error && <ErrorMessage role="alert">{error}</ErrorMessage>}
       {job.runId ? (
         <PrimaryButton

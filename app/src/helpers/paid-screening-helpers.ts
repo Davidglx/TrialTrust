@@ -1,5 +1,4 @@
-import type { ProvidedTrial } from '../types/api-trial';
-import type { ScreeningPayment } from '../types/api-run';
+import type { RunInput, ScreeningPayment } from '../types/api-run';
 import { WalletHelpers } from './wallet-helpers';
 
 interface PaymentOffer {
@@ -18,6 +17,7 @@ export interface PaidScreeningJob {
   transaction?: string;
   sponsoredTransaction?: string;
   runId?: string;
+  studies?: { id: string; title: string }[];
 }
 
 const testnetGenesis = '4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796';
@@ -44,9 +44,13 @@ async function request<T>(path: string, body?: unknown, acceptQuote = false): Pr
 }
 
 export const paidScreeningApi = {
-  available: () => request<{ available: boolean }>('browser'),
-  quote: (patientId: string, trial: ProvidedTrial) =>
-    request<PaidScreeningJob>(crypto.randomUUID(), { patientId, trial }, true),
+  available: () => request<{ available: boolean; buyerAccount?: string }>('browser'),
+  quote: ({ patientId, trialIds, trials }: RunInput) =>
+    request<PaidScreeningJob>(
+      crypto.randomUUID(),
+      { patientId, ...(trialIds ? { trialIds } : { trial: trials?.[0] }) },
+      true,
+    ),
   read: (id: string) => request<PaidScreeningJob>(id),
   prepare: (id: string) => request<PaidScreeningJob>(`${id}/browser`, {}),
   confirm: (id: string, transaction: string) =>
