@@ -1,3 +1,6 @@
 # TrialTrust SDKs
 
-[TypeScript](typescript/README.md) is the first SDK. It runs in Node.js and browsers and uses the TrialTrust HTTP API.
+- [TypeScript](typescript/README.md) for Node.js and browsers.
+- [Go](go/README.md) for Go applications.
+
+Both SDKs use the TrialTrust HTTP API to search for studies and read and verify screening reports.
