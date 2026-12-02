@@ -192,6 +192,8 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
       signal.throwIfAborted();
       run.report = run.payment ? { ...report, payment: run.payment } : report;
       run.receipt = this.identity.receipt(run.report);
+      if (this.environment.REPORT_ANCHOR_ACCOUNT)
+        run.receipt.anchoring = 'queued';
       this.event(run, 'completed', 'Report ready for human review');
     } catch (error) {
       if (signal.aborted) {

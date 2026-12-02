@@ -34,6 +34,7 @@ export function EvidenceReport({
   registryPaymentHint,
   onReviewRegistry,
   onAnchorReport,
+  onReadAnchor,
 }: EvidenceReportProps) {
   const [verification, setVerification] = useState<'checking' | 'valid' | 'invalid'>('checking');
   const [filter, setFilter] = useState<'all' | FindingStatus>('all');
@@ -45,7 +46,29 @@ export function EvidenceReport({
   const anchorRequest = useRef<AbortController | null>(null);
   const report = run.report;
   const receipt = run.receipt;
+  const anchorStatus = receipt?.anchoring;
+  const anchorInProgress = anchorStatus === 'queued' || anchorStatus === 'pending';
   useEffect(() => () => anchorRequest.current?.abort(), [run.id]);
+  useEffect(() => {
+    if (!onReadAnchor || !anchorInProgress) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function refresh() {
+      try {
+        await onReadAnchor?.(run.id, controller.signal);
+      } finally {
+        if (!controller.signal.aborted) timer = setTimeout(check, 2500);
+      }
+    }
+    function check() {
+      void refresh().catch(() => {});
+    }
+    timer = setTimeout(check, 1000);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [anchorInProgress, onReadAnchor, run.id]);
   useEffect(() => {
     let mounted = true;
     if (report && receipt)
@@ -82,7 +105,7 @@ export function EvidenceReport({
     setAnchoring(true);
     setAnchorError('');
     try {
-      await onAnchorReport(controller.signal);
+      await onAnchorReport(run.id, controller.signal);
     } catch (error) {
       if (!controller.signal.aborted)
         setAnchorError(
@@ -158,7 +181,7 @@ export function EvidenceReport({
           <SecondaryButton onClick={onReviewRegistry}>Open registry screening</SecondaryButton>
         )}
       </div>
-      {(onAnchorReport || anchorUrl || receipt.anchoring === 'pending') && (
+      {(onAnchorReport || anchorUrl || anchorInProgress || anchorStatus === 'failed') && (
         <div className="report-registry-summary">
           <strong>Concordium Testnet report anchor</strong>
           {anchorUrl ? (
@@ -168,22 +191,26 @@ export function EvidenceReport({
           ) : (
             <>
               <p role="status">
-                {receipt.anchoring === 'pending'
-                  ? 'The transaction is awaiting Testnet finality.'
-                  : receipt.anchoring === 'anchored'
-                    ? 'The anchor link is unavailable while the report is unverified.'
-                    : 'Publish the signed report’s SHA-256 digest.'}
+                {anchorStatus === 'queued'
+                  ? 'TrialTrust is preparing the anchor for Testnet.'
+                  : anchorStatus === 'pending'
+                    ? 'The transaction is awaiting Testnet finality.'
+                    : anchorStatus === 'failed'
+                      ? 'TrialTrust couldn’t anchor this report.'
+                      : anchorStatus === 'anchored'
+                        ? 'The anchor link will appear after signature verification.'
+                        : 'Publish the signed digest for this saved report.'}
               </p>
-              {onAnchorReport && receipt.anchoring !== 'anchored' && (
+              {onAnchorReport && (anchorStatus === 'not_anchored' || anchorStatus === 'failed') && (
                 <SecondaryButton
                   onClick={() => void anchorReport()}
                   disabled={anchoring || verification !== 'valid'}
                 >
                   {anchoring
-                    ? 'Checking report anchor…'
-                    : receipt.anchoring === 'pending'
-                      ? 'Check anchor status'
-                      : 'Anchor report'}
+                    ? 'Queueing report anchor…'
+                    : anchorStatus === 'failed'
+                      ? 'Retry anchor'
+                      : 'Anchor saved report'}
                 </SecondaryButton>
               )}
             </>

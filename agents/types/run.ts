@@ -26,7 +26,7 @@ export interface SignedReceipt {
   signature: string;
   publicKey: string;
   keyId: string;
-  anchoring: 'not_anchored' | 'pending' | 'anchored';
+  anchoring: 'not_anchored' | 'queued' | 'pending' | 'failed' | 'anchored';
   anchor?: ReportAnchorProof;
   payment: ScreeningPayment | null;
 }

@@ -244,6 +244,13 @@ export abstract class AgentHelpers {
               runs: RunSummary[];
             }>('/runs', 'GET', undefined, signal)
           ).runs,
+        getReportAnchor: (id, signal) =>
+          request<SignedReceipt>(
+            `/runs/${encodeURIComponent(id)}/report/anchor`,
+            'GET',
+            undefined,
+            signal,
+          ),
         anchorReport: (id, signal) =>
           request<SignedReceipt>(
             `/runs/${encodeURIComponent(id)}/report/anchor`,

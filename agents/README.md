@@ -46,7 +46,7 @@ Set `SPECIALIST_REGISTRY_CONTRACT` to the initialized TrialTrust registry addres
 
 ## On-chain report anchoring
 
-Set `REPORT_ANCHOR_ACCOUNT` and `REPORT_ANCHOR_KEY` to a dedicated funded Concordium Testnet publisher account and its single signing key. Keep the key in the backend environment. From a completed Evidence report, choose **Anchor report** and then **Check anchor status** until it finalizes. The publisher covers the Testnet fee. The browser verifies the report signature before enabling the action, and the backend checks ownership and verifies the signature again.
+Set `REPORT_ANCHOR_ACCOUNT` and `REPORT_ANCHOR_KEY` to a funded Concordium Testnet publisher account and its single signing key. Keep the key in the backend environment. TrialTrust queues anchoring immediately after it saves a completed, signed report. The background worker submits the digest and checks finality while the report remains readable. The publisher covers the Testnet fee. The Evidence report updates automatically. Saved reports created before anchoring was enabled can be queued from the report, and a failed anchor can be retried.
 
 The Concordium Register Data payload contains only the 32 bytes of the signed report’s SHA-256 digest. The backend saves the signed transaction before submission. Retrying an uncertain submission uses the same signed transaction, and the receipt links to CCDExplorer after the node confirms that the finalized transaction contains the expected digest. Patient records, report text and the report signature remain in the workspace. To verify an exported receipt, verify the report signature and compare its `reportDigest` to the bytes in the linked Register Data transaction.
 

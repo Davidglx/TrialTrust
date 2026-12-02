@@ -652,6 +652,11 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
     404,
   );
   assert.equal(
+    (await request(`/runs/${createdRun.id}/report/anchor`, undefined, second))
+      .status,
+    404,
+  );
+  assert.equal(
     (await request(`/runs/${createdRun.id}/report/anchor`, {}, reconnect))
       .status,
     503,

@@ -70,6 +70,16 @@ export class RunsController {
   ) {
     return this.runs.report(id, request.walletSession?.owner);
   }
+  @Get(':id/report/anchor')
+  @Header('Cache-Control', 'no-store')
+  reportAnchor(
+    @Param('id', ParseUUIDPipe)
+    id: string,
+    @Req()
+    request: WalletRequest,
+  ) {
+    return this.runs.report(id, request.walletSession?.owner).receipt;
+  }
   @Post(':id/report/anchor')
   @Header('Cache-Control', 'no-store')
   anchorReport(
@@ -78,7 +88,7 @@ export class RunsController {
     @Req()
     request: WalletRequest,
   ) {
-    return this.anchoring.anchor(
+    return this.anchoring.queue(
       this.runs.get(id, request.walletSession?.owner),
     );
   }

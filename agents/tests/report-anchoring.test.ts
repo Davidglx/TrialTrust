@@ -30,8 +30,8 @@ test('report anchoring keeps one exact Testnet transaction across failures and v
   };
   storage.saveNewRun(completed);
   const service = new ReportAnchoringService(storage, env.value);
-  t.after(() => {
-    service.onModuleDestroy();
+  t.after(async () => {
+    await service.onModuleDestroy();
     storage.onApplicationShutdown();
     env.cleanup();
   });
@@ -86,9 +86,12 @@ test('report anchoring keeps one exact Testnet transaction across failures and v
     nonce: SequenceNumber.create(2),
     allFinal: false,
   }));
-  await assert.rejects(
-    () => service.anchor(storage.getRun(completed.id)),
-    /pending Testnet transaction/,
+  const queued = service.queue(storage.getRun(completed.id));
+  assert.equal(queued.anchoring, 'queued');
+  assert.equal(storage.nextReportAnchor()?.id, completed.id);
+  assert.equal(
+    (await service.anchor(storage.getRun(completed.id))).anchoring,
+    'queued',
   );
   const sent: string[] = [];
   t.mock.method(
@@ -144,7 +147,9 @@ test('report anchoring keeps one exact Testnet transaction across failures and v
     /does not match this report/,
   );
   result.outcome.summary.dataRegistered.data = receipt.reportDigest;
-  const anchored = await service.anchor(storage.getRun(completed.id));
+  service.onModuleInit();
+  await service['work'];
+  const anchored = storage.getRun(completed.id).receipt!;
   assert.equal(anchored.anchoring, 'anchored');
   assert.equal(anchored.anchor?.transaction, sent[0]);
   assert.equal(anchored.signature, receipt.signature);

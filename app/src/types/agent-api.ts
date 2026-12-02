@@ -23,6 +23,7 @@ export interface AgentClient {
     create(input: RunInput, signal?: AbortSignal): Promise<AgentRun>;
     get(id: string, signal?: AbortSignal): Promise<AgentRun>;
     list(signal?: AbortSignal): Promise<RunSummary[]>;
+    getReportAnchor(id: string, signal?: AbortSignal): Promise<SignedReceipt>;
     anchorReport(id: string, signal?: AbortSignal): Promise<SignedReceipt>;
     cancel(id: string, signal?: AbortSignal): Promise<AgentRun>;
     events(

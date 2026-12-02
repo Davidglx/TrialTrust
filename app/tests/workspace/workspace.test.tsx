@@ -767,14 +767,17 @@ describe('connected screening workspace', () => {
     await screen.findByRole('heading', { name: 'Screening summary' });
     expect(window.location.search).toBe('?run=' + runId);
   });
-  it('anchors the signed report and links the finalized transaction', async () => {
-    const user = userEvent.setup();
+  it('follows automatic report anchoring and links the finalized transaction without a click', async () => {
     const completed = completedRun();
     const transaction = 'f'.repeat(64);
     vi.mocked(client.health).mockResolvedValue({ ...health, reportAnchoring: true });
-    vi.mocked(client.runs.anchorReport)
+    vi.mocked(client.runs.get).mockResolvedValue({
+      ...completed,
+      receipt: { ...completed.receipt!, anchoring: 'queued' },
+    });
+    vi.mocked(client.runs.getReportAnchor)
       .mockResolvedValueOnce({ ...completed.receipt!, anchoring: 'pending' })
-      .mockResolvedValueOnce({
+      .mockResolvedValue({
         ...completed.receipt!,
         anchoring: 'anchored',
         anchor: {
@@ -785,18 +788,36 @@ describe('connected screening workspace', () => {
       });
     window.history.replaceState(null, '', '/workspace?run=' + runId);
     render(<WorkspaceApp />);
-    await user.click(await screen.findByRole('button', { name: 'Anchor report' }));
-    await screen.findByText('The transaction is awaiting Testnet finality.');
-    expect(screen.queryByRole('link', { name: 'View report anchor' })).toBeNull();
-    const check = screen.getByRole<HTMLButtonElement>('button', { name: 'Check anchor status' });
-    await waitFor(() => expect(check.disabled).toBe(false));
-    await user.click(check);
-    const link = await screen.findByRole('link', { name: 'View report anchor' });
+    await screen.findByText('TrialTrust is preparing the anchor for Testnet.');
+    expect(screen.queryByRole('button', { name: 'Anchor saved report' })).toBeNull();
+    await screen.findByText('The transaction is awaiting Testnet finality.', {}, { timeout: 2500 });
+    const link = await screen.findByRole('link', { name: 'View report anchor' }, { timeout: 4000 });
     expect(link.getAttribute('href')).toBe(
       `https://ccdexplorer.io/testnet/transaction/${transaction}`,
     );
-    expect(client.runs.anchorReport).toHaveBeenCalledTimes(2);
-    expect(client.runs.anchorReport).toHaveBeenCalledWith(runId, expect.any(AbortSignal));
+    expect(client.runs.anchorReport).not.toHaveBeenCalled();
+    expect(client.runs.getReportAnchor).toHaveBeenCalledTimes(2);
+    expect(client.runs.getReportAnchor).toHaveBeenCalledWith(runId, expect.any(AbortSignal));
+  }, 10000);
+  it('queues an older saved report from its recovery action', async () => {
+    const user = userEvent.setup();
+    vi.mocked(client.health).mockResolvedValue({ ...health, reportAnchoring: true });
+    vi.mocked(client.runs.anchorReport).mockResolvedValue({
+      ...completedRun().receipt!,
+      anchoring: 'queued',
+    });
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+    render(<WorkspaceApp />);
+    const button = await screen.findByRole<HTMLButtonElement>('button', {
+      name: 'Anchor saved report',
+    });
+    await waitFor(() => expect(button.disabled).toBe(false));
+    await user.click(button);
+    await screen.findByText('TrialTrust is preparing the anchor for Testnet.');
+    expect(client.runs.anchorReport).toHaveBeenCalledExactlyOnceWith(
+      runId,
+      expect.any(AbortSignal),
+    );
   });
   it('opens a saved run from recent history without starting another one', async () => {
     const user = userEvent.setup();

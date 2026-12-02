@@ -425,9 +425,10 @@ export default function WorkspaceApp({
                     run={agent.run}
                     patient={intake.patient}
                     onAnchorReport={
-                      connection.health?.reportAnchoring
-                        ? (signal) => agent.anchorReport(agent.run!.id, signal)
-                        : undefined
+                      connection.health?.reportAnchoring ? agent.anchorReport : undefined
+                    }
+                    onReadAnchor={
+                      connection.health?.reportAnchoring ? agent.refreshReportAnchor : undefined
                     }
                     onNewCase={newCase}
                     registryPaymentHint={

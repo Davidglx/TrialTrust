@@ -105,6 +105,18 @@ export class StorageService implements OnApplicationShutdown {
         ).changes === 1
     );
   }
+  nextReportAnchor(): AgentRun | undefined {
+    const row = this.database
+      .prepare(
+        `SELECT payload FROM runs
+         WHERE json_extract(payload, '$.stage') = 'completed'
+           AND json_extract(payload, '$.receipt.anchoring') IN ('queued', 'pending')
+         ORDER BY CASE WHEN json_extract(payload, '$.receipt.anchoring') = 'pending' THEN 0 ELSE 1 END, rowid
+         LIMIT 1`,
+      )
+      .get();
+    return row ? (JSON.parse(row.payload as string) as AgentRun) : undefined;
+  }
   findReportAnchorAttempt(id: string): ReportAnchorAttempt | undefined {
     const row = this.database
       .prepare('SELECT payload FROM report_anchor_attempts WHERE run_id = ?')

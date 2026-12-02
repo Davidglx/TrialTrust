@@ -3,7 +3,9 @@ import {
   HttpException,
   Inject,
   Injectable,
+  Logger,
   OnModuleDestroy,
+  OnModuleInit,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { verify } from 'node:crypto';
@@ -34,39 +36,75 @@ import type {
 import { StorageService } from '../storage/storage.service.js';
 
 @Injectable()
-export class ReportAnchoringService implements OnModuleDestroy {
+export class ReportAnchoringService implements OnModuleInit, OnModuleDestroy {
   private readonly transport = new GrpcTransport({
     host: 'grpc.testnet.concordium.com:20000',
     channelCredentials: credentials.createSsl(),
     timeout: 10_000,
   });
   private readonly chain = new ConcordiumGRPCClient(this.transport);
-  private busy = false;
+  private readonly logger = new Logger(ReportAnchoringService.name);
+  private timer?: ReturnType<typeof setInterval>;
+  private work?: Promise<void>;
 
   constructor(
     private readonly storage: StorageService,
     @Inject(ENVIRONMENT) private readonly environment: Environment,
   ) {}
 
+  onModuleInit(): void {
+    if (!this.environment.REPORT_ANCHOR_ACCOUNT) return;
+    this.timer = setInterval(() => this.drain(), 2500);
+    this.timer.unref();
+    this.drain();
+  }
+
+  private drain(): void {
+    if (this.work) return;
+    const run = this.storage.nextReportAnchor();
+    if (!run) return;
+    this.work = this.process(run).finally(() => {
+      this.work = undefined;
+    });
+  }
+
+  private async process(run: AgentRun): Promise<void> {
+    try {
+      await this.anchor(run);
+    } catch (error) {
+      this.logger.warn(
+        error instanceof Error ? error.message : 'Report anchor failed',
+      );
+      if (
+        error instanceof ConflictException &&
+        run.receipt &&
+        run.receipt.anchoring !== 'failed'
+      ) {
+        run.receipt.anchoring = 'failed';
+        this.storage.saveRun(run);
+      }
+    }
+  }
+
+  queue(run: AgentRun): SignedReceipt {
+    const receipt = this.signedReceipt(run);
+    if (
+      receipt.anchoring === 'anchored' ||
+      receipt.anchoring === 'queued' ||
+      receipt.anchoring === 'pending'
+    )
+      return receipt;
+    this.requirePublisher();
+    receipt.anchoring = 'queued';
+    this.storage.saveRun(run);
+    return receipt;
+  }
+
   async anchor(run: AgentRun): Promise<SignedReceipt> {
-    const { receipt, report } = run;
-    if (run.stage !== 'completed' || !report || !receipt)
-      throw new ConflictException(
-        'Only completed, signed reports can be anchored',
-      );
-    const digest = CanonicalJsonHelpers.digest(report);
-    if (!this.hasValidSignature(receipt, digest))
-      throw new ConflictException('The report signature could not be verified');
+    const receipt = this.signedReceipt(run);
     if (receipt.anchoring === 'anchored') return receipt;
-    if (!this.environment.REPORT_ANCHOR_ACCOUNT)
-      throw new ServiceUnavailableException(
-        'Testnet report anchoring is not configured',
-      );
-    if (this.busy)
-      throw new ConflictException(
-        'Another report anchor is being checked. Try again shortly.',
-      );
-    this.busy = true;
+    this.requirePublisher();
+    const digest = receipt.reportDigest;
     try {
       const consensus = await this.chain.getConsensusStatus();
       if (
@@ -132,10 +170,7 @@ export class ReportAnchoringService implements OnModuleDestroy {
         this.environment.REPORT_ANCHOR_ACCOUNT,
       );
       const { nonce, allFinal } = await this.chain.getNextAccountNonce(sender);
-      if (!allFinal)
-        throw new ConflictException(
-          'The anchor publisher has a pending Testnet transaction. Try again shortly.',
-        );
+      if (!allFinal) return receipt;
       const expiry = Math.floor(Date.now() / 1000) + 180;
       const signed = await Transaction.sign(
         Transaction.registerData({
@@ -174,9 +209,25 @@ export class ReportAnchoringService implements OnModuleDestroy {
       throw new ServiceUnavailableException(
         'Could not reach Concordium Testnet. Check the report anchor again.',
       );
-    } finally {
-      this.busy = false;
     }
+  }
+
+  private signedReceipt(run: AgentRun): SignedReceipt {
+    const { receipt, report } = run;
+    if (run.stage !== 'completed' || !report || !receipt)
+      throw new ConflictException(
+        'Only completed, signed reports can be anchored',
+      );
+    if (!this.hasValidSignature(receipt, CanonicalJsonHelpers.digest(report)))
+      throw new ConflictException('The report signature could not be verified');
+    return receipt;
+  }
+
+  private requirePublisher(): void {
+    if (!this.environment.REPORT_ANCHOR_ACCOUNT)
+      throw new ServiceUnavailableException(
+        'Testnet report anchoring is not configured',
+      );
   }
 
   private hasValidSignature(receipt: SignedReceipt, digest: string): boolean {
@@ -210,12 +261,17 @@ export class ReportAnchoringService implements OnModuleDestroy {
   }
 
   private resetAttempt(run: AgentRun, receipt: SignedReceipt) {
-    receipt.anchoring = 'not_anchored';
+    receipt.anchoring = 'failed';
     delete receipt.anchor;
     this.storage.finishReportAnchorAttempt(run);
   }
 
-  onModuleDestroy(): void {
-    this.transport.close();
+  async onModuleDestroy(): Promise<void> {
+    clearInterval(this.timer);
+    try {
+      await this.work;
+    } finally {
+      this.transport.close();
+    }
   }
 }
