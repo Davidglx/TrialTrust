@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import test from "node:test";
-import { TrialTrustApiError, TrialTrustClient } from "@trialtrust/sdk";
+import {
+  TrialTrustApiError,
+  TrialTrustClient,
+  type TrialSearch,
+} from "@trialtrust/sdk";
 
 test("uses the actual API paths, preserves query values, and returns typed resources", async (t) => {
   const trial = { id: "ISRCTN12345678", title: "A study" };
@@ -11,16 +15,23 @@ test("uses the actual API paths, preserves query values, and returns typed resou
     report: { runId: run.id },
     receipt: { keyId: "test-key" },
   };
-  const requests = [];
+  const requests: {
+    method?: string;
+    url: URL;
+    authorization?: string;
+    accept?: string;
+  }[] = [];
   const server = createServer((request, response) => {
+    assert.ok(request.url);
+    const url = new URL(request.url, "http://localhost");
     requests.push({
       method: request.method,
-      url: new URL(request.url, "http://localhost"),
+      url,
       authorization: request.headers.authorization,
       accept: request.headers.accept,
     });
-    const path = requests.at(-1).url.pathname;
-    const routes = {
+    const path = url.pathname;
+    const routes: Record<string, unknown> = {
       "/api/trials": { trials: [trial], nextPageToken: "next+page&=" },
       "/api/trials/ISRCTN12345678": trial,
       "/api/runs": { runs: [run] },
@@ -33,19 +44,22 @@ test("uses the actual API paths, preserves query values, and returns typed resou
     response.end(JSON.stringify(routes[path] ?? { message: "Unknown path" }));
   });
   server.listen(0, "127.0.0.1");
-  t.after(() => new Promise((resolve) => server.close(resolve)));
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
   await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
   const client = new TrialTrustClient({
-    baseUrl: `http://127.0.0.1:${server.address().port}/api/`,
+    baseUrl: `http://127.0.0.1:${address.port}/api/`,
     token: "fixture-token",
   });
-  const query = {
+  const query: TrialSearch = {
     condition: "Type 2 diabetes & sleep",
     registry: "isrctn",
     location: "United Kingdom",
   };
   const page = await client.searchTrials(query);
   assert.deepEqual(page.trials, [trial]);
+  assert.ok(page.nextPageToken);
   await client.searchTrials({
     ...query,
     pageSize: 9,
@@ -78,11 +92,12 @@ test("preserves API errors and cancellation without following redirects", async 
   const client = new TrialTrustClient({
     baseUrl: "http://localhost:4180/api",
     fetch: async (url, options) => {
+      assert.ok(options);
       assert.equal(options.credentials, "same-origin");
       assert.equal(options.redirect, "error");
-      assert.equal(options.headers.has("Authorization"), false);
-      options.signal.throwIfAborted();
-      if (url.endsWith("/missing")) {
+      assert.equal(new Headers(options.headers).has("Authorization"), false);
+      options.signal?.throwIfAborted();
+      if (String(url).endsWith("/missing")) {
         return Response.json({ message: "Run not found" }, { status: 404 });
       }
       return new Response("<html>Workspace</html>", {
@@ -97,7 +112,10 @@ test("preserves API errors and cancellation without following redirects", async 
       error.status === 404 &&
       error.message === "Run not found",
   );
-  await assert.rejects(client.listRuns(), (error) => error.status === 502);
+  await assert.rejects(
+    client.listRuns(),
+    (error) => error instanceof TrialTrustApiError && error.status === 502,
+  );
   abort.abort();
   await assert.rejects(client.listRuns(abort.signal), { name: "AbortError" });
   assert.throws(() => client.getRun(".."), TypeError);
