@@ -486,6 +486,17 @@ test('paid screening persists a sponsored transfer before submission and resumes
     await payments.prepareBrowser(browserId, nextSession),
     prepared,
   );
+  registryCheck.mock.mockImplementationOnce(async () => {
+    throw new AgentError(
+      'SPECIALIST_UNVERIFIED',
+      'The specialist badge was revoked',
+    );
+  });
+  await assert.rejects(
+    payments.prepareBrowser(browserId, nextSession),
+    /badge was revoked/,
+  );
+  assert.equal(payments.get(browserId, nextSession).status, 'browser');
   const sponsored = Transaction.signableFromJSON(
     JSON.parse(prepared.sponsoredTransaction),
   );

@@ -13,7 +13,28 @@ Wallet sessions scope patient records and runs through the `record_owners` SQLit
 
 Configure `CORS_ORIGIN` and any extra comma-separated `WALLET_ALLOWED_ORIGINS`; use an empty extra-origins value in a deployment with one browser origin. A TLS gRPC read from `grpc.testnet.concordium.com:20000` is required during verification. The genesis hash is checked before fetching account keys. Sessions are in memory and are invalidated by backend restarts. Multi-instance deployments need a shared session/challenge store. No signing keys, patient data, transactions, or fees are involved in the node lookup.
 
-## Specialist signing key registry
+## Official Concordium Agent Registry
+
+TrialTrust can verify its specialist through Concordium’s hosted badge resolver on Testnet. It checks the official CIS-8004 registry, the badge and owner, the active status, and the exact Agent Card hash. The registered card also binds the badge to the Ed25519 key used by this backend. A failed or unavailable check stops payment preparation and the screening handoff.
+
+1. Get the backend’s public `signingKey` from the wallet-authenticated `GET /api/agents/specialist-registration`. Build the backend and generate the initial public card.
+
+   ```bash
+   node dist/specialist-agent-card.js "<testnet-owner>" "<public-signing-key-hex>" > agent-card.initial.json
+   ```
+
+2. Use the official [Agent Registry](https://agent-registry.concordium.com/) or the [MCP registration builder](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/mcp-service.html) with `network: testnet`. Register with the specialist owner’s wallet on CIS-8004 contract `<12802,0>`. If registering with an initial Agent Card URL, publish the exact initial JSON bytes over HTTPS first and use their SHA-256 hash.
+3. After the mint finalizes, regenerate the card with the new short badge. Publish the resulting JSON bytes at a stable HTTPS URL. Use the official `build_set_agent_uri` tool and the same owner wallet to commit the URL and SHA-256 hash together.
+
+   ```bash
+   node dist/specialist-agent-card.js "<testnet-owner>" "<public-signing-key-hex>" "<short-badge>" > agent-card.json
+   shasum -a 256 agent-card.json
+   curl -fsS "https://agent-registry-mcp.concordium.com/v1/check-badge/<short-badge>?network=testnet"
+   ```
+
+4. After the resolver reports a valid badge, set `SPECIALIST_CIS8004_BADGE`, `SPECIALIST_CIS8004_OWNER` and `SPECIALIST_CIS8004_CARD` to the short badge, owner account and local path to the **exact published card bytes**. Restart the backend. The official resolver takes precedence over the custom registry when these settings are present.
+
+## TrialTrust specialist signing key registry
 
 Set `SPECIALIST_REGISTRY_CONTRACT` to the initialized TrialTrust registry address as `index,subindex` and `SPECIALIST_REGISTRY_OWNER` to the Testnet owner account. Set both after registration. The coordinator checks the specialist's Ed25519 signing key and Agent Card hash in the latest finalized Testnet block before sending each specialist request. An unavailable registry or failed verification stops the handoff and prevents submission of a new paid screening transfer. Empty settings retain local signature verification for standalone development.
 

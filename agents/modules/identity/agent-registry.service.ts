@@ -15,8 +15,10 @@ import {
   readSpecialistRegistry,
   type Environment,
 } from '../../config/environment.js';
+import { readSpecialistBadge } from '../../config/specialist-badge.js';
 import { TESTNET_GENESIS_HASH } from '../../config/wallet-network.js';
 import { AgentError } from '../../helpers/run-errors.js';
+import { ConcordiumBadgeVerifier } from './concordium-badge.js';
 import { IdentityService } from './identity.service.js';
 
 @Injectable()
@@ -28,11 +30,22 @@ export class AgentRegistryService implements OnModuleDestroy {
   });
   private readonly client = new ConcordiumGRPCClient(this.transport);
   private readonly registry;
+  private readonly officialBadge?: ConcordiumBadgeVerifier;
 
   constructor(
     @Inject(ENVIRONMENT) environment: Environment,
     private readonly identity: IdentityService,
   ) {
+    const official = readSpecialistBadge(
+      environment.SPECIALIST_CIS8004_BADGE,
+      environment.SPECIALIST_CIS8004_OWNER,
+      environment.SPECIALIST_CIS8004_CARD,
+    );
+    if (official)
+      this.officialBadge = new ConcordiumBadgeVerifier(
+        official,
+        identity.specialistRegistration().signingKey,
+      );
     this.registry = readSpecialistRegistry(
       environment.SPECIALIST_REGISTRY_CONTRACT,
       environment.SPECIALIST_REGISTRY_OWNER,
@@ -40,10 +53,11 @@ export class AgentRegistryService implements OnModuleDestroy {
   }
 
   get configured(): boolean {
-    return this.registry !== undefined;
+    return Boolean(this.officialBadge || this.registry);
   }
 
   async requireVerifiedSpecialist(): Promise<void> {
+    if (this.officialBadge) return this.officialBadge.requireActive();
     const registry = this.registry;
     if (!registry) return;
 

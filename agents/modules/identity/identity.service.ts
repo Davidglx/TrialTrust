@@ -77,7 +77,8 @@ export class IdentityService {
       identity: 'local_signing_key',
       registryVerification:
         card.id === 'screening-specialist' &&
-        this.environment.SPECIALIST_REGISTRY_CONTRACT
+        (this.environment.SPECIALIST_REGISTRY_CONTRACT ||
+          this.environment.SPECIALIST_CIS8004_BADGE)
           ? 'configured'
           : 'not_connected',
     })) as AgentCard[];
