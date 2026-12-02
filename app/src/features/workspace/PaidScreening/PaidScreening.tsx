@@ -43,7 +43,7 @@ export function PaidScreening({
       <PanelTitle>
         <Row>
           <Wallet size={20} />
-          <h2>Paid screening</h2>
+          <h2>{job.runId ? 'Paid screening' : 'Review Testnet payment'}</h2>
         </Row>
         {job.runId ? (
           <p role="status">Testnet payment verified. Your screening run is ready to open.</p>
@@ -89,7 +89,7 @@ export function PaidScreening({
           <Row>
             {offer && !expired && !hash && !payment.submitted && (
               <PrimaryButton disabled={disabled} onClick={() => void payment.approve()}>
-                {busy ? 'Waiting for wallet…' : 'Approve in wallet'}
+                {busy ? 'Waiting for wallet…' : 'Pay in wallet'}
               </PrimaryButton>
             )}
             {job.status === 'quoted' && (

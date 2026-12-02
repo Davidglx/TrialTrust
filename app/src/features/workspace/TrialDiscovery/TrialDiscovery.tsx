@@ -1,5 +1,5 @@
 import { SelectField } from '../../../components/SelectField/SelectField';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   Search,
   MapPin,
@@ -51,6 +51,14 @@ export function TrialDiscovery({
   const [title, setTitle] = useState('');
   const [protocol, setProtocol] = useState('');
   const [problem, setProblem] = useState('');
+  const paymentHintId = useId();
+  const selectedCount = discovery.selected.length;
+  const paymentHint =
+    !onPaidStart || selectedCount
+      ? registryPaymentHint
+      : discovery.trials.length
+        ? 'Select at least one study below to review payment.'
+        : 'Search for studies, then select the ones you want to screen.';
   function submitProtocol(start: (input: RunInput) => void) {
     setProblem('');
     if (!title.trim() || !protocol.trim()) {
@@ -178,6 +186,32 @@ export function TrialDiscovery({
                 </p>
               )}
               {discovery.error && <ErrorMessage role="alert">{discovery.error}</ErrorMessage>}
+              <SelectionBar $sticky={selectedCount > 0}>
+                <div>
+                  <strong>
+                    {selectedCount
+                      ? `${selectedCount} trial${selectedCount === 1 ? '' : 's'} selected`
+                      : 'Paid registry screening'}
+                  </strong>
+                  <p id={paymentHintId}>{paymentHint}</p>
+                </div>
+                <PrimaryButton
+                  disabled={
+                    !selectedCount || !onPaidStart || paidBusy || discovery.busy || busy || locked
+                  }
+                  aria-describedby={paymentHintId}
+                  onClick={() =>
+                    onPaidStart?.({
+                      patientId: patient.id,
+                      trialIds: discovery.selected,
+                      maxTrials: selectedCount,
+                    })
+                  }
+                >
+                  {paidBusy && <LoaderCircle className="spin" size={15} />}
+                  Review payment
+                </PrimaryButton>
+              </SelectionBar>
               {discovery.trials.length > 0 ? (
                 <>
                   <div className="results-heading">
@@ -265,40 +299,15 @@ export function TrialDiscovery({
                   <h3>
                     {discovery.searched
                       ? 'No trials found for this search'
-                      : 'A protocol for every finding.'}
+                      : 'Search the trial registry'}
                   </h3>
                   <p>
                     {discovery.searched
                       ? 'Try a broader condition or a different location.'
-                      : 'Search by condition, then select the studies you want to screen.'}
+                      : 'Enter a condition above to find studies.'}
                   </p>
                 </EmptyState>
               )}
-              <SelectionBar>
-                <div>
-                  <strong>
-                    {discovery.selected.length
-                      ? `${discovery.selected.length} trial${discovery.selected.length === 1 ? '' : 's'} selected`
-                      : 'Paid registry screening'}
-                  </strong>
-                  <p>{registryPaymentHint}</p>
-                </div>
-                <PrimaryButton
-                  disabled={
-                    !discovery.selected.length || !onPaidStart || paidBusy || busy || locked
-                  }
-                  onClick={() =>
-                    onPaidStart?.({
-                      patientId: patient.id,
-                      trialIds: discovery.selected,
-                      maxTrials: discovery.selected.length,
-                    })
-                  }
-                >
-                  {paidBusy && <LoaderCircle className="spin" size={15} />}
-                  Review payment
-                </PrimaryButton>
-              </SelectionBar>
             </>
           ) : (
             <form

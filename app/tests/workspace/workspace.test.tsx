@@ -170,21 +170,33 @@ describe('connected screening workspace', () => {
         });
       const view = render(<WorkspaceApp walletSession={session} />);
       await saveSample(user);
+      const review = screen.getByRole<HTMLButtonElement>('button', { name: 'Review payment' });
+      expect(review.disabled).toBe(true);
+      expect(
+        screen.getByText('Search for studies, then select the ones you want to screen.'),
+      ).toBeTruthy();
       await user.click(screen.getByRole('button', { name: 'Search trials' }));
-      await user.click(await screen.findByRole('checkbox', { name: `Select ${trial.id}` }));
-      await user.click(screen.getByRole('button', { name: 'Review payment' }));
+      await screen.findByText('Select at least one study below to review payment.');
+      expect(review.disabled).toBe(true);
+      await user.click(screen.getByRole('checkbox', { name: `Select ${trial.id}` }));
+      expect(review.disabled).toBe(false);
+      await user.click(review);
       const checkout = await screen.findByRole('region', { name: 'Paid screening' });
+      expect(
+        within(checkout).getByRole('heading', { name: 'Review Testnet payment' }),
+      ).toBeTruthy();
+      expect(document.activeElement).toBe(checkout);
       expect(within(checkout).getByText(new RegExp(trial.id))).toBeTruthy();
       expect(within(checkout).getByText(/0.01 CCD on Concordium Testnet/)).toBeTruthy();
       expect(sendSponsoredTransaction).not.toHaveBeenCalled();
-      await user.click(screen.getByRole('button', { name: 'Approve in wallet' }));
+      await user.click(screen.getByRole('button', { name: 'Pay in wallet' }));
       await screen.findByText('Connect the signed-in Testnet account in Concordium Wallet.');
       chain = '4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796';
-      await user.click(screen.getByRole('button', { name: 'Approve in wallet' }));
+      await user.click(screen.getByRole('button', { name: 'Pay in wallet' }));
       await screen.findByText('The wallet transfer does not match the reviewed Testnet quote.');
       expect(sendSponsoredTransaction).not.toHaveBeenCalled();
       sponsoredResponse = sponsoredTransaction;
-      await user.click(screen.getByRole('button', { name: 'Approve in wallet' }));
+      await user.click(screen.getByRole('button', { name: 'Pay in wallet' }));
       await screen.findByText('The connection closed');
       expect(sendSponsoredTransaction).toHaveBeenCalledExactlyOnceWith(
         buyer.address,
@@ -231,7 +243,7 @@ describe('connected screening workspace', () => {
     try {
       render(<WorkspaceApp walletSession={session} />);
       expect(await screen.findByText(/This quote has expired/)).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Approve in wallet' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Pay in wallet' })).toBeNull();
       const check = screen.getByRole<HTMLButtonElement>('button', { name: 'Check payment' });
       expect(check.disabled).toBe(true);
       fireEvent.change(screen.getByRole('textbox', { name: 'Testnet transaction hash' }), {

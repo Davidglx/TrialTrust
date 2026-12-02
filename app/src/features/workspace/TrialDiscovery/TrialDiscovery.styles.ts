@@ -130,8 +130,11 @@ export const TrialCard = styled.article<{ $selected: boolean }>`
     font-size: 12px;
   }
 `;
-export const SelectionBar = styled.div`
-  margin-top: 26px;
+export const SelectionBar = styled.div<{ $sticky: boolean }>`
+  position: ({$sticky}) => ($sticky ? 'sticky': 'relative');
+  top: 12px;
+  z-index: 2;
+  margin-top: 22px;
   border-radius: 6px;
   background: #f1f3f3;
   padding: 20px;
