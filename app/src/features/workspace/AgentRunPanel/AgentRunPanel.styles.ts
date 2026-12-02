@@ -37,8 +37,16 @@ export const RunRoot = styled.div`
     flex-wrap: wrap;
     margin-top: 28px;
   }
-  .cancel-icon {
+  .cancel-run {
     color: #b74336;
+  }
+  .cancel-run:hover:not(:disabled) {
+    background: #fcf0ed;
+    color: #96372c;
+  }
+  .cancel-run:focus-visible {
+    outline: 2px solid #b74336;
+    outline-offset: 2px;
   }
   .run-actions > span {
     font-size: 12px;
