@@ -13,6 +13,12 @@ Wallet sessions scope patient records and runs through the `record_owners` SQLit
 
 Configure `CORS_ORIGIN` and any extra comma-separated `WALLET_ALLOWED_ORIGINS`; use an empty extra-origins value in a deployment with one browser origin. A TLS gRPC read from `grpc.testnet.concordium.com:20000` is required during verification. The genesis hash is checked before fetching account keys. Sessions are in memory and are invalidated by backend restarts. Multi-instance deployments need a shared session/challenge store. No signing keys, patient data, transactions, or fees are involved in the node lookup.
 
+## Specialist signing key registry
+
+Set `SPECIALIST_REGISTRY_CONTRACT` to the initialized TrialTrust registry address as `index,subindex` and `SPECIALIST_REGISTRY_OWNER` to the Testnet owner account. Set both after registration. The coordinator checks the specialist's Ed25519 signing key and Agent Card hash in the latest finalized Testnet block before sending each specialist request. An unavailable registry or failed verification stops the handoff and prevents submission of a new paid screening transfer. Empty settings retain local signature verification for standalone development.
+
+`GET /api/agents/specialist-registration` returns the public signing key, card hash and hex transaction parameter for the active specialist identity. The hash covers canonical JSON for the specialist card with its runtime `registryVerification` field excluded. See [the registry build and registration instructions](../smart-contracts/agent-registry/README.md).
+
 ## Additional registry searches
 
 `GET /api/trials?registry=isrctn&condition=Asthma&location=United%20Kingdom&pageSize=5` searches the public ISRCTN WHO XML feed. `registry` defaults to ClinicalTrials.gov when omitted. ISRCTN searches inspect at most 20 matching records and retain recruiting or not-yet-recruiting records; there is no page token. Location is a recruitment country for ISRCTN. Records keep their registry ID, fixed source URL, retrieval time, eligibility text, inclusion/exclusion criteria, and digest. The WHO feed does not provide an update timestamp, so `lastUpdated` remains null.

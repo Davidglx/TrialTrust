@@ -1,0 +1,14 @@
+[package]
+name = "trialtrust-agent-registry"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+concordium-std = { version = "11", default-features = false, features = ["bump_alloc"] }
+
+[dev-dependencies]
+concordium-smart-contract-testing = "5"

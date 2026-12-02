@@ -1,4 +1,4 @@
-import { AccountAddress } from '@concordium/web-sdk';
+import { AccountAddress, ContractAddress } from '@concordium/web-sdk';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 
@@ -17,6 +17,8 @@ const environmentSchema = z.object({
   API_ACCESS_TOKEN: z.string().default(''),
   CORS_ORIGIN: z.string().url().default('http://localhost:4180'),
   DATA_DIRECTORY: z.string().default('./data'),
+  SPECIALIST_REGISTRY_CONTRACT: z.string().default(''),
+  SPECIALIST_REGISTRY_OWNER: z.string().default(''),
   ML_SERVICE_URL: z.string().default(''),
   ML_SERVICE_TOKEN: z.string().default(''),
   ML_RETRIEVAL_MODE: z
@@ -99,7 +101,31 @@ export function readEnvironment(input: NodeJS.ProcessEnv = process.env) {
       );
     }
   }
+  readSpecialistRegistry(
+    value.SPECIALIST_REGISTRY_CONTRACT,
+    value.SPECIALIST_REGISTRY_OWNER,
+  );
   return { ...value, DATA_DIRECTORY: resolve(value.DATA_DIRECTORY) };
+}
+
+export function readSpecialistRegistry(contract: string, owner: string) {
+  if (!contract && !owner) return undefined;
+  const coordinates = /^(\d{1,20}),(\d{1,20})$/.exec(contract);
+  try {
+    if (!coordinates) throw new Error();
+    const index = BigInt(coordinates[1]);
+    const subindex = BigInt(coordinates[2]);
+    if (index > 0xffffffffffffffffn || subindex > 0xffffffffffffffffn)
+      throw new Error();
+    return {
+      address: ContractAddress.create(index, subindex),
+      owner: AccountAddress.fromBase58(owner),
+    };
+  } catch {
+    throw new Error(
+      'Specialist registry requires a Testnet contract index,subindex and account owner',
+    );
+  }
 }
 
 export type Environment = ReturnType<typeof readEnvironment>;

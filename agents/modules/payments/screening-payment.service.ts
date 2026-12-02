@@ -10,11 +10,13 @@ import {
 import type { PaymentPayload } from '@x402/core/types';
 import { ENVIRONMENT, type Environment } from '../../config/environment.js';
 import { TESTNET_PAYMENT_NETWORK } from '../../config/wallet-network.js';
+import { AgentError } from '../../helpers/run-errors.js';
 import { CanonicalJsonHelpers } from '../../helpers/canonical-json.js';
 import { TrialCriteriaHelpers } from '../../helpers/trial-criteria.js';
 import type { ScreeningPaymentJob } from '../../types/screening-payment.js';
 import type { WalletSession } from '../../types/wallet-auth.js';
 import type { ProvidedTrial } from '../trials/dto/provided-trial.dto.js';
+import { AgentRegistryService } from '../identity/agent-registry.service.js';
 import { RunsService } from '../runs/runs.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { ConcordiumPaymentService } from './concordium-payment.service.js';
@@ -26,6 +28,7 @@ export class ScreeningPaymentService {
     private readonly storage: StorageService,
     private readonly runs: RunsService,
     private readonly concordium: ConcordiumPaymentService,
+    private readonly registry: AgentRegistryService,
     @Inject(ENVIRONMENT) private readonly environment: Environment,
   ) {}
 
@@ -113,6 +116,13 @@ export class ScreeningPaymentService {
         if (Date.now() >= job.expiresAt)
           throw new ConflictException('This payment quote expired');
         this.runs.checkCapacity(job.input, job.owner);
+        try {
+          await this.registry.requireVerifiedSpecialist();
+        } catch (error) {
+          if (error instanceof AgentError)
+            throw new ServiceUnavailableException(error.message);
+          throw error;
+        }
         const state = await this.concordium.prepare(job, payload);
         const updated = { ...job, state };
         if (!this.storage.updatePaymentJob(job, updated))
