@@ -276,6 +276,9 @@ export function usePatientIntake(client: AgentClient) {
   return { patient, setPatient, busy, error, save, clear };
 }
 
+type ShortlistedTrial = Pick<TrialSnapshot, 'id' | 'title' | 'source'>;
+const maxSelectedTrials = 5;
+
 export function useTrialDiscovery(client: AgentClient) {
   const [registry, updateRegistry] = useState<TrialRegistry>('clinicaltrials.gov');
   const [condition, setCondition] = useState('');
@@ -283,7 +286,7 @@ export function useTrialDiscovery(client: AgentClient) {
   const [trials, setTrials] = useState<TrialSnapshot[]>([]);
   const [resultsCondition, setResultsCondition] = useState('');
   const [relevanceRanked, setRelevanceRanked] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<ShortlistedTrial[]>([]);
   const [nextPage, setNextPage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [searched, setSearched] = useState(false);
@@ -325,7 +328,6 @@ export function useTrialDiscovery(client: AgentClient) {
           [...(more ? current : []), ...result.trials].map((trial) => [trial.id, trial]),
         ).values(),
       ]);
-      if (!more) setSelected([]);
       setRelevanceRanked((current) => {
         if (more && !result.trials.length) return current;
         return result.retrieval?.scope === 'supplied_candidates' && (!more || current);
@@ -352,21 +354,22 @@ export function useTrialDiscovery(client: AgentClient) {
     setResultsCondition('');
     setRelevanceRanked(false);
     lastQuery.current = null;
-    setSelected([]);
     setNextPage(null);
     setSearched(false);
     setBusy(false);
     setError('');
   }
-  function toggle(id: string) {
+  function toggle(trial: ShortlistedTrial) {
+    if (selected.length >= maxSelectedTrials && !selected.some((entry) => entry.id === trial.id)) {
+      setError('Select up to five trials for one run.');
+      return;
+    }
     setError('');
     setSelected((current) => {
-      if (current.includes(id)) return current.filter((value) => value !== id);
-      if (current.length >= 5) {
-        setError('Select up to five trials for one run.');
-        return current;
-      }
-      return [...current, id];
+      if (current.some((entry) => entry.id === trial.id))
+        return current.filter((entry) => entry.id !== trial.id);
+      if (current.length >= maxSelectedTrials) return current;
+      return [...current, { id: trial.id, title: trial.title, source: trial.source }];
     });
   }
   function reset(nextCondition = '') {

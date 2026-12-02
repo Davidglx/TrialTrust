@@ -1,4 +1,3 @@
-import { SelectField } from '../../../components/SelectField/SelectField';
 import { useId, useState } from 'react';
 import {
   Search,
@@ -7,6 +6,8 @@ import {
   LoaderCircle,
   ExternalLink,
   ListOrdered,
+  ListChecks,
+  X,
 } from 'lucide-react';
 import type { RunInput } from '../../../types/api-run';
 import type { TrialSnapshot } from '../../../types/api-trial';
@@ -20,16 +21,26 @@ import {
   Panel,
   PanelTitle,
   Field,
-  Tabs,
   Row,
   PrimaryButton,
   SecondaryButton,
+  QuietButton,
   ErrorMessage,
   Tag,
   BottomBar,
   EmptyState,
 } from '../WorkspaceUI/WorkspaceUI.styles';
-import { DiscoveryRoot, SearchFields, TrialCard, SelectionBar } from './TrialDiscovery.styles';
+import {
+  DiscoveryRoot,
+  SourceTabs,
+  SearchFields,
+  ResultsLayout,
+  TrialCard,
+  ScreeningShortlist,
+} from './TrialDiscovery.styles';
+
+const trialSources = ['clinicaltrials.gov', 'isrctn', 'provided'] as const;
+
 export function TrialDiscovery({
   patient,
   discovery,
@@ -58,14 +69,17 @@ export function TrialDiscovery({
   const [protocol, setProtocol] = useState('');
   const [problem, setProblem] = useState('');
   const paymentHintId = useId();
+  const shortlistHeadingId = useId();
+  const selectedIds = new Set(discovery.selected.map((trial) => trial.id));
   const selectedCount = discovery.selected.length;
+  const activeSource = mode === 'protocol' ? 'provided' : discovery.registry;
   const paymentHint = !onPaidStart
     ? registryPaymentHint
     : selectedCount
-      ? 'Checkout is next. Screening starts after the Testnet payment is verified.'
+      ? 'Review and pay in Testnet checkout.'
       : discovery.trials.length
-        ? 'Select at least one study to continue.'
-        : 'Search for studies, then select the ones you want to screen.';
+        ? 'Select studies to add them here.'
+        : 'Search either registry to add studies here.';
   function submitProtocol(start: (input: RunInput) => void) {
     setProblem('');
     if (!title.trim() || !protocol.trim()) {
@@ -97,38 +111,39 @@ export function TrialDiscovery({
             <Search size={20} />
             <h2>Find the right trials to review</h2>
           </Row>
-          <p>Search ClinicalTrials.gov or ISRCTN, or bring a study protocol of your own.</p>
+          <p>Keep studies from both registries in one shortlist, then screen them together.</p>
         </PanelTitle>
-        <Tabs
+        <SourceTabs
           onKeyDown={NavigationHelpers.handleTabNavigation}
           role="tablist"
           aria-label="Trial source"
         >
-          <button
-            role="tab"
-            tabIndex={mode === 'registry' ? 0 : -1}
-            aria-selected={mode === 'registry'}
-            aria-controls="trial-source-panel"
-            id="registry-tab"
-            onClick={() => setMode('registry')}
-          >
-            Registry search
-          </button>
-          <button
-            role="tab"
-            tabIndex={mode === 'protocol' ? 0 : -1}
-            aria-selected={mode === 'protocol'}
-            aria-controls="trial-source-panel"
-            id="protocol-tab"
-            onClick={() => setMode('protocol')}
-          >
-            Provided protocol
-          </button>
-        </Tabs>
+          {trialSources.map((source) => (
+            <button
+              key={source}
+              type="button"
+              role="tab"
+              tabIndex={source === activeSource ? 0 : -1}
+              aria-selected={source === activeSource}
+              aria-controls="trial-source-panel"
+              id={`trial-source-${source}`}
+              onClick={() => {
+                if (source === 'provided') {
+                  setMode('protocol');
+                } else {
+                  if (source !== discovery.registry) discovery.setRegistry(source);
+                  setMode('registry');
+                }
+              }}
+            >
+              {TrialHelpers.sourceLabels[source]}
+            </button>
+          ))}
+        </SourceTabs>
         <div
           role="tabpanel"
           id="trial-source-panel"
-          aria-labelledby={mode === 'registry' ? 'registry-tab' : 'protocol-tab'}
+          aria-labelledby={`trial-source-${activeSource}`}
         >
           {mode === 'registry' ? (
             <>
@@ -138,18 +153,6 @@ export function TrialDiscovery({
                   void discovery.search();
                 }}
               >
-                <div style={{ maxWidth: 260, marginBottom: 18 }}>
-                  <SelectField
-                    label="Study registry"
-                    value={discovery.registry}
-                    onChange={discovery.setRegistry}
-                    disabled={discovery.busy}
-                    options={[
-                      { value: 'clinicaltrials.gov', label: 'ClinicalTrials.gov' },
-                      { value: 'isrctn', label: 'ISRCTN' },
-                    ]}
-                  />
-                </div>
                 <SearchFields>
                   <Field>
                     Condition
@@ -193,152 +196,183 @@ export function TrialDiscovery({
                 </p>
               )}
               {discovery.error && <ErrorMessage role="alert">{discovery.error}</ErrorMessage>}
-              <SelectionBar $sticky={selectedCount > 0}>
-                <div>
-                  <strong>
-                    {selectedCount
-                      ? `${selectedCount} trial${selectedCount === 1 ? '' : 's'} selected`
-                      : 'Trial selection'}
-                  </strong>
-                  <p id={paymentHintId}>{paymentHint}</p>
-                </div>
-                {onStartSampleCase ? (
-                  <PrimaryButton
-                    aria-describedby={paymentHintId}
-                    disabled={busy || locked}
-                    onClick={onStartSampleCase}
-                  >
-                    Start a sample case
-                  </PrimaryButton>
-                ) : (
-                  <PrimaryButton
-                    disabled={
-                      (!onResumePayment && (!selectedCount || !onPaidStart)) ||
-                      paidBusy ||
-                      discovery.busy ||
-                      busy ||
-                      locked
-                    }
-                    aria-describedby={paymentHintId}
-                    onClick={
-                      onResumePayment ??
-                      (() =>
-                        onPaidStart?.({
-                          patientId: patient.id,
-                          trialIds: discovery.selected,
-                          maxTrials: selectedCount,
-                        }))
-                    }
-                  >
-                    {paidBusy && <LoaderCircle className="spin" size={15} />}
-                    {onResumePayment
-                      ? 'Continue checkout'
-                      : paidBusy
-                        ? 'Opening checkout…'
-                        : 'Run screening'}
-                  </PrimaryButton>
-                )}
-              </SelectionBar>
-              {discovery.trials.length > 0 ? (
-                <>
-                  <div className="results-heading">
-                    <span>{discovery.trials.length} candidate trials</span>
-                    {discovery.relevanceRanked ? (
-                      <small className="ranking-label">
-                        <ListOrdered size={14} aria-hidden="true" />
-                        Relevance-ranked
-                      </small>
+              <ResultsLayout>
+                <ScreeningShortlist aria-labelledby={shortlistHeadingId}>
+                  <header className="shortlist-header">
+                    <span className="shortlist-icon">
+                      <ListChecks size={18} aria-hidden="true" />
+                    </span>
+                    <h3 id={shortlistHeadingId}>Shortlist</h3>
+                    <span className="shortlist-count" aria-live="polite">
+                      {selectedCount} selected
+                    </span>
+                  </header>
+                  {selectedCount > 0 && (
+                    <ul className="shortlist-studies" aria-label="Selected trials">
+                      {discovery.selected.map((trial) => (
+                        <li key={trial.id}>
+                          <div>
+                            <span className="shortlist-source">
+                              {TrialHelpers.sourceLabels[trial.source]}{' '}
+                              <span aria-hidden="true">·</span> <code>{trial.id}</code>
+                            </span>
+                            <span className="shortlist-title">{trial.title}</span>
+                          </div>
+                          <QuietButton
+                            type="button"
+                            disabled={locked || busy || paidBusy}
+                            aria-label={`Remove ${trial.id} from shortlist`}
+                            onClick={() => discovery.toggle(trial)}
+                          >
+                            <X size={16} aria-hidden="true" />
+                          </QuietButton>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="shortlist-footer">
+                    <p id={paymentHintId}>{paymentHint}</p>
+                    {onStartSampleCase ? (
+                      <PrimaryButton
+                        aria-describedby={paymentHintId}
+                        disabled={busy || locked}
+                        onClick={onStartSampleCase}
+                      >
+                        Start a sample case
+                      </PrimaryButton>
                     ) : (
-                      <small>Recruiting and not yet recruiting</small>
+                      <PrimaryButton
+                        disabled={
+                          (!onResumePayment && (!selectedCount || !onPaidStart)) ||
+                          paidBusy ||
+                          discovery.busy ||
+                          busy ||
+                          locked
+                        }
+                        aria-describedby={paymentHintId}
+                        onClick={
+                          onResumePayment ??
+                          (() =>
+                            onPaidStart?.({
+                              patientId: patient.id,
+                              trialIds: [...selectedIds],
+                              maxTrials: selectedCount,
+                            }))
+                        }
+                      >
+                        {paidBusy && <LoaderCircle className="spin" size={15} />}
+                        {onResumePayment
+                          ? 'Continue checkout'
+                          : paidBusy
+                            ? 'Opening checkout…'
+                            : 'Run screening'}
+                      </PrimaryButton>
                     )}
                   </div>
-                  {discovery.relevanceRanked && (
-                    <p className="ranking-note">
-                      Each result page is ordered by relevance to your search. Review the criteria
-                      before screening.
-                    </p>
-                  )}
-                  <div className="trial-list">
-                    {discovery.trials.map((trial) => (
-                      <WorkspaceReveal key={trial.id}>
-                        <TrialCard $selected={discovery.selected.includes(trial.id)}>
-                          <div className="trial-top">
-                            <label>
-                              <input
-                                type="checkbox"
-                                checked={discovery.selected.includes(trial.id)}
-                                onChange={() => discovery.toggle(trial.id)}
-                                disabled={locked || busy || trial.criteria.length > 80}
-                                aria-label={`Select ${trial.id}`}
+                </ScreeningShortlist>
+                <div className="registry-results">
+                  {discovery.trials.length > 0 ? (
+                    <>
+                      <div className="results-heading">
+                        <span>{discovery.trials.length} candidate trials</span>
+                        {discovery.relevanceRanked ? (
+                          <small className="ranking-label">
+                            <ListOrdered size={14} aria-hidden="true" />
+                            Relevance-ranked
+                          </small>
+                        ) : (
+                          <small>Recruiting and not yet recruiting</small>
+                        )}
+                      </div>
+                      {discovery.relevanceRanked && (
+                        <p className="ranking-note">
+                          Each result page is ordered by relevance to your search. Review the
+                          criteria before screening.
+                        </p>
+                      )}
+                      <div className="trial-list">
+                        {discovery.trials.map((trial) => (
+                          <WorkspaceReveal key={trial.id}>
+                            <TrialCard $selected={selectedIds.has(trial.id)}>
+                              <div className="trial-top">
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    checked={selectedIds.has(trial.id)}
+                                    onChange={() => discovery.toggle(trial)}
+                                    disabled={
+                                      locked || busy || paidBusy || trial.criteria.length > 80
+                                    }
+                                    aria-label={`Select ${trial.id}`}
+                                  />
+                                  <span className="trial-id">{trial.id}</span>
+                                  <span>{TrialHelpers.sourceLabels[trial.source]}</span>
+                                </label>
+                                <Tag $tone={trial.status === 'RECRUITING' ? 'success' : 'neutral'}>
+                                  {trial.status === 'RECRUITING'
+                                    ? 'Recruiting'
+                                    : trial.status === 'NOT_YET_RECRUITING'
+                                      ? 'Not yet recruiting'
+                                      : trial.status.replace(/_/g, ' ').toLowerCase()}
+                                </Tag>
+                              </div>
+                              <h3>{trial.title}</h3>
+                              {trial.criteria.length > 80 && (
+                                <p className="screening-limit">
+                                  Long protocol: {trial.criteria.length} criterion blocks. Automatic
+                                  screening supports up to 80; review the full registry record with
+                                  the study team.
+                                </p>
+                              )}
+                              <p>{trial.conditions.join(' · ')}</p>
+                              <TrialSearchMatches
+                                trial={trial}
+                                condition={discovery.resultsCondition}
                               />
-                              <span className="trial-id">{trial.id}</span>
-                              <span>
-                                {trial.source === 'isrctn' ? 'ISRCTN' : 'ClinicalTrials.gov'}
-                              </span>
-                            </label>
-                            <Tag $tone={trial.status === 'RECRUITING' ? 'success' : 'neutral'}>
-                              {trial.status === 'RECRUITING'
-                                ? 'Recruiting'
-                                : trial.status === 'NOT_YET_RECRUITING'
-                                  ? 'Not yet recruiting'
-                                  : trial.status.replace(/_/g, ' ').toLowerCase()}
-                            </Tag>
-                          </div>
-                          <h3>{trial.title}</h3>
-                          {trial.criteria.length > 80 && (
-                            <p className="screening-limit">
-                              Long protocol: {trial.criteria.length} criterion blocks. Automatic
-                              screening supports up to 80; review the full registry record with the
-                              study team.
-                            </p>
-                          )}
-                          <p>{trial.conditions.join(' · ')}</p>
-                          <TrialSearchMatches
-                            trial={trial}
-                            condition={discovery.resultsCondition}
-                          />
-                          <Row>
-                            {trial.sourceUrl && (
-                              <a href={trial.sourceUrl} target="_blank" rel="noreferrer">
-                                View registry record
-                                <ExternalLink size={12} />
-                              </a>
-                            )}
-                            <span className="criterion-count">
-                              {trial.criteria.length} criterion blocks
-                            </span>
-                          </Row>
-                          <Disclosure label="Review eligibility criteria">
-                            {trial.eligibilityText}
-                          </Disclosure>
-                        </TrialCard>
-                      </WorkspaceReveal>
-                    ))}
-                  </div>
-                  {discovery.nextPage && (
-                    <SecondaryButton
-                      disabled={discovery.busy}
-                      onClick={() => void discovery.search(true)}
-                    >
-                      {discovery.busy ? 'Loading trials…' : 'Load more trials'}
-                    </SecondaryButton>
+                              <Row>
+                                {trial.sourceUrl && (
+                                  <a href={trial.sourceUrl} target="_blank" rel="noreferrer">
+                                    View registry record
+                                    <ExternalLink size={12} />
+                                  </a>
+                                )}
+                                <span className="criterion-count">
+                                  {trial.criteria.length} criterion blocks
+                                </span>
+                              </Row>
+                              <Disclosure label="Review eligibility criteria">
+                                {trial.eligibilityText}
+                              </Disclosure>
+                            </TrialCard>
+                          </WorkspaceReveal>
+                        ))}
+                      </div>
+                      {discovery.nextPage && (
+                        <SecondaryButton
+                          disabled={discovery.busy}
+                          onClick={() => void discovery.search(true)}
+                        >
+                          {discovery.busy ? 'Loading trials…' : 'Load more trials'}
+                        </SecondaryButton>
+                      )}
+                    </>
+                  ) : (
+                    <EmptyState>
+                      <ClipboardList size={32} />
+                      <h3>
+                        {discovery.searched
+                          ? 'No trials found for this search'
+                          : 'Search the trial registry'}
+                      </h3>
+                      <p>
+                        {discovery.searched
+                          ? 'Try a broader condition or a different location.'
+                          : 'Enter a condition above to find studies.'}
+                      </p>
+                    </EmptyState>
                   )}
-                </>
-              ) : (
-                <EmptyState>
-                  <ClipboardList size={32} />
-                  <h3>
-                    {discovery.searched
-                      ? 'No trials found for this search'
-                      : 'Search the trial registry'}
-                  </h3>
-                  <p>
-                    {discovery.searched
-                      ? 'Try a broader condition or a different location.'
-                      : 'Enter a condition above to find studies.'}
-                  </p>
-                </EmptyState>
-              )}
+                </div>
+              </ResultsLayout>
             </>
           ) : (
             <form

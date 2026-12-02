@@ -108,13 +108,24 @@ describe('connected screening workspace', () => {
     await within(cards[1]).findByText('Registry condition');
     expect(within(cards[0]).queryByRole('heading', { name: 'What matched' })).toBeNull();
   });
-  it('requires wallet approval and resumes the paid run after a reload without sending twice', async () => {
+  it('checks out a mixed-registry shortlist and resumes payment without sending twice', async () => {
     const user = userEvent.setup();
     const address = (byte: number) =>
       AccountAddress.fromBuffer(new Uint8Array(32).fill(byte).buffer);
     const buyer = address(1);
     const payTo = address(2);
     const sponsor = address(3);
+    const isrctnTrial = {
+      ...trial,
+      id: 'ISRCTN87654321',
+      title: 'A UK metabolic health study',
+      source: 'isrctn' as const,
+      sourceUrl: 'https://www.isrctn.com/ISRCTN87654321',
+    };
+    vi.mocked(client.trials.search).mockImplementation(async ({ registry }) => ({
+      trials: registry === 'isrctn' ? [isrctnTrial] : [trial],
+      nextPageToken: null,
+    }));
     const hash = 'e'.repeat(64);
     const expiry = Math.floor(Date.now() / 1000 + 300);
     const prepared = await Transaction.sponsor(
@@ -139,7 +150,7 @@ describe('connected screening workspace', () => {
     const quote = {
       id: runId,
       status: 'quoted',
-      studies: [{ id: trial.id, title: trial.title }],
+      studies: [trial, isrctnTrial].map(({ id, title }) => ({ id, title })),
       expiresAt: expiry * 1000,
       quote: {
         accepts: [
@@ -172,7 +183,7 @@ describe('connected screening workspace', () => {
       if (request.method === 'POST') {
         expect(JSON.parse(String(request.body))).toMatchObject({
           patientId,
-          trialIds: [trial.id],
+          trialIds: [trial.id, isrctnTrial.id],
         });
         return Response.json(quote, { status: 402 });
       }
@@ -192,6 +203,7 @@ describe('connected screening workspace', () => {
       expiresAt: Date.now() + 60000,
     };
     const storageKey = `trialtrust:screening-payment:${buyer.address}`;
+    const report = completedRun().report!;
     try {
       vi.mocked(client.runs.get)
         .mockResolvedValueOnce({
@@ -210,7 +222,9 @@ describe('connected screening workspace', () => {
         .mockResolvedValue({
           ...completedRun(),
           report: {
-            ...completedRun().report!,
+            ...report,
+            trials: [trial, isrctnTrial],
+            results: [...report.results, { ...report.results[0], trialId: isrctnTrial.id }],
             payment: {
               scheme: 'exact',
               network: 'ccd:4221332d34e1694168c2a0c0b3fd0f27',
@@ -226,13 +240,41 @@ describe('connected screening workspace', () => {
       await saveSample(user);
       const runScreening = screen.getByRole<HTMLButtonElement>('button', { name: 'Run screening' });
       expect(runScreening.disabled).toBe(true);
-      expect(
-        screen.getByText('Search for studies, then select the ones you want to screen.'),
-      ).toBeTruthy();
+      expect(screen.getByText('Search either registry to add studies here.')).toBeTruthy();
       await user.click(screen.getByRole('button', { name: 'Search trials' }));
-      await screen.findByText('Select at least one study to continue.');
+      await screen.findByText('Select studies to add them here.');
       expect(runScreening.disabled).toBe(true);
       await user.click(screen.getByRole('checkbox', { name: `Select ${trial.id}` }));
+      expect(
+        within(screen.getByRole('complementary', { name: 'Shortlist' })).getByText(trial.title),
+      ).toBeTruthy();
+      await user.click(screen.getByRole('tab', { name: 'ISRCTN' }));
+      expect(screen.getByRole('tab', { name: 'ISRCTN' }).getAttribute('aria-selected')).toBe(
+        'true',
+      );
+      await user.type(screen.getByRole('textbox', { name: 'Trial location' }), 'United Kingdom');
+      await user.click(screen.getByRole('button', { name: 'Search trials' }));
+      expect(client.trials.search).toHaveBeenLastCalledWith(
+        expect.objectContaining({ registry: 'isrctn', location: 'United Kingdom' }),
+        expect.any(AbortSignal),
+      );
+      const isrctnCheckbox = await screen.findByRole<HTMLInputElement>('checkbox', {
+        name: `Select ${isrctnTrial.id}`,
+      });
+      await user.click(isrctnCheckbox);
+      const shortlist = screen.getByRole('list', { name: 'Selected trials' });
+      expect(within(shortlist).getByText(trial.title)).toBeTruthy();
+      expect(within(shortlist).getByText(isrctnTrial.title)).toBeTruthy();
+      await user.click(
+        within(shortlist).getByRole('button', {
+          name: `Remove ${isrctnTrial.id} from shortlist`,
+        }),
+      );
+      expect(isrctnCheckbox.checked).toBe(false);
+      expect(within(shortlist).queryByText(isrctnTrial.title)).toBeNull();
+      await user.click(isrctnCheckbox);
+      expect(within(shortlist).getByText(isrctnTrial.title)).toBeTruthy();
+      expect(screen.getByText('2 selected')).toBeTruthy();
       expect(runScreening.disabled).toBe(false);
       expect(screen.queryByRole('region', { name: 'Paid screening' })).toBeNull();
       await user.click(runScreening);
@@ -241,7 +283,8 @@ describe('connected screening workspace', () => {
         within(checkout).getByRole('heading', { name: 'Review Testnet payment' }),
       ).toBeTruthy();
       expect(document.activeElement).toBe(checkout);
-      expect(within(checkout).getByText(new RegExp(trial.id))).toBeTruthy();
+      expect(within(checkout).getByText(trial.id)).toBeTruthy();
+      expect(within(checkout).getByText(isrctnTrial.id)).toBeTruthy();
       const total = within(checkout).getByRole('region', { name: 'Payment summary' });
       expect(within(total).getByRole('heading', { name: 'Total due' })).toBeTruthy();
       expect(within(total).getAllByText('0.01')).toHaveLength(2);
@@ -271,6 +314,8 @@ describe('connected screening workspace', () => {
       expect(window.location.search).toBe('?run=' + runId);
       await user.click(await screen.findByRole('button', { name: 'Retry paid screening' }));
       await screen.findByRole('heading', { name: 'Screening summary' }, { timeout: 3000 });
+      expect(screen.getByText('ClinicalTrials.gov · ISRCTN')).toBeTruthy();
+      expect(screen.getByText('ISRCTN')).toBeTruthy();
       const transactionLink = await screen.findByRole('link', { name: 'View payment transaction' });
       expect(transactionLink.getAttribute('href')).toBe(
         `https://ccdexplorer.io/testnet/transaction/${hash}`,
@@ -583,7 +628,7 @@ describe('connected screening workspace', () => {
     await user.click(screen.getAllByRole('button', { name: 'Search ISRCTN studies' })[0]);
     expect(
       await screen.findByText(
-        'Search ClinicalTrials.gov or ISRCTN, or bring a study protocol of your own.',
+        'Keep studies from both registries in one shortlist, then screen them together.',
       ),
     ).toBeTruthy();
     expect(client.trials.search).not.toHaveBeenCalled();
@@ -591,10 +636,7 @@ describe('connected screening workspace', () => {
     expect(
       (screen.getByRole('textbox', { name: 'Trial condition' }) as HTMLInputElement).value,
     ).toBe('Type 2 diabetes');
-    await user.click(screen.getByRole('combobox', { name: 'Study registry' }));
-    expect(screen.getByRole('option', { name: 'ISRCTN' }).getAttribute('aria-selected')).toBe(
-      'true',
-    );
+    expect(screen.getByRole('tab', { name: 'ISRCTN' }).getAttribute('aria-selected')).toBe('true');
   });
   it('displays full oversized registry protocols while disabling only their automatic screening selection', async () => {
     const user = userEvent.setup();
@@ -655,20 +697,20 @@ describe('connected screening workspace', () => {
     expect(await screen.findByText('Relevance-ranked')).toBeTruthy();
     expect(screen.getByText(/Each result page is ordered by relevance/)).toBeTruthy();
     expect(
-      within(screen.getByRole('main'))
-        .getAllByRole('heading', { level: 3 })
-        .map((item) => item.textContent),
+      screen
+        .getAllByRole('article')
+        .map((item) => within(item).getByRole('heading', { level: 3 }).textContent),
     ).toEqual([rankedFirst.title, trial.title]);
-    await user.click(screen.getByRole('combobox', { name: 'Study registry' }));
-    await user.click(screen.getByRole('option', { name: 'ISRCTN' }));
+    screen.getByRole('tab', { name: 'ClinicalTrials.gov' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'ISRCTN' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByText('Relevance-ranked')).toBeNull();
   });
   it('searches ISRCTN without offering free registry screening', async () => {
     const user = userEvent.setup();
     render(<WorkspaceApp />);
     await saveSample(user);
-    await user.click(screen.getByRole('combobox', { name: 'Study registry' }));
-    await user.click(screen.getByRole('option', { name: 'ISRCTN' }));
+    await user.click(screen.getByRole('tab', { name: 'ISRCTN' }));
     const study = {
       ...trial,
       id: 'ISRCTN12345678',
