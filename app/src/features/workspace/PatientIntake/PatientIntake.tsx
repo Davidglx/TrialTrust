@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent, type FormEvent } from 'react';
+import { toast } from 'react-toastify';
 import { WorkspaceReveal } from '../WorkspaceReveal/WorkspaceReveal';
 import { Check, FileJson, FileText, LoaderCircle, Upload, X, FlaskConical } from 'lucide-react';
 import type { IntakeMode, SyntheticCase } from '../../../types/workspace';
@@ -83,7 +84,9 @@ export function PatientIntake({
           PatientHelpers.buildPatientInput(mode, mode === 'json' ? json : text, provenance),
         );
     } catch (failure) {
-      setLocalError(failure instanceof Error ? failure.message : 'Check the patient input.');
+      const message = failure instanceof Error ? failure.message : 'Check the patient input.';
+      setLocalError(message);
+      toast.error(message, { toastId: `patient-validation-${message}` });
     }
   }
   return (

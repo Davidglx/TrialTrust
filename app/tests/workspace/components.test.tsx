@@ -34,9 +34,17 @@ describe('patient intake controls', () => {
   it('validates summary input and loads synthetic cases without running agents', async () => {
     const user = userEvent.setup();
     const props = intakeProps();
-    render(<PatientIntake {...props} />);
+    render(
+      <>
+        <AppNotifications />
+        <PatientIntake {...props} />
+      </>,
+    );
     await user.click(screen.getByRole('button', { name: 'Save patient record' }));
     expect(screen.getByRole('alert').textContent).toMatch(/Add a patient summary/);
+    expect(
+      await within(screen.getByLabelText('Notifications')).findByText('Add a patient summary.'),
+    ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /Respiratory care/ }));
     expect((screen.getByLabelText('Patient summary') as HTMLTextAreaElement).value).toMatch(
       /Asthma/,

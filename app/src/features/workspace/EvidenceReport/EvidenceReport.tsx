@@ -183,76 +183,85 @@ export function EvidenceReport({
           </span>
           <h3>Concordium Testnet</h3>
         </header>
-        <div className="report-transaction-items">
-          <div className="report-transaction-item">
-            <strong>{payment ? 'Screening payment' : 'Free screening'}</strong>
-            {transaction ? (
-              <a
-                href={`https://ccdexplorer.io/testnet/transaction/${transaction}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                View payment transaction <ExternalLink size={12} aria-hidden="true" />
-              </a>
-            ) : payment ? (
-              <span>
-                {verification === 'invalid'
-                  ? 'Report verification failed'
-                  : 'Checking signed payment'}
-              </span>
-            ) : (
-              <span>No payment recorded</span>
-            )}
-            {!payment && registryPaymentHint && <p>{registryPaymentHint}</p>}
-            {!payment && onReviewRegistry && (
-              <SecondaryButton onClick={onReviewRegistry}>Open registry screening</SecondaryButton>
-            )}
-          </div>
+        <div className="report-transaction-actions">
+          {transaction ? (
+            <a
+              className="report-transaction-link"
+              href={`https://ccdexplorer.io/testnet/transaction/${transaction}`}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="View payment transaction"
+            >
+              Payment transaction <ExternalLink size={13} aria-hidden="true" />
+            </a>
+          ) : (
+            <div className="report-transaction-status">
+              {payment ? (
+                <p role="status">
+                  {verification === 'invalid'
+                    ? 'Report verification failed'
+                    : 'Checking signed payment'}
+                </p>
+              ) : (
+                <>
+                  <strong>Free screening</strong>
+                  {registryPaymentHint && <p>{registryPaymentHint}</p>}
+                  {onReviewRegistry && (
+                    <SecondaryButton onClick={onReviewRegistry}>
+                      Open registry screening
+                    </SecondaryButton>
+                  )}
+                </>
+              )}
+            </div>
+          )}
           {(onAnchorReport ||
             anchorInProgress ||
             anchorStatus === 'anchored' ||
-            anchorStatus === 'failed') && (
-            <div className="report-transaction-item">
-              <strong>Report anchor</strong>
-              {anchorUrl ? (
-                <a href={anchorUrl} target="_blank" rel="noreferrer">
-                  View report anchor <ExternalLink size={12} aria-hidden="true" />
-                </a>
-              ) : (
-                <>
-                  <p role="status">
-                    {anchorStatus === 'queued'
-                      ? 'TrialTrust is preparing the anchor for Testnet.'
-                      : anchorStatus === 'pending'
-                        ? 'The transaction is awaiting Testnet finality.'
+            anchorStatus === 'failed') &&
+            (anchorUrl ? (
+              <a
+                className="report-transaction-link"
+                href={anchorUrl}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="View report anchor"
+              >
+                Report anchor <ExternalLink size={13} aria-hidden="true" />
+              </a>
+            ) : (
+              <div className="report-transaction-status">
+                <p role="status">
+                  {anchorStatus === 'queued'
+                    ? 'TrialTrust is preparing the anchor for Testnet.'
+                    : anchorStatus === 'pending'
+                      ? 'The transaction is awaiting Testnet finality.'
+                      : anchorStatus === 'failed'
+                        ? 'TrialTrust couldn’t anchor this report.'
+                        : anchorStatus === 'anchored'
+                          ? verification === 'invalid'
+                            ? 'Report verification failed.'
+                            : verification === 'checking'
+                              ? 'Checking the signed report anchor.'
+                              : 'The saved anchor transaction is unavailable.'
+                          : 'Publish the signed digest for this saved report.'}
+                </p>
+                {onAnchorReport &&
+                  (anchorStatus === 'not_anchored' || anchorStatus === 'failed') && (
+                    <SecondaryButton
+                      onClick={() => void anchorReport()}
+                      disabled={anchoring || verification !== 'valid'}
+                    >
+                      {anchoring
+                        ? 'Queueing report anchor…'
                         : anchorStatus === 'failed'
-                          ? 'TrialTrust couldn’t anchor this report.'
-                          : anchorStatus === 'anchored'
-                            ? verification === 'invalid'
-                              ? 'Report verification failed.'
-                              : verification === 'checking'
-                                ? 'Checking the signed report anchor.'
-                                : 'The saved anchor transaction is unavailable.'
-                            : 'Publish the signed digest for this saved report.'}
-                  </p>
-                  {onAnchorReport &&
-                    (anchorStatus === 'not_anchored' || anchorStatus === 'failed') && (
-                      <SecondaryButton
-                        onClick={() => void anchorReport()}
-                        disabled={anchoring || verification !== 'valid'}
-                      >
-                        {anchoring
-                          ? 'Queueing report anchor…'
-                          : anchorStatus === 'failed'
-                            ? 'Retry anchor'
-                            : 'Anchor saved report'}
-                      </SecondaryButton>
-                    )}
-                </>
-              )}
-              {anchorError && <p role="alert">{anchorError}</p>}
-            </div>
-          )}
+                          ? 'Retry anchor'
+                          : 'Anchor saved report'}
+                    </SecondaryButton>
+                  )}
+                {anchorError && <p role="alert">{anchorError}</p>}
+              </div>
+            ))}
         </div>
       </section>
       <div className="report-registry-summary">
