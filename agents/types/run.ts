@@ -1,3 +1,4 @@
+import type { ScreeningPayment } from './screening-payment.js';
 import type { PatientProfile, PatientRecord } from './patient.js';
 import type { ModelUsage, ScreeningResult } from './screening.js';
 import type { TrialSnapshot } from './trial.js';
@@ -26,7 +27,7 @@ export interface SignedReceipt {
   publicKey: string;
   keyId: string;
   anchoring: 'not_anchored';
-  payment: null;
+  payment: ScreeningPayment | null;
 }
 export interface ScreeningReport {
   version: '1';
@@ -40,6 +41,7 @@ export interface ScreeningReport {
   trials: TrialSnapshot[];
   results: ScreeningResult[];
   requiresHumanReview: true;
+  payment?: ScreeningPayment;
 }
 export interface AgentRun {
   id: string;
@@ -50,6 +52,7 @@ export interface AgentRun {
   events: RunEvent[];
   report: ScreeningReport | null;
   receipt: SignedReceipt | null;
+  payment?: ScreeningPayment;
   error: { code: string; message: string } | null;
 }
 export const terminalStages = new Set<RunStage>([

@@ -14,6 +14,7 @@ import {
   type AgentRun,
   type RunStage,
 } from '../../types/run.js';
+import type { ScreeningPayment } from '../../types/screening-payment.js';
 import type { CreateRun } from './dto/create-run.dto.js';
 import { IdentityService } from '../identity/identity.service.js';
 import { IntelligenceService } from '../intelligence/intelligence.service.js';
@@ -44,13 +45,39 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
     for (const run of this.storage.unfinishedRuns()) {
       run.error = {
         code: 'SERVER_RESTARTED',
-        message:
-          'Server restarted during this run. Start a new run to continue.',
+        message: run.payment
+          ? 'Server restarted during this run. Resume the paid screening job to continue.'
+          : 'Server restarted during this run. Start a new run to continue.',
       };
       this.event(run, 'failed', 'Run interrupted by server restart');
     }
   }
   create(input: CreateRun, owner?: string): AgentRun {
+    return this.enqueue(input, owner, randomUUID());
+  }
+  createPaid(
+    input: CreateRun,
+    owner: string,
+    id: string,
+    payment: ScreeningPayment,
+  ): AgentRun {
+    const saved = this.storage.findRun(id);
+    if (!saved) return this.enqueue(input, owner, id, payment);
+    this.storage.requireOwner('run', id, owner);
+    if (saved.payment?.transaction !== payment.transaction)
+      throw new ConflictException('Payment does not match this run');
+    if (saved.stage !== 'failed' && saved.stage !== 'cancelled') return saved;
+    if (this.active.has(id)) return saved;
+    this.checkCapacity(input, owner);
+    saved.error = null;
+    saved.report = null;
+    saved.receipt = null;
+    this.event(saved, 'queued', 'Paid run resumed');
+    this.queue.push(id);
+    queueMicrotask(() => this.drain());
+    return saved;
+  }
+  checkCapacity(input: CreateRun, owner?: string): void {
     this.storage.requireOwner('patient', input.patientId, owner);
     if (this.stopping)
       throw new ServiceUnavailableException('Server is shutting down');
@@ -65,20 +92,30 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
     ) {
       throw new ServiceUnavailableException('Agent run queue is full');
     }
+  }
+  private enqueue(
+    input: CreateRun,
+    owner: string | undefined,
+    id: string,
+    payment?: ScreeningPayment,
+  ): AgentRun {
+    this.checkCapacity(input, owner);
     const now = new Date().toISOString();
     const run: AgentRun = {
-      id: randomUUID(),
+      id,
       input,
       stage: 'queued',
       createdAt: now,
       updatedAt: now,
-      events: [],
+      events: [
+        { sequence: 1, stage: 'queued', message: 'Run accepted', at: now },
+      ],
       report: null,
       receipt: null,
       error: null,
+      ...(payment ? { payment } : {}),
     };
-    this.event(run, 'queued', 'Run accepted');
-    this.storage.assignOwner('run', run.id, owner);
+    this.storage.saveNewRun(run, owner);
     this.queue.push(run.id);
     queueMicrotask(() => this.drain());
     return run;
@@ -148,8 +185,8 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
         },
       );
       signal.throwIfAborted();
-      run.report = report;
-      run.receipt = this.identity.receipt(report);
+      run.report = run.payment ? { ...report, payment: run.payment } : report;
+      run.receipt = this.identity.receipt(run.report);
       this.event(run, 'completed', 'Report ready for human review');
     } catch (error) {
       if (signal.aborted) {

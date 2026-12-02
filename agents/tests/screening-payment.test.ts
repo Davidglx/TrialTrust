@@ -1,0 +1,353 @@
+import assert from 'node:assert/strict';
+import {
+  createHash,
+  generateKeyPairSync,
+  randomUUID,
+  verify,
+} from 'node:crypto';
+import { test } from 'node:test';
+import Anthropic from '@anthropic-ai/sdk';
+import {
+  AccountAddress,
+  BlockHash,
+  buildBasicAccountSigner,
+  CcdAmount,
+  ConcordiumGRPCClient,
+  SequenceNumber,
+  Transaction,
+  TransactionHash,
+  type AccountInfo,
+  type ConsensusStatus,
+} from '@concordium/web-sdk';
+import {
+  decodePaymentSignatureHeader,
+  encodePaymentSignatureHeader,
+} from '@x402/core/http';
+import { TESTNET_GENESIS_HASH } from '../config/wallet-network.js';
+import { CanonicalJsonHelpers } from '../helpers/canonical-json.js';
+import { PaymentTransactionHelpers } from '../helpers/payment-transaction.js';
+import { IdentityService } from '../modules/identity/identity.service.js';
+import { IntelligenceService } from '../modules/intelligence/intelligence.service.js';
+import { PatientsService } from '../modules/patients/patients.service.js';
+import { ConcordiumPaymentService } from '../modules/payments/concordium-payment.service.js';
+import { ScreeningPaymentService } from '../modules/payments/screening-payment.service.js';
+import { CoordinatorService } from '../modules/runs/coordinator.service.js';
+import { RunsService } from '../modules/runs/runs.service.js';
+import { StorageService } from '../modules/storage/storage.service.js';
+import type { TrialsService } from '../modules/trials/trials.service.js';
+import type { WalletSession } from '../types/wallet-auth.js';
+import {
+  environment,
+  findings,
+  modelResponse,
+  patient,
+  profile,
+  trial,
+} from './fixtures.js';
+
+const address = (byte: number) =>
+  AccountAddress.fromBuffer(new Uint8Array(32).fill(byte).buffer);
+
+test('paid screening persists a sponsored transfer before submission and resumes one signed report', async (t) => {
+  const env = environment();
+  const buyer = address(1);
+  const payTo = address(2);
+  const sponsor = address(3);
+  const keys = generateKeyPairSync('ed25519');
+  const buyerKey = keys.privateKey
+    .export({ format: 'der', type: 'pkcs8' })
+    .subarray(-32)
+    .toString('hex');
+  const verifyKey = keys.publicKey
+    .export({ format: 'der', type: 'spki' })
+    .subarray(-32)
+    .toString('hex');
+  Object.assign(env.value, {
+    PAID_SCREENING_BUYER: buyer.address,
+    PAID_SCREENING_RECIPIENT: payTo.address,
+    PAID_SCREENING_SPONSOR: sponsor.address,
+    PAID_SCREENING_SPONSOR_KEY: '11'.repeat(32),
+  });
+  const owner = 'paid-screening-owner';
+  const session: WalletSession = {
+    account: buyer.address,
+    owner,
+    network: 'testnet',
+    expiresAt: Date.now() + 900000,
+  };
+  const id = randomUUID();
+  const record = patient();
+  const provided = {
+    id: 'provided-1',
+    title: 'Synthetic protocol',
+    conditions: ['Type 2 diabetes'],
+    eligibilityText: trial().eligibilityText,
+  };
+  const chain = new ConcordiumPaymentService(env.value);
+  let storage = new StorageService(env.value);
+  let modelCalls = 0;
+  let failModel = true;
+  const model = {
+    messages: {
+      create: async (request: { system: string }) => {
+        modelCalls++;
+        if (failModel) throw new Error('Model was unavailable');
+        return modelResponse(
+          request.system.includes('Extract the patient')
+            ? profile()
+            : findings(),
+        );
+      },
+    },
+  } as unknown as Anthropic;
+  const identity = new IdentityService(env.value);
+  const intelligence = new IntelligenceService(model, env.value);
+  function runsFor(database: StorageService) {
+    const patients = new PatientsService(database);
+    return new RunsService(
+      database,
+      patients,
+      intelligence,
+      new CoordinatorService(
+        patients,
+        {} as TrialsService,
+        intelligence,
+        identity,
+        env.value,
+      ),
+      identity,
+      env.value,
+    );
+  }
+  let runs = runsFor(storage);
+  let payments = new ScreeningPaymentService(storage, runs, chain, env.value);
+  t.after(async () => {
+    await runs.onModuleDestroy();
+    storage.onApplicationShutdown();
+    chain.onModuleDestroy();
+    env.cleanup();
+  });
+  storage.savePatient(record);
+  storage.assignOwner('patient', record.id, owner);
+  assert.throws(
+    () => payments.get(id, { ...session, account: payTo.address }),
+    /Testnet buyer/,
+  );
+  assert.throws(() => payments.get(id, session), /not found/);
+  const realRecord = { ...patient(), provenance: 'real' as const };
+  storage.savePatient(realRecord);
+  storage.assignOwner('patient', realRecord.id, owner);
+  assert.throws(
+    () => payments.quote(randomUUID(), realRecord.id, provided, session),
+    /synthetic cases only/,
+  );
+  const created = payments.quote(id, record.id, provided, session);
+  assert.equal(created.status, 'quoted');
+  assert.deepEqual(payments.quote(id, record.id, provided, session), created);
+  assert.throws(
+    () =>
+      payments.quote(
+        id,
+        record.id,
+        { ...provided, title: 'Another protocol' },
+        session,
+      ),
+    /different screening request/,
+  );
+  assert.throws(
+    () => payments.get(id, { ...session, owner: 'different owner' }),
+    /not found/,
+  );
+  const quote = created.quote!;
+  const offer = quote.accepts[0];
+  async function proof(memo: string, secret = buyerKey) {
+    const transaction = await Transaction.sign(
+      PaymentTransactionHelpers.build(memo, offer, buyer.address, 1),
+      buildBasicAccountSigner(secret),
+    );
+    return decodePaymentSignatureHeader(
+      encodePaymentSignatureHeader({
+        x402Version: 2,
+        accepted: offer,
+        resource: quote.resource,
+        payload: {
+          sender: buyer.address,
+          signedTransaction: JSON.parse(Transaction.toJSONString(transaction)),
+        },
+      }),
+    );
+  }
+  const consensus = {
+    genesisBlock: BlockHash.fromHexString(TESTNET_GENESIS_HASH),
+    lastFinalizedBlock: BlockHash.fromHexString('a'.repeat(64)),
+  } as ConsensusStatus;
+  const getConsensus = t.mock.method(
+    ConcordiumGRPCClient.prototype,
+    'getConsensusStatus',
+    async () => consensus,
+  );
+  t.mock.method(
+    ConcordiumGRPCClient.prototype,
+    'getAccountInfo',
+    async () =>
+      ({
+        accountAddress: buyer,
+        accountNonce: SequenceNumber.create(1),
+        accountAmount: CcdAmount.fromMicroCcd(1000000n),
+        accountThreshold: 1,
+        accountCredentials: {
+          0: {
+            value: {
+              contents: {
+                credentialPublicKeys: {
+                  threshold: 1,
+                  keys: { 0: { schemeId: 'Ed25519', verifyKey } },
+                },
+              },
+            },
+          },
+        },
+      }) as unknown as AccountInfo,
+  );
+  let finalized = false;
+  const rpc = ConcordiumGRPCClient.prototype;
+  t.mock.method(
+    rpc,
+    'getBlockItemStatus',
+    async (hash: TransactionHash.Type) => {
+      const pending = storage.findPaymentJob(id)?.state;
+      assert.equal(pending?.status, 'pending');
+      const transaction = Transaction.finalize(
+        Transaction.signableFromJSON(JSON.parse(pending.signedTransaction)),
+      );
+      assert.equal(
+        TransactionHash.toHexString(hash),
+        createHash('sha256')
+          .update(Transaction.serializeBlockItem(transaction))
+          .digest('hex'),
+      );
+      if (!finalized)
+        throw Object.assign(new Error('Not found'), { code: 'NOT_FOUND' });
+      return {
+        status: 'finalized',
+        outcome: {
+          summary: {
+            type: 'accountTransaction',
+            transactionType: 'transferWithMemo',
+            sender: buyer,
+            sponsor: { sponsor },
+            transfer: { to: payTo, amount: CcdAmount.fromMicroCcd(10000n) },
+          },
+        },
+      };
+    },
+  );
+  t.mock.method(rpc, 'getBlockInfo', async () => ({
+    blockSlotTime: new Date(),
+  }));
+  const submissions: {
+    savedHash?: string;
+    hash: string;
+    runExists: boolean;
+  }[] = [];
+  t.mock.method(
+    rpc,
+    'sendTransaction',
+    async (
+      transaction: Parameters<ConcordiumGRPCClient['sendTransaction']>[0],
+    ) => {
+      const saved = storage.findPaymentJob(id)?.state;
+      submissions.push({
+        savedHash: saved?.status === 'pending' ? saved.transaction : undefined,
+        hash: createHash('sha256')
+          .update(Transaction.serializeBlockItem(transaction))
+          .digest('hex'),
+        runExists: Boolean(storage.findRun(id)),
+      });
+      throw new Error('Response lost');
+    },
+  );
+  await assert.rejects(
+    payments.settle(id, await proof(randomUUID()), session),
+    /quoted transfer/,
+  );
+  assert.equal(getConsensus.mock.callCount(), 0);
+  await assert.rejects(
+    payments.settle(id, await proof(id, '33'.repeat(32)), session),
+    /could not be verified/,
+  );
+  assert.equal(submissions.length, 0);
+  const pending = await payments.settle(id, await proof(id), session);
+  assert.equal(pending.status, 'pending');
+  assert.equal(pending.runId, undefined);
+  assert.deepEqual(submissions, [
+    {
+      savedHash: pending.transaction,
+      hash: pending.transaction,
+      runExists: false,
+    },
+  ]);
+  assert.equal(modelCalls, 0);
+
+  // Reconcile a queued payment saved before the V1 block item hash fix.
+  const saved = storage.findPaymentJob(id)!;
+  assert.equal(saved.state.status, 'pending');
+  const transaction = Transaction.finalize(
+    Transaction.signableFromJSON(JSON.parse(saved.state.signedTransaction)),
+  );
+  const legacyHash = Buffer.from(
+    Transaction.getAccountTransactionHash(transaction),
+  ).toString('hex');
+  assert.notEqual(legacyHash, pending.transaction);
+  assert.ok(
+    storage.updatePaymentJob(saved, {
+      ...saved,
+      state: { ...saved.state, transaction: legacyHash },
+    }),
+  );
+
+  await runs.onModuleDestroy();
+  storage.onApplicationShutdown();
+  storage = new StorageService(env.value);
+  runs = runsFor(storage);
+  payments = new ScreeningPaymentService(storage, runs, chain, env.value);
+  assert.deepEqual(payments.get(id, session), {
+    ...pending,
+    transaction: legacyHash,
+  });
+  finalized = true;
+  const settled = await payments.settle(id, undefined, session);
+  assert.equal(settled.status, 'settled');
+  assert.equal(settled.runId, id);
+  assert.equal(settled.payment?.transaction, pending.transaction);
+  await waitForRun('failed');
+  failModel = false;
+  await payments.settle(id, undefined, session);
+  await waitForRun('completed');
+  const { report, receipt } = runs.report(id, owner);
+  assert.equal(report.runId, id);
+  assert.deepEqual(report.payment, settled.payment);
+  assert.deepEqual(receipt.payment, settled.payment);
+  assert.equal(receipt.reportDigest, CanonicalJsonHelpers.digest(report));
+  assert.ok(
+    verify(
+      null,
+      Buffer.from(receipt.reportDigest),
+      receipt.publicKey,
+      Buffer.from(receipt.signature, 'base64'),
+    ),
+  );
+  const calls = modelCalls;
+  await payments.settle(id, undefined, session);
+  assert.equal(modelCalls, calls);
+  assert.equal(submissions.length, 1);
+  assert.equal(runs.list(owner).length, 1);
+
+  async function waitForRun(stage: 'failed' | 'completed') {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (runs.get(id, owner).stage === stage) return;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    assert.equal(runs.get(id, owner).stage, stage);
+  }
+});

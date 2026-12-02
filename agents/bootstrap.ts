@@ -29,7 +29,13 @@ export function configureApplication(app: INestApplication): void {
     ],
     credentials: true,
     methods: ['GET', 'POST'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Last-Event-ID'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'Last-Event-ID',
+      'Payment-Signature',
+    ],
+    exposedHeaders: ['Payment-Required', 'Payment-Response'],
   });
   app.enableShutdownHooks();
 }

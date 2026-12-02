@@ -37,6 +37,15 @@ export interface RunInput {
   trialIds?: string[];
   trials?: ProvidedTrial[];
 }
+export interface ScreeningPayment {
+  scheme: 'exact';
+  network: 'ccd:4221332d34e1694168c2a0c0b3fd0f27';
+  asset: 'CCD';
+  amount: string;
+  payer: string;
+  payTo: string;
+  transaction: string;
+}
 export interface AgentReport {
   version: '1';
   runId: string;
@@ -49,6 +58,7 @@ export interface AgentReport {
   trials: TrialSnapshot[];
   results: ScreeningResult[];
   requiresHumanReview: true;
+  payment?: ScreeningPayment;
 }
 export interface SignedReceipt {
   algorithm: 'Ed25519';
@@ -57,7 +67,7 @@ export interface SignedReceipt {
   publicKey: string;
   keyId: string;
   anchoring: 'not_anchored';
-  payment: null;
+  payment: ScreeningPayment | null;
 }
 export interface AgentRun {
   id: string;

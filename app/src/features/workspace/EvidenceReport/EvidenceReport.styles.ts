@@ -142,6 +142,15 @@ export const ReportRoot = styled.div`
   .receipt-panel {
     padding: 20px 24px;
   }
+  .payment-record {
+    margin-top: 14px;
+    font-size: 13px;
+    color: #596771;
+  }
+  .payment-record a {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .receipt-heading {
     display: flex;
     align-items: center;
