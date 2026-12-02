@@ -1,9 +1,9 @@
-import { buildSpecialistAgentCard } from './helpers/specialist-agent-card.js';
+import { buildSpecialistAgentCard } from '../helpers/specialist-agent-card.js';
 
 const [owner, signingKey, badge] = process.argv.slice(2);
 if (!owner || !signingKey || process.argv.length > 5) {
   console.error(
-    'Usage: node dist/specialist-agent-card.js <Testnet owner> <public Ed25519 key hex> [short badge]',
+    'Usage: node dist/scripts/specialist-agent-card.js <Testnet owner> <public Ed25519 key hex> [short badge]',
   );
   process.exitCode = 1;
 } else {

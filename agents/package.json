@@ -10,11 +10,11 @@
     "dev": "nest start --watch",
     "build": "nest build",
     "start": "node dist/main.js",
-    "paid-screening": "node dist/paid-screening.js",
+    "paid-screening": "node dist/scripts/paid-screening.js",
     "test": "tsc -p tsconfig.json && node --test --test-timeout=15000 --experimental-test-coverage --test-coverage-exclude=\"dist/tests/**\" --test-coverage-lines=95 --test-coverage-functions=95 --test-coverage-branches=70 dist/tests/*.test.js",
-    "format": "prettier --write modules types helpers config tests *.ts *.json",
-    "format:check": "prettier --check modules types helpers config tests *.ts *.json",
-    "local:start": "npm run build && node dist/local.js"
+    "format": "prettier --write modules types helpers config scripts tests *.ts *.json",
+    "format:check": "prettier --check modules types helpers config scripts tests *.ts *.json",
+    "local:start": "npm run build && node dist/scripts/local.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",

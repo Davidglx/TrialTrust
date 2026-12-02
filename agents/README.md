@@ -20,19 +20,23 @@ TrialTrust can verify its specialist through Concordium’s hosted badge resolve
 1. Get the backend’s public `signingKey` from the wallet-authenticated `GET /api/agents/specialist-registration`. Build the backend and generate the initial public card.
 
    ```bash
-   node dist/specialist-agent-card.js "<testnet-owner>" "<public-signing-key-hex>" > agent-card.initial.json
+   node dist/scripts/specialist-agent-card.js "<testnet-owner>" "<public-signing-key-hex>" > agent-card.initial.json
    ```
 
 2. Use the official [Agent Registry](https://agent-registry.concordium.com/) or the [MCP registration builder](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/mcp-service.html) with `network: testnet`. Register with the specialist owner’s wallet on CIS-8004 contract `<12802,0>`. If registering with an initial Agent Card URL, publish the exact initial JSON bytes over HTTPS first and use their SHA-256 hash.
 3. After the mint finalizes, regenerate the card with the new short badge. Publish the resulting JSON bytes at a stable HTTPS URL. Use the official `build_set_agent_uri` tool and the same owner wallet to commit the URL and SHA-256 hash together.
 
    ```bash
-   node dist/specialist-agent-card.js "<testnet-owner>" "<public-signing-key-hex>" "<short-badge>" > agent-card.json
+   node dist/scripts/specialist-agent-card.js "<testnet-owner>" "<public-signing-key-hex>" "<short-badge>" > agent-card.json
    shasum -a 256 agent-card.json
    curl -fsS "https://agent-registry-mcp.concordium.com/v1/check-badge/<short-badge>?network=testnet"
    ```
 
 4. After the resolver reports a valid badge, set `SPECIALIST_CIS8004_BADGE`, `SPECIALIST_CIS8004_OWNER` and `SPECIALIST_CIS8004_CARD` to the short badge, owner account and local path to the **exact published card bytes**. Restart the backend. The official resolver takes precedence over the custom registry when these settings are present.
+
+### When the TrialTrust website goes live
+
+Add the public homepage to `provider.url` in the specialist’s Agent Card and link to the badge verification page from the website. Keep `agent_uri` pointing to the card JSON. Publish the updated card at a versioned HTTPS URL, then use the specialist owner’s wallet to commit that URL and the SHA-256 of the exact served bytes with `setAgentURI`. Verify that the badge resolver reports a valid badge and matching hash. Update the local copy at `SPECIALIST_CIS8004_CARD` to those exact bytes and restart the backend so checkout uses the updated card.
 
 ## TrialTrust specialist signing key registry
 
