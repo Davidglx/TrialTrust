@@ -105,7 +105,7 @@ export function useAgentRun(client: AgentClient) {
     };
   }, [client, runId, terminal]);
   const load = useCallback(
-    async (id: string): Promise<AgentRun | null> => {
+    async (id: string, onNotFound?: () => void): Promise<AgentRun | null> => {
       mutation.current?.abort();
       const controller = new AbortController();
       mutation.current = controller;
@@ -118,8 +118,12 @@ export function useAgentRun(client: AgentClient) {
         setRun(value);
         return value;
       } catch (failure) {
-        if (!controller.signal.aborted)
-          setError(failure instanceof Error ? failure.message : 'The run could not be opened.');
+        if (!controller.signal.aborted) {
+          if (onNotFound && failure instanceof AgentApiError && failure.status === 404)
+            onNotFound();
+          else
+            setError(failure instanceof Error ? failure.message : 'The run could not be opened.');
+        }
         return null;
       } finally {
         if (mutation.current === controller) {

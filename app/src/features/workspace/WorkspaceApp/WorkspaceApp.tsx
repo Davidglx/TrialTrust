@@ -74,6 +74,7 @@ export default function WorkspaceApp({
   const currentStep = useRef(step);
   currentStep.current = step;
   const [restoreError, setRestoreError] = useState('');
+  const [runUnavailable, setRunUnavailable] = useState(false);
   const client = useMemo(
     () =>
       AgentHelpers.createAgentClient({
@@ -115,6 +116,7 @@ export default function WorkspaceApp({
   }
   function navigate(next: WorkspaceStep) {
     currentStep.current = next;
+    setRunUnavailable(false);
     resumeCheckout.current = false;
     if (next === 'checkout') rememberRun(null);
     if (next === 'report' || next === 'run') rememberRun(agent.run?.id ?? null);
@@ -124,10 +126,14 @@ export default function WorkspaceApp({
     if (locked && agent.run?.id !== id) return;
     resumeCheckout.current = false;
     setRestoreError('');
+    setRunUnavailable(false);
     restore.current?.abort();
     const controller = new AbortController();
     restore.current = controller;
-    const value = await agent.load(id);
+    const value = await agent.load(id, () => {
+      if (initialRun.current === id) rememberRun(null);
+      setRunUnavailable(true);
+    });
     if (!value || controller.signal.aborted) return;
     rememberRun(value.id);
     setStep(value.stage === 'completed' ? 'report' : 'run');
@@ -180,6 +186,7 @@ export default function WorkspaceApp({
     agent.clear();
     discovery.reset();
     setRestoreError('');
+    setRunUnavailable(false);
     setStep('patient');
     rememberRun(null);
   }
@@ -194,6 +201,7 @@ export default function WorkspaceApp({
     const patient = await intake.save(input);
     if (patient) {
       agent.clear();
+      setRunUnavailable(false);
       rememberRun(null);
       setStep('trials');
     }
@@ -289,6 +297,14 @@ export default function WorkspaceApp({
             {connection.health && !connection.health.aiConfigured && (
               <div className="connection-notice" role="status">
                 Screening is temporarily unavailable. Please contact your workspace administrator.
+              </div>
+            )}
+            {runUnavailable && (
+              <div className="connection-notice" role="status">
+                <span>This saved run is unavailable for the connected wallet.</span>
+                <button type="button" onClick={() => navigate('history')}>
+                  Open run history
+                </button>
               </div>
             )}
             {(agent.error || restoreError) && (

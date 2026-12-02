@@ -689,6 +689,40 @@ describe('connected screening workspace', () => {
     expect(client.patients.get).toHaveBeenCalledWith(patientId, expect.any(AbortSignal));
     expect(client.runs.create).not.toHaveBeenCalled();
   });
+  it('clears an inaccessible run link and lets the connected wallet open its own saved run', async () => {
+    const user = userEvent.setup();
+    const walletSession = {
+      account: 'different-wallet',
+      network: 'testnet' as const,
+      expiresAt: Date.now() + 60000,
+    };
+    const staleRunId = '20fa28de-ea4b-4453-918c-3a31fb6cea37';
+    const openedRuns = vi.mocked(client.runs.get);
+    openedRuns.mockRejectedValueOnce(new AgentApiError('Record not found', 404));
+    vi.mocked(client.runs.list).mockResolvedValue([completedRun()]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ available: true })),
+    );
+    window.history.replaceState(null, '', '/workspace?run=' + staleRunId);
+    const { unmount } = render(<WorkspaceApp walletSession={walletSession} />);
+
+    await screen.findByText('This saved run is unavailable for the connected wallet.');
+    expect(openedRuns).toHaveBeenCalledWith(staleRunId, expect.any(AbortSignal));
+    expect(window.location.search).toBe('');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(client.patients.get).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Open run history' }));
+    await screen.findByRole('heading', { name: 'Run history' });
+
+    unmount();
+    render(<WorkspaceApp walletSession={walletSession} />);
+    await screen.findByRole('heading', { name: 'New screening' });
+    expect(openedRuns).toHaveBeenCalledTimes(1);
+    await user.click(await screen.findByRole('button', { name: `Open run ${runId.slice(0, 8)}` }));
+    await screen.findByRole('heading', { name: 'Screening summary' });
+    expect(window.location.search).toBe('?run=' + runId);
+  });
   it('opens a saved run from recent history without starting another one', async () => {
     const user = userEvent.setup();
     vi.mocked(client.runs.list).mockResolvedValue([completedRun()]);
