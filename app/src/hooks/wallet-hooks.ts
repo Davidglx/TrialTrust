@@ -9,6 +9,7 @@ export function useWalletSession() {
   const [missingWallet, setMissingWallet] = useState(false);
   const [enabled, setEnabled] = useState(true);
   const [genesis, setGenesis] = useState('');
+  const [accounts, setAccounts] = useState<string[]>([]);
   const [provider, setProvider] = useState<BrowserWallet | null>(null);
   const attempt = useRef(0);
   const controller = useRef<AbortController | null>(null);
@@ -29,6 +30,7 @@ export function useWalletSession() {
       controller.current?.abort();
       busy.current = true;
       setSession(null);
+      setAccounts([]);
       setStage('disconnecting');
       setError(message);
       try {
@@ -53,6 +55,7 @@ export function useWalletSession() {
     const request = new AbortController();
     controller.current = request;
     setStage('checking');
+    setAccounts([]);
     setError('');
     try {
       if (logoutPending.current) {
@@ -66,12 +69,12 @@ export function useWalletSession() {
       if (result.session) {
         try {
           const wallet = await WalletHelpers.detectBrowserWallet(800);
-          const [account, chain] = await Promise.all([
-            wallet.getMostRecentlySelectedAccount(),
+          const [connected, chain] = await Promise.all([
+            WalletHelpers.hasConnectedAccount(wallet, result.session.account),
             wallet.getSelectedChain(),
           ]);
           if (request.signal.aborted || version !== attempt.current) return;
-          if (account !== result.session.account || chain !== result.genesisHash) {
+          if (!connected || chain !== result.genesisHash) {
             await disconnect('Your wallet account or network changed. Connect again to continue.');
             return;
           }
@@ -116,11 +119,15 @@ export function useWalletSession() {
       if (current.current || signingAccount.current)
         void disconnect('Your wallet account or network changed. Connect again to continue.');
     };
-    provider.on('accountChanged', changed);
+    const accountChanged = (account: string) => {
+      if (signingAccount.current === account) return;
+      changed();
+    };
+    provider.on('accountChanged', accountChanged);
     provider.on('accountDisconnected', changed);
     provider.on('chainChanged', changed);
     return () => {
-      provider.removeListener('accountChanged', changed);
+      provider.removeListener('accountChanged', accountChanged);
       provider.removeListener('accountDisconnected', changed);
       provider.removeListener('chainChanged', changed);
     };
@@ -130,11 +137,11 @@ export function useWalletSession() {
     let disposed = false;
     const reconcile = async () => {
       try {
-        const [account, chain] = await Promise.all([
-          provider.getMostRecentlySelectedAccount(),
+        const [connected, chain] = await Promise.all([
+          WalletHelpers.hasConnectedAccount(provider, session.account),
           provider.getSelectedChain(),
         ]);
-        if (!disposed && (account !== session.account || chain !== genesis))
+        if (!disposed && (!connected || chain !== genesis))
           void disconnect('Your wallet account or network changed. Connect again to continue.');
       } catch {
         if (!disposed)
@@ -170,6 +177,7 @@ export function useWalletSession() {
     controller.current = request;
     setError('');
     setMissingWallet(false);
+    setAccounts([]);
     setStage('connecting');
     try {
       let wallet: BrowserWallet;
@@ -181,28 +189,64 @@ export function useWalletSession() {
       }
       if (version !== attempt.current) return;
       setProvider(wallet);
-      const account = await wallet.connect();
+      const connected = await wallet.requestAccounts();
       if (version !== attempt.current) return;
-      if (!account)
-        throw new Error('Wallet connection was cancelled. You can try again when ready.');
-      const chain = await wallet.getSelectedChain();
+      if (!connected.length)
+        throw new Error(
+          'No accounts were shared. Connect an account in Concordium Wallet and try again.',
+        );
+      if ((await wallet.getSelectedChain()) !== genesis)
+        throw new Error('Switch Concordium Wallet to Testnet, then connect again.');
+      if (version !== attempt.current) return;
+      setAccounts([...new Set(connected)]);
+      setStage('choosing');
+    } catch (failure) {
+      if (version === attempt.current) {
+        setStage('idle');
+        setError(
+          failure instanceof Error &&
+            /Testnet|not found|No accounts were shared/.test(failure.message)
+            ? failure.message
+            : 'Wallet connection was not completed. Try connecting again.',
+        );
+      }
+    } finally {
+      if (version === attempt.current) busy.current = false;
+    }
+  }
+  async function signIn(account: string) {
+    if (busy.current || stage !== 'choosing' || !provider || !accounts.includes(account)) return;
+    busy.current = true;
+    const version = ++attempt.current;
+    const request = new AbortController();
+    controller.current = request;
+    signingAccount.current = account;
+    setError('');
+    setStage('signing');
+    try {
+      const chain = await provider.getSelectedChain();
       if (chain !== genesis)
         throw new Error('Switch Concordium Wallet to Testnet, then connect again.');
       if (version !== attempt.current) return;
-      signingAccount.current = account;
       const challenge = await api.challenge(account, chain, request.signal);
       if (version !== attempt.current) return;
-      setStage('signing');
-      const signature = await wallet.signMessage(account, challenge.message);
+      const signature = await provider.signMessage(account, challenge.message);
       if (version !== attempt.current) return;
-      if (
-        (await wallet.getSelectedChain()) !== genesis ||
-        (await wallet.getMostRecentlySelectedAccount()) !== account
-      )
+      const [connected, verifiedChain] = await Promise.all([
+        WalletHelpers.hasConnectedAccount(provider, account),
+        provider.getSelectedChain(),
+      ]);
+      if (version !== attempt.current) return;
+      if (!connected || verifiedChain !== genesis)
         throw new Error('Your wallet changed during sign-in. Connect again.');
+
       setStage('verifying');
       const result = await api.verify(challenge.id, signature, request.signal);
       if (version !== attempt.current) return;
+      if (result.account !== account) {
+        await disconnect('The verified account changed. Connect again to continue.');
+        return;
+      }
       current.current = result;
       signingAccount.current = null;
       setSession(result);
@@ -210,14 +254,14 @@ export function useWalletSession() {
     } catch (failure) {
       if (version === attempt.current) {
         setSession(null);
-        setStage('idle');
+        setStage('choosing');
         setError(
           failure instanceof Error &&
             /Testnet|not found|cancelled|changed|expired|temporarily|unavailable|verification|signature/i.test(
               failure.message,
             )
             ? failure.message
-            : 'Sign-in was not completed. Approve the connection and sign-in message in your wallet to continue.',
+            : 'Sign-in was not completed. Choose an account and approve the sign-in message to continue.',
         );
       }
     } finally {
@@ -227,7 +271,18 @@ export function useWalletSession() {
       }
     }
   }
-  return { session, stage, error, missingWallet, enabled, connect, disconnect, retry: restore };
+  return {
+    session,
+    stage,
+    error,
+    missingWallet,
+    enabled,
+    accounts,
+    connect,
+    signIn,
+    disconnect,
+    retry: restore,
+  };
 }
 
 export function useWalletAddressCopy(account: string) {

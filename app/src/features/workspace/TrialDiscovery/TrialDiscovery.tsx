@@ -1,19 +1,17 @@
 import { SelectField } from '../../../components/SelectField/SelectField';
-import { useState, type FormEvent } from 'react';
+import { useId, useState } from 'react';
 import {
   Search,
   MapPin,
   ClipboardList,
   LoaderCircle,
   ExternalLink,
-  Check,
   ListOrdered,
 } from 'lucide-react';
 import type { RunInput } from '../../../types/api-run';
 import type { PatientRecord } from '../../../types/api-patient';
 import type { useTrialDiscovery } from '../../../hooks/workspace-hooks';
 import { NavigationHelpers } from '../../../helpers/navigation-helpers';
-import { TrialCountSelect } from '../TrialCountSelect/TrialCountSelect';
 import { WorkspaceReveal } from '../WorkspaceReveal/WorkspaceReveal';
 import { Disclosure } from '../Disclosure/Disclosure';
 import {
@@ -36,20 +34,36 @@ export function TrialDiscovery({
   busy,
   locked,
   onStart,
+  onPaidStart,
+  onResumePayment,
+  onStartSampleCase,
+  paidBusy = false,
+  registryPaymentHint,
 }: {
   patient: PatientRecord;
   discovery: ReturnType<typeof useTrialDiscovery>;
   busy: boolean;
   locked: boolean;
   onStart: (input: RunInput) => void;
+  onPaidStart?: (input: RunInput) => void;
+  onResumePayment?: () => void;
+  onStartSampleCase?: () => void;
+  paidBusy?: boolean;
+  registryPaymentHint: string;
 }) {
   const [mode, setMode] = useState<'registry' | 'protocol'>('registry');
   const [title, setTitle] = useState('');
   const [protocol, setProtocol] = useState('');
   const [problem, setProblem] = useState('');
-  const [limit, setLimit] = useState(3);
-  function submitProtocol(event: FormEvent) {
-    event.preventDefault();
+  const paymentHintId = useId();
+  const selectedCount = discovery.selected.length;
+  const paymentHint =
+    !onPaidStart || selectedCount
+      ? registryPaymentHint
+      : discovery.trials.length
+        ? 'Select at least one study below to review payment.'
+        : 'Search for studies, then select the ones you want to screen.';
+  function submitProtocol(start: (input: RunInput) => void) {
     setProblem('');
     if (!title.trim() || !protocol.trim()) {
       setProblem('Add a protocol title and eligibility criteria.');
@@ -59,7 +73,7 @@ export function TrialDiscovery({
       setProblem('Protocol text must be under 30,000 characters.');
       return;
     }
-    onStart({
+    start({
       patientId: patient.id,
       maxTrials: 1,
       trials: [
@@ -70,17 +84,6 @@ export function TrialDiscovery({
           eligibilityText: protocol.trim(),
         },
       ],
-    });
-  }
-  function autoDiscover() {
-    onStart({
-      patientId: patient.id,
-      maxTrials: limit,
-      search: {
-        ...(discovery.registry === 'isrctn' ? { registry: discovery.registry } : {}),
-        ...(discovery.condition.trim() ? { conditions: [discovery.condition.trim()] } : {}),
-        ...(discovery.location.trim() ? { location: discovery.location.trim() } : {}),
-      },
     });
   }
   return (
@@ -187,6 +190,48 @@ export function TrialDiscovery({
                 </p>
               )}
               {discovery.error && <ErrorMessage role="alert">{discovery.error}</ErrorMessage>}
+              <SelectionBar $sticky={selectedCount > 0}>
+                <div>
+                  <strong>
+                    {selectedCount
+                      ? `${selectedCount} trial${selectedCount === 1 ? '' : 's'} selected`
+                      : 'Paid registry screening'}
+                  </strong>
+                  <p id={paymentHintId}>{paymentHint}</p>
+                </div>
+                {onStartSampleCase ? (
+                  <PrimaryButton
+                    aria-describedby={paymentHintId}
+                    disabled={busy || locked}
+                    onClick={onStartSampleCase}
+                  >
+                    Start a sample case
+                  </PrimaryButton>
+                ) : (
+                  <PrimaryButton
+                    disabled={
+                      (!onResumePayment && (!selectedCount || !onPaidStart)) ||
+                      paidBusy ||
+                      discovery.busy ||
+                      busy ||
+                      locked
+                    }
+                    aria-describedby={paymentHintId}
+                    onClick={
+                      onResumePayment ??
+                      (() =>
+                        onPaidStart?.({
+                          patientId: patient.id,
+                          trialIds: discovery.selected,
+                          maxTrials: selectedCount,
+                        }))
+                    }
+                  >
+                    {paidBusy && <LoaderCircle className="spin" size={15} />}
+                    {onResumePayment ? 'Continue checkout' : 'Review payment'}
+                  </PrimaryButton>
+                )}
+              </SelectionBar>
               {discovery.trials.length > 0 ? (
                 <>
                   <div className="results-heading">
@@ -274,55 +319,23 @@ export function TrialDiscovery({
                   <h3>
                     {discovery.searched
                       ? 'No trials found for this search'
-                      : 'A protocol for every finding.'}
+                      : 'Search the trial registry'}
                   </h3>
                   <p>
                     {discovery.searched
                       ? 'Try a broader condition or a different location.'
-                      : 'Search a condition to choose trials, or let the coordinator discover candidates from the saved patient record.'}
+                      : 'Enter a condition above to find studies.'}
                   </p>
                 </EmptyState>
               )}
-              <SelectionBar>
-                <div>
-                  <strong>
-                    {discovery.selected.length
-                      ? `${discovery.selected.length} trial${discovery.selected.length === 1 ? '' : 's'} selected`
-                      : 'Let the coordinator find candidates'}
-                  </strong>
-                  <p>
-                    {discovery.selected.length
-                      ? 'Each trial will be screened against the saved record.'
-                      : 'Use the condition above, or the diagnoses documented in the record.'}
-                  </p>
-                </div>
-                {discovery.selected.length ? (
-                  <PrimaryButton
-                    disabled={busy || locked}
-                    onClick={() =>
-                      onStart({
-                        patientId: patient.id,
-                        trialIds: discovery.selected,
-                        maxTrials: discovery.selected.length,
-                      })
-                    }
-                  >
-                    {busy ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />}Screen
-                    selected trials
-                  </PrimaryButton>
-                ) : (
-                  <Row>
-                    <TrialCountSelect value={limit} onChange={setLimit} disabled={busy || locked} />
-                    <PrimaryButton disabled={busy || locked} onClick={autoDiscover}>
-                      {busy ? <LoaderCircle size={15} className="spin" /> : <Search size={15} />}
-                      Find and screen
-                    </PrimaryButton>
-                  </Row>
-                )}
-              </SelectionBar>
             </>
           ) : (
-            <form onSubmit={submitProtocol}>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                submitProtocol(onStart);
+              }}
+            >
               <div className="protocol-fields">
                 <Field>
                   Protocol title
@@ -354,10 +367,25 @@ export function TrialDiscovery({
               {problem && <ErrorMessage role="alert">{problem}</ErrorMessage>}
               <BottomBar>
                 <small>This protocol will be labeled as provided.</small>
-                <PrimaryButton type="submit" disabled={busy || locked}>
-                  {busy ? <LoaderCircle size={15} className="spin" /> : <ClipboardList size={15} />}
-                  Screen this protocol
-                </PrimaryButton>
+                <Row>
+                  {onPaidStart && (
+                    <SecondaryButton
+                      type="button"
+                      disabled={paidBusy || busy || locked}
+                      onClick={() => submitProtocol(onPaidStart)}
+                    >
+                      Start paid screening
+                    </SecondaryButton>
+                  )}
+                  <PrimaryButton type="submit" disabled={paidBusy || busy || locked}>
+                    {busy ? (
+                      <LoaderCircle size={15} className="spin" />
+                    ) : (
+                      <ClipboardList size={15} />
+                    )}
+                    Screen this protocol
+                  </PrimaryButton>
+                </Row>
               </BottomBar>
             </form>
           )}

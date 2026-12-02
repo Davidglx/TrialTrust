@@ -1,3 +1,4 @@
+import type { TrialSnapshot } from './trial.js';
 import type { PaymentRequired } from '@x402/core/types';
 import type { CreateRun } from '../modules/runs/dto/create-run.dto.js';
 
@@ -18,6 +19,7 @@ export type PaymentState =
       signedTransaction: string;
       transaction: string;
     }
+  | { status: 'browser'; sponsoredTransaction: string }
   | { status: 'settled'; payment: ScreeningPayment }
   | { status: 'rejected'; transaction: string };
 
@@ -26,6 +28,7 @@ export interface ScreeningPaymentJob {
   owner: string;
   buyer: string;
   input: CreateRun;
+  registrySnapshots?: TrialSnapshot[];
   expiresAt: number;
   quote: PaymentRequired;
   state: PaymentState;

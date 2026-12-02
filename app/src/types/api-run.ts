@@ -76,6 +76,7 @@ export interface AgentRun {
   createdAt: string;
   updatedAt: string;
   events: RunEvent[];
+  payment?: ScreeningPayment;
   report: AgentReport | null;
   receipt: SignedReceipt | null;
   error: { code: string; message: string } | null;

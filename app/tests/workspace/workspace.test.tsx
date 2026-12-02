@@ -2,9 +2,21 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { StrictMode } from 'react';
+import {
+  AccountAddress,
+  Cbor,
+  CcdAmount,
+  DataBlob,
+  SequenceNumber,
+  Transaction,
+  TransactionExpiry,
+  buildBasicAccountSigner,
+} from '@concordium/web-sdk';
+import { WalletHelpers } from '../../src/helpers/wallet-helpers';
+import type { BrowserWallet } from '../../src/types/wallet';
 import { AgentHelpers, AgentApiError } from '../../src/helpers/agent-helpers';
 import WorkspaceApp from '../../src/features/workspace/WorkspaceApp/WorkspaceApp';
-import { fakeClient, patientId, queuedRun, runId, trial, completedRun } from './fixtures';
+import { fakeClient, patient, patientId, queuedRun, runId, trial, completedRun } from './fixtures';
 vi.mock('../../src/helpers/agent-helpers', async (original) => {
   const actual = await original<typeof import('../../src/helpers/agent-helpers')>();
   return {
@@ -31,20 +43,459 @@ async function saveSample(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Save patient record' }));
   await screen.findByRole('heading', { name: 'Find the right trials to review' });
 }
+async function startProvidedProtocol(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('tab', { name: 'Provided protocol' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Protocol title' }), {
+    target: { value: 'Demo protocol' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Eligibility criteria' }), {
+    target: { value: 'Inclusion criteria:\n- Adults' },
+  });
+  await user.click(screen.getByRole('button', { name: 'Screen this protocol' }));
+}
 describe('connected screening workspace', () => {
-  it('completes patient intake, real-trial selection, live run and cited report review', async () => {
+  it('requires wallet approval and resumes the paid run after a reload without sending twice', async () => {
+    const user = userEvent.setup();
+    const address = (byte: number) =>
+      AccountAddress.fromBuffer(new Uint8Array(32).fill(byte).buffer);
+    const buyer = address(1);
+    const payTo = address(2);
+    const sponsor = address(3);
+    const hash = 'e'.repeat(64);
+    const expiry = Math.floor(Date.now() / 1000 + 300);
+    const prepared = await Transaction.sponsor(
+      Transaction.transfer(
+        { toAddress: payTo, amount: CcdAmount.fromMicroCcd(10000n) },
+        new DataBlob(Uint8Array.from(Cbor.toBuffer(Cbor.encode(runId))).buffer),
+      )
+        .addMetadata({
+          sender: buyer,
+          nonce: SequenceNumber.create(1),
+          expiry: TransactionExpiry.fromEpochSeconds(expiry),
+        })
+        .addSponsor(sponsor)
+        .build(),
+      buildBasicAccountSigner('19'.repeat(32)),
+    );
+    const wrongMemoTransaction = Transaction.toJSONString({
+      ...prepared,
+      payload: { ...prepared.payload, memo: new DataBlob(new Uint8Array([1]).buffer) },
+    });
+    const sponsoredTransaction = Transaction.toJSONString(prepared);
+    const quote = {
+      id: runId,
+      status: 'quoted',
+      studies: [{ id: trial.id, title: trial.title }],
+      expiresAt: expiry * 1000,
+      quote: {
+        accepts: [
+          {
+            network: 'ccd:4221332d34e1694168c2a0c0b3fd0f27',
+            asset: 'CCD',
+            amount: '10000',
+            payTo: payTo.address,
+            extra: { feePayer: sponsor.address, expiresAt: expiry },
+          },
+        ],
+      },
+    };
+    const preparedJob = { ...quote, status: 'browser', sponsoredTransaction };
+    let confirmAttempts = 0;
+    let sponsoredResponse = wrongMemoTransaction;
+    let chain = '0'.repeat(64);
+    const api = vi.fn(async (url: string, request: RequestInit) => {
+      if (url.endsWith('/browser') && request.method === 'GET')
+        return Response.json({ available: true });
+      if (url.endsWith('/browser/confirm')) {
+        expect(JSON.parse(String(request.body))).toEqual({ transaction: hash });
+        confirmAttempts++;
+        if (confirmAttempts === 1)
+          return Response.json({ message: 'The connection closed' }, { status: 503 });
+        return Response.json({ id: runId, runId, status: 'settled', transaction: hash });
+      }
+      if (url.endsWith('/browser'))
+        return Response.json({ ...preparedJob, sponsoredTransaction: sponsoredResponse });
+      if (request.method === 'POST') {
+        expect(JSON.parse(String(request.body))).toMatchObject({
+          patientId,
+          trialIds: [trial.id],
+        });
+        return Response.json(quote, { status: 402 });
+      }
+      return Response.json(preparedJob);
+    });
+    vi.stubGlobal('fetch', api);
+    const sendSponsoredTransaction = vi.fn(async () => hash);
+    const detect = vi.spyOn(WalletHelpers, 'detectBrowserWallet').mockResolvedValue({
+      getSelectedChain: async () => chain,
+      getMostRecentlySelectedAccount: async () => sponsor.address,
+      requestAccounts: async () => [sponsor.address, buyer.address],
+      sendSponsoredTransaction,
+    } as unknown as BrowserWallet);
+    const session = {
+      account: buyer.address,
+      network: 'testnet' as const,
+      expiresAt: Date.now() + 60000,
+    };
+    const storageKey = `trialtrust:screening-payment:${buyer.address}`;
+    try {
+      vi.mocked(client.runs.get)
+        .mockResolvedValueOnce({
+          ...queuedRun(),
+          stage: 'failed',
+          payment: {
+            scheme: 'exact',
+            network: 'ccd:4221332d34e1694168c2a0c0b3fd0f27',
+            asset: 'CCD',
+            amount: '10000',
+            payer: buyer.address,
+            payTo: payTo.address,
+            transaction: hash,
+          },
+        })
+        .mockResolvedValue({
+          ...completedRun(),
+          report: {
+            ...completedRun().report!,
+            payment: {
+              scheme: 'exact',
+              network: 'ccd:4221332d34e1694168c2a0c0b3fd0f27',
+              asset: 'CCD',
+              amount: '10000',
+              payer: buyer.address,
+              payTo: payTo.address,
+              transaction: hash,
+            },
+          },
+        });
+      const view = render(<WorkspaceApp walletSession={session} />);
+      await saveSample(user);
+      const review = screen.getByRole<HTMLButtonElement>('button', { name: 'Review payment' });
+      expect(review.disabled).toBe(true);
+      expect(
+        screen.getByText('Search for studies, then select the ones you want to screen.'),
+      ).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: 'Search trials' }));
+      await screen.findByText('Select at least one study below to review payment.');
+      expect(review.disabled).toBe(true);
+      await user.click(screen.getByRole('checkbox', { name: `Select ${trial.id}` }));
+      expect(review.disabled).toBe(false);
+      await user.click(review);
+      const checkout = await screen.findByRole('region', { name: 'Paid screening' });
+      expect(
+        within(checkout).getByRole('heading', { name: 'Review Testnet payment' }),
+      ).toBeTruthy();
+      expect(document.activeElement).toBe(checkout);
+      expect(within(checkout).getByText(new RegExp(trial.id))).toBeTruthy();
+      const total = within(checkout).getByRole('region', { name: 'Payment summary' });
+      expect(within(total).getByRole('heading', { name: 'Total due' })).toBeTruthy();
+      expect(within(total).getAllByText('0.01 CCD').length).toBeGreaterThan(0);
+      expect(within(total).getByText('Covered by sponsor')).toBeTruthy();
+      expect(sendSponsoredTransaction).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Pay in wallet' }));
+      await screen.findByText('Connect the signed-in Testnet account in Concordium Wallet.');
+      chain = '4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796';
+      await user.click(screen.getByRole('button', { name: 'Pay in wallet' }));
+      await screen.findByText('The wallet transfer does not match the reviewed Testnet quote.');
+      expect(sendSponsoredTransaction).not.toHaveBeenCalled();
+      sponsoredResponse = sponsoredTransaction;
+      await user.click(screen.getByRole('button', { name: 'Pay in wallet' }));
+      await screen.findByText('The connection closed');
+      expect(sendSponsoredTransaction).toHaveBeenCalledExactlyOnceWith(
+        buyer.address,
+        expect.anything(),
+      );
+      expect(localStorage.getItem(storageKey)).toContain(hash);
+      view.unmount();
+
+      render(<WorkspaceApp walletSession={session} />);
+      await screen.findByRole('heading', { name: 'Screening progress' });
+      expect(window.location.search).toBe('?run=' + runId);
+      await user.click(await screen.findByRole('button', { name: 'Retry paid screening' }));
+      await screen.findByText('Concordium Testnet payment');
+      const transactionLink = await screen.findByRole('link', { name: 'View transaction' });
+      expect(transactionLink.getAttribute('href')).toBe(
+        `https://ccdexplorer.io/testnet/transaction/${hash}`,
+      );
+      expect(confirmAttempts).toBe(3);
+      expect(sendSponsoredTransaction).toHaveBeenCalledTimes(1);
+      expect(client.runs.create).not.toHaveBeenCalled();
+      await waitFor(() => expect(localStorage.getItem(storageKey)).toBeNull());
+    } finally {
+      detect.mockRestore();
+      localStorage.removeItem(storageKey);
+    }
+  }, 10000);
+  it('recovers an expired quote from wallet activity when the wallet did not return a hash', async () => {
+    const user = userEvent.setup();
+    const account = 'recovery-wallet';
+    const session = { account, network: 'testnet' as const, expiresAt: Date.now() + 60000 };
+    const storageKey = `trialtrust:screening-payment:${account}`;
+    const hash = 'f'.repeat(64);
+    const expiresAt = Date.now() - 1000;
+    localStorage.setItem(storageKey, JSON.stringify({ id: runId }));
+    const api = vi.fn(async (url: string, request: RequestInit) => {
+      if (url.endsWith('/browser')) return Response.json({ available: true });
+      if (url.endsWith('/confirm')) {
+        expect(JSON.parse(String(request.body))).toEqual({ transaction: hash });
+        return Response.json({ id: runId, expiresAt, runId, status: 'settled', transaction: hash });
+      }
+      return Response.json({ id: runId, expiresAt, status: 'browser' });
+    });
+    vi.stubGlobal('fetch', api);
+    const detect = vi.spyOn(WalletHelpers, 'detectBrowserWallet');
+    try {
+      render(<WorkspaceApp walletSession={session} />);
+      expect(await screen.findByText(/This quote has expired/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Pay in wallet' })).toBeNull();
+      const check = screen.getByRole<HTMLButtonElement>('button', { name: 'Check payment' });
+      expect(check.disabled).toBe(true);
+      fireEvent.change(screen.getByRole('textbox', { name: 'Testnet transaction hash' }), {
+        target: { value: hash.toUpperCase() },
+      });
+      await user.click(check);
+      await screen.findByRole('heading', { name: 'Screening summary' });
+      expect(detect).not.toHaveBeenCalled();
+      expect(client.runs.create).not.toHaveBeenCalled();
+      await waitFor(() => expect(localStorage.getItem(storageKey)).toBeNull());
+    } finally {
+      detect.mockRestore();
+      localStorage.removeItem(storageKey);
+    }
+  });
+  it('keeps a verified payment available for retry if its run cannot load automatically', async () => {
+    const user = userEvent.setup();
+    const account = 'settled-payment';
+    const storageKey = `trialtrust:screening-payment:${account}`;
+    const hash = 'b'.repeat(64);
+    const saved = { id: runId, transaction: hash };
+    localStorage.setItem(storageKey, JSON.stringify(saved));
+    const api = vi.fn(async (url: string) =>
+      Response.json(
+        url.endsWith('/browser') ? { available: true } : { ...saved, status: 'settled', runId },
+      ),
+    );
+    vi.stubGlobal('fetch', api);
+    vi.mocked(client.runs.get).mockRejectedValueOnce(new AgentApiError('Run unavailable', 503));
+    try {
+      render(
+        <StrictMode>
+          <WorkspaceApp
+            walletSession={{ account, network: 'testnet', expiresAt: Date.now() + 60000 }}
+          />
+        </StrictMode>,
+      );
+      expect((await screen.findByRole('alert')).textContent).toBe('Run unavailable');
+      expect(client.runs.get).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(saved);
+      await user.click(screen.getByRole('button', { name: 'Open paid screening run' }));
+      await screen.findByRole('heading', { name: 'Screening summary' });
+      await waitFor(() => expect(localStorage.getItem(storageKey)).toBeNull());
+      expect(api.mock.calls.every(([url]) => !url.endsWith('/confirm'))).toBe(true);
+    } finally {
+      localStorage.removeItem(storageKey);
+    }
+  });
+  it('keeps a new checkout separate from a completed report and restores the report URL when returning', async () => {
+    const user = userEvent.setup();
+    const account = 'returning-buyer';
+    const storageKey = `trialtrust:screening-payment:${account}`;
+    const newJob = '20fa28de-ea4b-4453-918c-3a31fb6cea37';
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+    localStorage.setItem(storageKey, JSON.stringify({ id: newJob }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.endsWith('/browser')) return Response.json({ available: true });
+        expect(url).toContain(newJob);
+        return Response.json({
+          id: newJob,
+          status: 'quoted',
+          expiresAt: Date.now() + 60000,
+          studies: [{ id: 'NCT00000099', title: 'New screening study' }],
+          quote: { accepts: [{ amount: '10000', payTo: 'synthetic-recipient-account' }] },
+        });
+      }),
+    );
+    try {
+      render(
+        <WorkspaceApp
+          walletSession={{ account, network: 'testnet', expiresAt: Date.now() + 60000 }}
+        />,
+      );
+      await screen.findByRole('heading', { name: 'Screening summary' });
+      const checkoutTab = await screen.findByRole('button', { name: 'Checkout' });
+      expect(screen.queryByRole('region', { name: 'Paid screening' })).toBeNull();
+      expect(window.location.search).toContain(runId);
+      await user.click(checkoutTab);
+      await screen.findByText('New screening study');
+      expect(window.location.search).toBe('');
+      expect(screen.queryByRole('heading', { name: 'Screening summary' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Evidence report' }));
+      await screen.findByRole('heading', { name: 'Screening summary' });
+      expect(screen.queryByRole('button', { name: 'Pay in wallet' })).toBeNull();
+      expect(window.location.search).toContain(runId);
+      expect(localStorage.getItem(storageKey)).toContain(newJob);
+      await user.click(screen.getByRole('button', { name: 'Find trials' }));
+      await user.click(await screen.findByRole('button', { name: 'Continue checkout' }));
+      await user.click(await screen.findByRole('button', { name: 'Cancel quote' }));
+      await screen.findByRole('heading', { name: 'Find the right trials to review' });
+      expect(screen.queryByRole('button', { name: 'Checkout' })).toBeNull();
+      expect(localStorage.getItem(storageKey)).toBeNull();
+    } finally {
+      localStorage.removeItem(storageKey);
+    }
+  });
+  it.each([
+    { preparedInAnotherTab: false, expected: 'a new quote for the selected studies' },
+    { preparedInAnotherTab: true, expected: 'recovery for the existing wallet transfer' },
+  ])('opens $expected when reviewing payment after expiry', async ({ preparedInAnotherTab }) => {
+    const user = userEvent.setup();
+    const account = 'buyer-with-expired-quote';
+    const storageKey = `trialtrust:screening-payment:${account}`;
+    const oldId = '20fa28de-ea4b-4453-918c-3a31fb6cea37';
+    const offer = { accepts: [{ amount: '10000', payTo: 'synthetic-recipient-account' }] };
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+    localStorage.setItem(storageKey, JSON.stringify({ id: oldId }));
+    const quoteRequests: unknown[] = [];
+    let previousReads = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, request: RequestInit) => {
+        if (url.endsWith('/browser')) return Response.json({ available: true });
+        if (url.endsWith(oldId))
+          return Response.json({
+            id: oldId,
+            status: ++previousReads > 1 && preparedInAnotherTab ? 'browser' : 'quoted',
+            expiresAt: Date.now() - 60000,
+            studies: [{ id: 'NCT00000099', title: 'Old selection' }],
+            quote: offer,
+          });
+        quoteRequests.push(JSON.parse(String(request.body)));
+        return Response.json(
+          {
+            id: url.split('/').at(-1),
+            status: 'quoted',
+            expiresAt: Date.now() + 300000,
+            studies: [{ id: trial.id, title: trial.title }],
+            quote: offer,
+          },
+          { status: 402 },
+        );
+      }),
+    );
+    try {
+      render(
+        <WorkspaceApp
+          walletSession={{ account, network: 'testnet', expiresAt: Date.now() + 60000 }}
+        />,
+      );
+      await screen.findByRole('heading', { name: 'Screening summary' });
+      await screen.findByRole('button', { name: 'Checkout' });
+      await user.click(screen.getByRole('button', { name: 'Find trials' }));
+      await user.type(await screen.findByRole('textbox', { name: 'Trial condition' }), 'Asthma');
+      await user.click(screen.getByRole('button', { name: 'Search trials' }));
+      await user.click(await screen.findByRole('checkbox', { name: `Select ${trial.id}` }));
+      await user.click(screen.getByRole('button', { name: 'Review payment' }));
+      const checkout = await screen.findByRole('region', { name: 'Paid screening' });
+      if (preparedInAnotherTab) {
+        expect(within(checkout).getByText('Old selection')).toBeTruthy();
+        expect(within(checkout).queryByRole('button', { name: 'Pay in wallet' })).toBeNull();
+        expect(quoteRequests).toEqual([]);
+        expect(localStorage.getItem(storageKey)).toContain(oldId);
+      } else {
+        expect(within(checkout).getByText(trial.title)).toBeTruthy();
+        expect(within(checkout).getByRole('button', { name: 'Pay in wallet' })).toBeTruthy();
+        expect(within(checkout).queryByText('Old selection')).toBeNull();
+        expect(quoteRequests).toEqual([{ patientId, trialIds: [trial.id] }]);
+        expect(localStorage.getItem(storageKey)).not.toContain(oldId);
+      }
+    } finally {
+      localStorage.removeItem(storageKey);
+    }
+  });
+  it('refreshes the saved order without asking the wallet to pay', async () => {
+    const user = userEvent.setup();
+    const account = 'buyer-refreshing-quote';
+    const storageKey = `trialtrust:screening-payment:${account}`;
+    const oldId = '20fa28de-ea4b-4453-918c-3a31fb6cea37';
+    const oldQuote = {
+      id: oldId,
+      status: 'quoted',
+      expiresAt: Date.now() - 60000,
+      studies: [{ id: trial.id, title: trial.title }],
+      quote: { accepts: [{ amount: '10000', payTo: 'synthetic-recipient-account' }] },
+    };
+    localStorage.setItem(storageKey, JSON.stringify({ id: oldId }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.endsWith('/browser')) return Response.json({ available: true });
+        if (url.endsWith('/refresh'))
+          return Response.json({ ...oldQuote, id: runId, expiresAt: Date.now() + 300000 });
+        return Response.json(oldQuote);
+      }),
+    );
+    try {
+      render(
+        <WorkspaceApp
+          walletSession={{ account, network: 'testnet', expiresAt: Date.now() + 60000 }}
+        />,
+      );
+      await user.click(await screen.findByRole('button', { name: 'Get a fresh quote' }));
+      expect(await screen.findByRole('button', { name: 'Pay in wallet' })).toBeTruthy();
+      expect(screen.getByText(trial.title)).toBeTruthy();
+      expect(localStorage.getItem(storageKey)).toContain(runId);
+    } finally {
+      localStorage.removeItem(storageKey);
+    }
+  });
+  it('offers a sample case when a real record blocks Testnet checkout', async () => {
+    const user = userEvent.setup();
+    const realRecord = { ...patient, provenance: 'real' as const };
+    vi.mocked(client.patients.get).mockResolvedValueOnce(realRecord);
+    const api = vi.fn(async () => Response.json({ available: true }));
+    vi.stubGlobal('fetch', api);
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+
+    render(
+      <WorkspaceApp
+        walletSession={{
+          account: 'testnet-buyer',
+          network: 'testnet',
+          expiresAt: Date.now() + 60000,
+        }}
+      />,
+    );
+    await screen.findByRole('heading', { name: 'Screening summary' });
+    await user.click(screen.getByRole('button', { name: 'Find trials' }));
+    const startSample = await screen.findByRole('button', { name: 'Start a sample case' });
+    expect(screen.queryByRole('button', { name: 'Review payment' })).toBeNull();
+    await user.click(startSample);
+    expect(await screen.findByRole('heading', { name: 'Try a sample record' })).toBeTruthy();
+    expect(client.patients.create).not.toHaveBeenCalled();
+    expect(api).toHaveBeenCalledTimes(1);
+
+    await saveSample(user);
+    expect(screen.getByRole('button', { name: 'Review payment' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    expect(screen.queryByRole('button', { name: 'Start a sample case' })).toBeNull();
+  });
+  it('completes patient intake, provided protocol, live run and cited report review', async () => {
     const user = userEvent.setup();
     render(<WorkspaceApp />);
     await waitFor(() => expect(client.runs.list).toHaveBeenCalled());
     expect(screen.queryByText('Workspace connected')).toBeNull();
     expect(client.runs.create).not.toHaveBeenCalled();
     await saveSample(user);
-    await user.click(screen.getByRole('button', { name: 'Search trials' }));
-    await screen.findByText(trial.title);
-    await user.click(screen.getByRole('checkbox', { name: `Select ${trial.id}` }));
-    await user.click(screen.getByRole('button', { name: 'Screen selected trials' }));
+    await startProvidedProtocol(user);
     expect(client.runs.create).toHaveBeenCalledWith(
-      { patientId, maxTrials: 1, trialIds: [trial.id] },
+      expect.objectContaining({
+        patientId,
+        maxTrials: 1,
+        trials: [expect.objectContaining({ title: 'Demo protocol' })],
+      }),
       expect.any(AbortSignal),
     );
     await user.click(await screen.findByRole('button', { name: 'Review evidence report' }));
@@ -154,7 +605,7 @@ describe('connected screening workspace', () => {
     await user.click(screen.getByRole('option', { name: 'ISRCTN' }));
     expect(screen.queryByText('Relevance-ranked')).toBeNull();
   });
-  it('searches ISRCTN and carries its registry into coordinator discovery', async () => {
+  it('searches ISRCTN without offering free registry screening', async () => {
     const user = userEvent.setup();
     render(<WorkspaceApp />);
     await saveSample(user);
@@ -183,11 +634,11 @@ describe('connected screening workspace', () => {
       expect.objectContaining({ registry: 'isrctn' }),
       expect.any(AbortSignal),
     );
-    await user.click(screen.getByRole('button', { name: 'Find and screen' }));
-    expect(client.runs.create).toHaveBeenCalledWith(
-      expect.objectContaining({ search: expect.objectContaining({ registry: 'isrctn' }) }),
-      expect.any(AbortSignal),
+    await user.click(screen.getByRole('checkbox', { name: `Select ${study.id}` }));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Review payment' }).disabled).toBe(
+      true,
     );
+    expect(client.runs.create).not.toHaveBeenCalled();
   });
   it('screens a provided protocol and validates its required fields', async () => {
     const user = userEvent.setup();
@@ -219,23 +670,42 @@ describe('connected screening workspace', () => {
       ),
     );
   });
-  it('starts automatic discovery with an explicit trial cap', async () => {
-    const user = userEvent.setup();
-    render(<WorkspaceApp />);
-    await saveSample(user);
-    await user.click(screen.getByLabelText('Maximum trials'));
-    await user.click(screen.getByRole('option', { name: '2 trials' }));
-    await user.click(screen.getByRole('button', { name: 'Find and screen' }));
-    await waitFor(() =>
-      expect(client.runs.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          patientId,
-          maxTrials: 2,
-          search: { conditions: ['Type 2 diabetes'] },
+  it('explains why the sponsor wallet cannot start a customer checkout', async () => {
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+    vi.mocked(client.runs.get).mockResolvedValue(completedRun());
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          available: false,
+          reason: 'service_wallet',
         }),
-        expect.any(AbortSignal),
       ),
     );
+    render(
+      <WorkspaceApp
+        walletSession={{ account: 'sponsor', network: 'testnet', expiresAt: Date.now() + 60000 }}
+      />,
+    );
+    await screen.findByText('Free screening');
+    await screen.findByText(/Switch to a customer wallet to pay/);
+    expect(screen.queryByRole('link', { name: 'View transaction' })).toBeNull();
+  });
+  it('opens registry screening directly from a legacy free report for the buyer', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ available: true })),
+    );
+    render(
+      <WorkspaceApp
+        walletSession={{ account: 'buyer', network: 'testnet', expiresAt: Date.now() + 60000 }}
+      />,
+    );
+    await user.click(await screen.findByRole('button', { name: 'Open registry screening' }));
+    await screen.findByRole('button', { name: 'Review payment' });
+    expect(client.runs.create).not.toHaveBeenCalled();
   });
   it('restores a report from its URL under strict mode and loads its patient sources', async () => {
     window.history.replaceState(null, '', '/workspace?run=' + runId);
@@ -253,6 +723,40 @@ describe('connected screening workspace', () => {
     );
     expect(client.patients.get).toHaveBeenCalledWith(patientId, expect.any(AbortSignal));
     expect(client.runs.create).not.toHaveBeenCalled();
+  });
+  it('clears an inaccessible run link and lets the connected wallet open its own saved run', async () => {
+    const user = userEvent.setup();
+    const walletSession = {
+      account: 'different-wallet',
+      network: 'testnet' as const,
+      expiresAt: Date.now() + 60000,
+    };
+    const staleRunId = '20fa28de-ea4b-4453-918c-3a31fb6cea37';
+    const openedRuns = vi.mocked(client.runs.get);
+    openedRuns.mockRejectedValueOnce(new AgentApiError('Record not found', 404));
+    vi.mocked(client.runs.list).mockResolvedValue([completedRun()]);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ available: true })),
+    );
+    window.history.replaceState(null, '', '/workspace?run=' + staleRunId);
+    const { unmount } = render(<WorkspaceApp walletSession={walletSession} />);
+
+    await screen.findByText('This saved run is unavailable for the connected wallet.');
+    expect(openedRuns).toHaveBeenCalledWith(staleRunId, expect.any(AbortSignal));
+    expect(window.location.search).toBe('');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(client.patients.get).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Open run history' }));
+    await screen.findByRole('heading', { name: 'Run history' });
+
+    unmount();
+    render(<WorkspaceApp walletSession={walletSession} />);
+    await screen.findByRole('heading', { name: 'New screening' });
+    expect(openedRuns).toHaveBeenCalledTimes(1);
+    await user.click(await screen.findByRole('button', { name: `Open run ${runId.slice(0, 8)}` }));
+    await screen.findByRole('heading', { name: 'Screening summary' });
+    expect(window.location.search).toBe('?run=' + runId);
   });
   it('opens a saved run from recent history without starting another one', async () => {
     const user = userEvent.setup();
@@ -303,7 +807,7 @@ describe('connected screening workspace', () => {
     });
     render(<WorkspaceApp />);
     await saveSample(user);
-    await user.click(screen.getByRole('button', { name: 'Find and screen' }));
+    await startProvidedProtocol(user);
     await user.click(await screen.findByRole('button', { name: 'Cancel run' }));
     await screen.findByText('Run cancelled.');
     await user.click(screen.getByRole('button', { name: 'Back to trials' }));

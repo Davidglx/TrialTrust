@@ -16,6 +16,8 @@ import { useAgentRun } from '../../../hooks/workspace-hooks';
 import { RunHistory } from '../RunHistory/RunHistory';
 import { WorkspaceSidebar } from '../WorkspaceSidebar/WorkspaceSidebar';
 import { PatientIntake } from '../PatientIntake/PatientIntake';
+import { usePaidScreening } from '../../../hooks/paid-screening-hooks';
+import { PaidScreening } from '../PaidScreening/PaidScreening';
 import { TrialDiscovery } from '../TrialDiscovery/TrialDiscovery';
 import { AgentRunPanel } from '../AgentRunPanel/AgentRunPanel';
 import { EvidenceReport } from '../EvidenceReport/EvidenceReport';
@@ -44,6 +46,11 @@ const headings: Record<
     title: 'Find trials',
     description: 'Find candidate studies and attach their requirements.',
   },
+  checkout: {
+    eyebrow: 'PAID SCREENING',
+    title: 'Checkout',
+    description: 'Payment starts a separate screening run for the studies in this order.',
+  },
   run: {
     eyebrow: 'AGENT WORKFLOW',
     title: 'Screening progress',
@@ -64,7 +71,10 @@ export default function WorkspaceApp({
 } = {}) {
   const [draft, setDraft] = useState(0);
   const [step, setStep] = useState<WorkspaceStep>('patient');
+  const currentStep = useRef(step);
+  currentStep.current = step;
   const [restoreError, setRestoreError] = useState('');
+  const [runUnavailable, setRunUnavailable] = useState(false);
   const client = useMemo(
     () =>
       AgentHelpers.createAgentClient({
@@ -75,10 +85,28 @@ export default function WorkspaceApp({
   const intake = usePatientIntake(client);
   const discovery = useTrialDiscovery(client);
   const agent = useAgentRun(client);
+  const payment = usePaidScreening(walletSession?.account);
+  const hasPendingCheckout = Boolean(payment.job && !payment.canReplace);
+  const registryPaymentHint =
+    intake.patient?.provenance === 'real'
+      ? 'This case uses a real patient record. Testnet checkout requires synthetic data.'
+      : hasPendingCheckout
+        ? 'Continue the existing checkout before starting another paid screening.'
+        : payment.available
+          ? 'Review the Testnet payment before screening the selected studies.'
+          : payment.unavailableReason === 'service_wallet'
+            ? 'Switch to a customer wallet to pay. The sponsor and recipient wallets are reserved for settlement.'
+            : 'Testnet checkout is currently unavailable.';
   const connection = useAgentConnection(client, agent.revision);
   const initialRun = useRef(AgentHelpers.readRunId(window.location.search));
+  const resumeCheckout = useRef(!initialRun.current);
   const restore = useRef<AbortController | null>(null);
   const locked = Boolean(agent.run && !AgentHelpers.isTerminalRun(agent.run.stage));
+  const canRetryPaidRun = Boolean(
+    payment.available &&
+    agent.run?.payment?.payer === walletSession?.account &&
+    (agent.run?.stage === 'failed' || agent.run?.stage === 'cancelled'),
+  );
   function rememberRun(id: string | null) {
     initialRun.current = id;
     const url = new URL(window.location.href);
@@ -86,14 +114,28 @@ export default function WorkspaceApp({
     else url.searchParams.delete('run');
     window.history.replaceState(null, '', url);
   }
-  async function openRun(id: string) {
+  function navigate(next: WorkspaceStep) {
+    currentStep.current = next;
+    setRunUnavailable(false);
+    resumeCheckout.current = false;
+    if (next === 'checkout') rememberRun(null);
+    if (next === 'report' || next === 'run') rememberRun(agent.run?.id ?? null);
+    setStep(next);
+  }
+  async function openRun(id: string, fromCheckout = false) {
     if (locked && agent.run?.id !== id) return;
+    resumeCheckout.current = false;
     setRestoreError('');
+    setRunUnavailable(false);
     restore.current?.abort();
     const controller = new AbortController();
     restore.current = controller;
-    const value = await agent.load(id);
-    if (!value || controller.signal.aborted) return;
+    const value = await agent.load(id, () => {
+      if (initialRun.current === id) rememberRun(null);
+      setRunUnavailable(true);
+    });
+    if (!value || controller.signal.aborted || (fromCheckout && currentStep.current !== 'checkout'))
+      return;
     rememberRun(value.id);
     setStep(value.stage === 'completed' ? 'report' : 'run');
     try {
@@ -108,6 +150,7 @@ export default function WorkspaceApp({
           failure instanceof Error ? failure.message : 'The patient sources could not be loaded.',
         );
     }
+    return !controller.signal.aborted;
   }
   useEffect(() => {
     const id = initialRun.current;
@@ -116,6 +159,13 @@ export default function WorkspaceApp({
     }
     return () => restore.current?.abort();
   }, [client]);
+  const hasCheckout = Boolean(payment.job);
+  useEffect(() => {
+    if (hasCheckout && resumeCheckout.current && step === 'patient') {
+      resumeCheckout.current = false;
+      setStep('checkout');
+    }
+  }, [hasCheckout, step]);
   useEffect(() => {
     const previous = document.title;
     document.title = 'TrialTrust | Screening workspace';
@@ -124,17 +174,20 @@ export default function WorkspaceApp({
     };
   }, []);
   useEffect(() => {
+    if (step === 'checkout') return;
     document.getElementById('workspace-main')?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [step]);
   function newCase() {
     if (locked || agent.busy) return;
+    resumeCheckout.current = false;
     setDraft((value) => value + 1);
     restore.current?.abort();
     intake.clear();
     agent.clear();
     discovery.reset();
     setRestoreError('');
+    setRunUnavailable(false);
     setStep('patient');
     rememberRun(null);
   }
@@ -149,6 +202,7 @@ export default function WorkspaceApp({
     const patient = await intake.save(input);
     if (patient) {
       agent.clear();
+      setRunUnavailable(false);
       rememberRun(null);
       setStep('trials');
     }
@@ -172,8 +226,9 @@ export default function WorkspaceApp({
         </a>
         <WorkspaceSidebar
           step={step}
-          onStep={setStep}
+          onStep={navigate}
           hasPatient={Boolean(intake.patient)}
+          hasCheckout={hasCheckout}
           hasRun={Boolean(agent.run)}
           hasReport={Boolean(agent.run?.report)}
           locked={locked || agent.busy}
@@ -194,9 +249,11 @@ export default function WorkspaceApp({
                     ? 'Patient record'
                     : step === 'trials'
                       ? 'Trial discovery'
-                      : step === 'run'
-                        ? 'Screening run'
-                        : 'Evidence report'}
+                      : step === 'checkout'
+                        ? 'Checkout'
+                        : step === 'run'
+                          ? 'Screening run'
+                          : 'Evidence report'}
               </strong>
             </div>
             <Row>
@@ -243,6 +300,14 @@ export default function WorkspaceApp({
                 Screening is temporarily unavailable. Please contact your workspace administrator.
               </div>
             )}
+            {runUnavailable && (
+              <div className="connection-notice" role="status">
+                <span>This saved run is unavailable for the connected wallet.</span>
+                <button type="button" onClick={() => navigate('history')}>
+                  Open run history
+                </button>
+              </div>
+            )}
             {(agent.error || restoreError) && (
               <ErrorMessage role="alert" className="workspace-error">
                 {AgentHelpers.agentMessage(agent.error || restoreError)}
@@ -254,9 +319,14 @@ export default function WorkspaceApp({
                 Opening saved run…
               </p>
             )}
+            {payment.error && !payment.job && (
+              <ErrorMessage role="alert" className="workspace-error">
+                {payment.error}
+              </ErrorMessage>
+            )}
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={step}
+                key={step === 'checkout' && intake.patient ? 'trials' : step}
                 initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -12 }}
@@ -290,13 +360,42 @@ export default function WorkspaceApp({
                     locked={locked || agent.busy}
                   />
                 )}
-                {step === 'trials' && intake.patient && (
-                  <TrialDiscovery
-                    patient={intake.patient}
-                    discovery={discovery}
-                    busy={agent.busy}
+                {(step === 'trials' || step === 'checkout') && intake.patient && (
+                  <div hidden={step === 'checkout'}>
+                    <TrialDiscovery
+                      patient={intake.patient}
+                      discovery={discovery}
+                      busy={agent.busy}
+                      locked={locked || agent.busy}
+                      onStart={(input) => void start(input)}
+                      onPaidStart={
+                        payment.available &&
+                        !hasPendingCheckout &&
+                        intake.patient.provenance === 'synthetic'
+                          ? (input) =>
+                              void payment.quote(input, () => {
+                                if (currentStep.current === 'trials') navigate('checkout');
+                              })
+                          : undefined
+                      }
+                      onResumePayment={hasPendingCheckout ? () => navigate('checkout') : undefined}
+                      onStartSampleCase={intake.patient.provenance === 'real' ? newCase : undefined}
+                      paidBusy={payment.busy}
+                      registryPaymentHint={registryPaymentHint}
+                    />
+                  </div>
+                )}
+                {step === 'checkout' && payment.job && (
+                  <PaidScreening
+                    payment={payment}
                     locked={locked || agent.busy}
-                    onStart={(input) => void start(input)}
+                    onOpen={async (id) => {
+                      if (currentStep.current === 'checkout' && (await openRun(id, true)))
+                        payment.clear();
+                    }}
+                    onCancel={() => {
+                      if (payment.clear()) navigate(intake.patient ? 'trials' : 'patient');
+                    }}
                   />
                 )}
                 {step === 'run' && agent.run && (
@@ -307,6 +406,16 @@ export default function WorkspaceApp({
                     busy={agent.busy}
                     onCancel={() => void agent.cancel()}
                     onReport={() => setStep('report')}
+                    onRetryPayment={
+                      canRetryPaidRun
+                        ? () => {
+                            const run = agent.run;
+                            if (run?.payment)
+                              void payment.retryRun(run.id, run.payment.transaction, openRun);
+                          }
+                        : undefined
+                    }
+                    retryingPayment={payment.busy}
                     onTrials={() => setStep('trials')}
                   />
                 )}
@@ -315,6 +424,14 @@ export default function WorkspaceApp({
                     run={agent.run}
                     patient={intake.patient}
                     onNewCase={newCase}
+                    registryPaymentHint={
+                      walletSession && !payment.job ? registryPaymentHint : undefined
+                    }
+                    onReviewRegistry={
+                      payment.available && intake.patient?.provenance === 'synthetic'
+                        ? () => setStep('trials')
+                        : undefined
+                    }
                     onFindTrials={
                       intake.patient?.id === agent.run.input.patientId
                         ? (registry) => {

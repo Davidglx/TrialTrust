@@ -65,7 +65,6 @@ test('paid screening persists a sponsored transfer before submission and resumes
     .subarray(-32)
     .toString('hex');
   Object.assign(env.value, {
-    PAID_SCREENING_BUYER: buyer.address,
     PAID_SCREENING_RECIPIENT: payTo.address,
     PAID_SCREENING_SPONSOR: sponsor.address,
     PAID_SCREENING_SPONSOR_KEY: '11'.repeat(32),
@@ -123,6 +122,18 @@ test('paid screening persists a sponsored transfer before submission and resumes
       env.value,
     );
   }
+  const registryTrial = {
+    ...trial(),
+    id: 'NCT12345678',
+    source: 'clinicaltrials.gov' as const,
+  };
+  let registryLookups = 0;
+  const trials = {
+    get: async () => {
+      registryLookups++;
+      return registryTrial;
+    },
+  } as unknown as TrialsService;
   let runs = runsFor(storage);
   let payments = new ScreeningPaymentService(
     storage,
@@ -130,6 +141,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
     chain,
     registry,
     env.value,
+    trials,
   );
   t.after(async () => {
     await runs.onModuleDestroy();
@@ -142,9 +154,22 @@ test('paid screening persists a sponsored transfer before submission and resumes
   storage.assignOwner('patient', record.id, owner);
   assert.throws(
     () => payments.get(id, { ...session, account: payTo.address }),
-    /Testnet buyer/,
+    /separate from the sponsor and recipient/,
   );
   assert.throws(() => payments.get(id, session), /not found/);
+  assert.deepEqual(payments.browserAvailability(), {
+    available: false,
+    reason: 'testnet_required',
+  });
+  for (const serviceAccount of [sponsor, payTo]) {
+    assert.deepEqual(
+      payments.browserAvailability({
+        ...session,
+        account: AccountAddress.getAlias(serviceAccount, 42).address,
+      }),
+      { available: false, reason: 'service_wallet' },
+    );
+  }
   const realRecord = { ...patient(), provenance: 'real' as const };
   storage.savePatient(realRecord);
   storage.assignOwner('patient', realRecord.id, owner);
@@ -341,6 +366,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
     chain,
     registry,
     env.value,
+    trials,
   );
   assert.deepEqual(payments.get(id, session), {
     ...pending,
@@ -374,11 +400,182 @@ test('paid screening persists a sponsored transfer before submission and resumes
   assert.equal(submissions.length, 1);
   assert.equal(runs.list(owner).length, 1);
 
-  async function waitForRun(stage: 'failed' | 'completed') {
+  const browserId = randomUUID();
+  const nextBuyer = address(4);
+  const nextOwner = 'another-paid-screening-owner';
+  const nextSession = {
+    ...session,
+    account: nextBuyer.address,
+    owner: nextOwner,
+  };
+  const nextPatient = patient();
+  storage.savePatient(nextPatient);
+  storage.assignOwner('patient', nextPatient.id, nextOwner);
+  assert.deepEqual(payments.browserAvailability(session), { available: true });
+  assert.deepEqual(payments.browserAvailability(nextSession), {
+    available: true,
+  });
+  const registryQuote = await payments.quoteRegistry(
+    browserId,
+    nextPatient.id,
+    [registryTrial.id],
+    nextSession,
+  );
+  assert.deepEqual(registryQuote.studies, [
+    { id: registryTrial.id, title: registryTrial.title },
+  ]);
+  assert.deepEqual(
+    await payments.quoteRegistry(
+      browserId,
+      nextPatient.id,
+      [registryTrial.id],
+      nextSession,
+    ),
+    registryQuote,
+  );
+  assert.equal(registryLookups, 1);
+  t.mock.method(rpc, 'getNextAccountNonce', async () => ({
+    nonce: SequenceNumber.create(2),
+    allFinal: true,
+  }));
+  let available = 0n;
+  t.mock.method(rpc, 'getAccountInfo', async (account: AccountAddress.Type) => {
+    assert.equal(account.address, nextBuyer.address);
+    return {
+      accountAvailableBalance: CcdAmount.fromMicroCcd(available),
+    } as AccountInfo;
+  });
+  await assert.rejects(
+    payments.prepareBrowser(browserId, nextSession),
+    /enough available CCD/,
+  );
+  assert.equal(payments.get(browserId, nextSession).status, 'quoted');
+  available = 10000n;
+  assert.throws(
+    () => payments.refreshQuote(browserId, nextSession),
+    /Only expired quotes/,
+  );
+  const original = storage.findPaymentJob(browserId)!;
+  assert.ok(
+    storage.updatePaymentJob(original, {
+      ...original,
+      expiresAt: Date.now() - 1,
+    }),
+  );
+  assert.throws(() => payments.refreshQuote(browserId, session), /not found/);
+  const renewed = payments.refreshQuote(browserId, nextSession);
+  assert.notEqual(renewed.id, browserId);
+  assert.ok(renewed.expiresAt > Date.now());
+  assert.deepEqual(renewed.studies, registryQuote.studies);
+  assert.equal(renewed.quote?.accepts[0].extra.memo, renewed.id);
+  await assert.rejects(
+    payments.prepareBrowser(browserId, nextSession),
+    /expired/,
+  );
+  assert.ok(
+    storage.updatePaymentJob(storage.findPaymentJob(browserId)!, original),
+  );
+  const prepared = await payments.prepareBrowser(browserId, nextSession);
+  assert.equal(prepared.status, 'browser');
+  assert.throws(
+    () => payments.refreshQuote(browserId, nextSession),
+    /not reached the wallet/,
+  );
+  assert.equal(payments.get(browserId, nextSession).runId, undefined);
+  assert.deepEqual(
+    await payments.prepareBrowser(browserId, nextSession),
+    prepared,
+  );
+  const sponsored = Transaction.signableFromJSON(
+    JSON.parse(prepared.sponsoredTransaction),
+  );
+  assert.equal(sponsored.version, 1);
+  assert.ok(sponsored.signatures.sponsor);
+  assert.equal(sponsored.header.sender.address, nextBuyer.address);
+  const signed = await Transaction.sign(
+    sponsored,
+    buildBasicAccountSigner(buyerKey),
+  );
+  const browserHash = PaymentTransactionHelpers.hash(
+    Transaction.finalize(signed),
+  );
+
+  let browserStatus: 'pending' | 'wrong-memo' | 'wrong-wallet' | 'confirmed' =
+    'pending';
+  t.mock.method(
+    rpc,
+    'getBlockItemStatus',
+    async (hash: TransactionHash.Type) => {
+      assert.equal(TransactionHash.toHexString(hash), browserHash);
+      if (browserStatus === 'pending')
+        throw Object.assign(new Error('Not found'), { code: 'NOT_FOUND' });
+      return {
+        status: 'finalized',
+        outcome: {
+          summary: {
+            type: 'accountTransaction',
+            transactionType: 'transferWithMemo',
+            sender: browserStatus === 'wrong-wallet' ? buyer : nextBuyer,
+            sponsor: { sponsor },
+            transfer: { to: payTo, amount: CcdAmount.fromMicroCcd(10000n) },
+            memo: {
+              memo: Buffer.from(
+                PaymentTransactionHelpers.memo(
+                  browserStatus === 'wrong-memo' ? id : browserId,
+                ),
+              ).toString('hex'),
+            },
+          },
+        },
+      };
+    },
+  );
+  assert.equal(
+    (await payments.confirmBrowser(browserId, browserHash, nextSession)).runId,
+    undefined,
+  );
+  browserStatus = 'wrong-memo';
+  await assert.rejects(
+    payments.confirmBrowser(browserId, browserHash, nextSession),
+    /does not match the screening quote/,
+  );
+  assert.equal(payments.get(browserId, nextSession).runId, undefined);
+  await assert.rejects(
+    payments.confirmBrowser(browserId, browserHash, session),
+    /not found/,
+  );
+  browserStatus = 'wrong-wallet';
+  await assert.rejects(
+    payments.confirmBrowser(browserId, browserHash, nextSession),
+    /does not match the screening quote/,
+  );
+  browserStatus = 'confirmed';
+  await Promise.all([
+    payments.confirmBrowser(browserId, browserHash, nextSession),
+    payments.confirmBrowser(browserId, browserHash, nextSession),
+  ]);
+  await waitForRun('completed', browserId, nextOwner);
+  assert.equal(
+    (await payments.confirmBrowser(browserId, browserHash, nextSession)).runId,
+    browserId,
+  );
+  const browserReport = runs.report(browserId, nextOwner).report;
+  assert.equal(browserReport.payment?.transaction, browserHash);
+  assert.equal(browserReport.payment?.payer, nextBuyer.address);
+  assert.deepEqual(browserReport.trials, [registryTrial]);
+  assert.equal(submissions.length, 1);
+  assert.equal(runs.list(owner).length, 1);
+  assert.equal(runs.list(nextOwner).length, 1);
+
+  async function waitForRun(
+    stage: 'failed' | 'completed',
+    runId = id,
+    runOwner = owner,
+  ) {
     for (let attempt = 0; attempt < 100; attempt++) {
-      if (runs.get(id, owner).stage === stage) return;
+      if (runs.get(runId, runOwner).stage === stage) return;
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    assert.equal(runs.get(id, owner).stage, stage);
+    assert.equal(runs.get(runId, runOwner).stage, stage);
   }
 });

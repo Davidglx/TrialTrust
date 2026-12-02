@@ -52,6 +52,14 @@ export const ReportRoot = styled.div`
     font-size: 12px;
     line-height: 1.7;
   }
+  .payment-summary a {
+    color: #36596e;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   .more-studies-panel {
     display: flex;
     align-items: center;

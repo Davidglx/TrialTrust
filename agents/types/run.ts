@@ -46,6 +46,7 @@ export interface ScreeningReport {
 export interface AgentRun {
   id: string;
   input: CreateRun;
+  registrySnapshots?: TrialSnapshot[];
   stage: RunStage;
   createdAt: string;
   updatedAt: string;

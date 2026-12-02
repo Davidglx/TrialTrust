@@ -29,4 +29,6 @@ export interface EvidenceReportProps {
   patient: PatientRecord | null;
   onNewCase: () => void;
   onFindTrials?: (registry: TrialRegistry) => void;
+  registryPaymentHint?: string;
+  onReviewRegistry?: () => void;
 }

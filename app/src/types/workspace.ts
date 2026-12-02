@@ -1,7 +1,7 @@
 import type { AgentClient } from './agent-api';
 import type { RunSummary } from './api-run';
 import type { RunStage } from './api-run';
-export type WorkspaceStep = 'patient' | 'trials' | 'run' | 'report' | 'history';
+export type WorkspaceStep = 'patient' | 'trials' | 'checkout' | 'run' | 'report' | 'history';
 export type IntakeMode = 'summary' | 'upload' | 'json';
 export type ConnectionStatus = 'checking' | 'online' | 'offline' | 'unauthorized';
 export interface SyntheticCase {

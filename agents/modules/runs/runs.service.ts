@@ -14,6 +14,7 @@ import {
   type AgentRun,
   type RunStage,
 } from '../../types/run.js';
+import type { TrialSnapshot } from '../../types/trial.js';
 import type { ScreeningPayment } from '../../types/screening-payment.js';
 import type { CreateRun } from './dto/create-run.dto.js';
 import { IdentityService } from '../identity/identity.service.js';
@@ -60,9 +61,11 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
     owner: string,
     id: string,
     payment: ScreeningPayment,
+    registrySnapshots?: TrialSnapshot[],
   ): AgentRun {
     const saved = this.storage.findRun(id);
-    if (!saved) return this.enqueue(input, owner, id, payment);
+    if (!saved)
+      return this.enqueue(input, owner, id, payment, registrySnapshots);
     this.storage.requireOwner('run', id, owner);
     if (saved.payment?.transaction !== payment.transaction)
       throw new ConflictException('Payment does not match this run');
@@ -98,6 +101,7 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
     owner: string | undefined,
     id: string,
     payment?: ScreeningPayment,
+    registrySnapshots?: TrialSnapshot[],
   ): AgentRun {
     this.checkCapacity(input, owner);
     const now = new Date().toISOString();
@@ -114,6 +118,7 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
       receipt: null,
       error: null,
       ...(payment ? { payment } : {}),
+      ...(registrySnapshots ? { registrySnapshots } : {}),
     };
     this.storage.saveNewRun(run, owner);
     this.queue.push(run.id);

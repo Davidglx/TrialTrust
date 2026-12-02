@@ -14,6 +14,8 @@ export function AgentRunPanel({
   onCancel,
   onReport,
   onTrials,
+  onRetryPayment,
+  retryingPayment,
 }: {
   run: AgentRun;
   events: RunEvent[];
@@ -22,6 +24,8 @@ export function AgentRunPanel({
   onCancel: () => void;
   onReport: () => void;
   onTrials: () => void;
+  onRetryPayment?: () => void;
+  retryingPayment?: boolean;
 }) {
   const terminal = AgentHelpers.isTerminalRun(run.stage);
   const stage = terminal ? run.stage : (events.at(-1)?.stage ?? run.stage);
@@ -79,7 +83,14 @@ export function AgentRunPanel({
                 Review evidence report
               </PrimaryButton>
             ) : (
-              <SecondaryButton onClick={onTrials}>Back to trials</SecondaryButton>
+              <>
+                <SecondaryButton onClick={onTrials}>Back to trials</SecondaryButton>
+                {onRetryPayment && (
+                  <PrimaryButton onClick={onRetryPayment} disabled={retryingPayment}>
+                    {retryingPayment ? 'Retrying…' : 'Retry paid screening'}
+                  </PrimaryButton>
+                )}
+              </>
             )}
           </Row>
         </div>

@@ -3,6 +3,8 @@ import {
   Controller,
   Get,
   Headers,
+  HttpException,
+  HttpStatus,
   MessageEvent,
   Param,
   ParseUUIDPipe,
@@ -32,10 +34,13 @@ export class RunsController {
     @Req()
     request: WalletRequest,
   ) {
-    return this.runs.create(
-      ValidationHelpers.parseInput(createRunSchema, body),
-      request.walletSession?.owner,
-    );
+    const input = ValidationHelpers.parseInput(createRunSchema, body);
+    if (!input.trials)
+      throw new HttpException(
+        'Registry screening requires a Testnet payment. Create a quote for the selected studies.',
+        HttpStatus.PAYMENT_REQUIRED,
+      );
+    return this.runs.create(input, request.walletSession?.owner);
   }
   @Get()
   list(
