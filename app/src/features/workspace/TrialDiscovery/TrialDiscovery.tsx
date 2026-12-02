@@ -9,9 +9,11 @@ import {
   ListOrdered,
 } from 'lucide-react';
 import type { RunInput } from '../../../types/api-run';
+import type { TrialSnapshot } from '../../../types/api-trial';
 import type { PatientRecord } from '../../../types/api-patient';
 import type { useTrialDiscovery } from '../../../hooks/workspace-hooks';
 import { NavigationHelpers } from '../../../helpers/navigation-helpers';
+import { TrialHelpers } from '../../../helpers/trial-helpers';
 import { WorkspaceReveal } from '../WorkspaceReveal/WorkspaceReveal';
 import { Disclosure } from '../Disclosure/Disclosure';
 import {
@@ -57,11 +59,12 @@ export function TrialDiscovery({
   const [problem, setProblem] = useState('');
   const paymentHintId = useId();
   const selectedCount = discovery.selected.length;
-  const paymentHint =
-    !onPaidStart || selectedCount
-      ? registryPaymentHint
+  const paymentHint = !onPaidStart
+    ? registryPaymentHint
+    : selectedCount
+      ? 'Checkout is next. Screening starts after the Testnet payment is verified.'
       : discovery.trials.length
-        ? 'Select at least one study below to review payment.'
+        ? 'Select at least one study to continue.'
         : 'Search for studies, then select the ones you want to screen.';
   function submitProtocol(start: (input: RunInput) => void) {
     setProblem('');
@@ -195,7 +198,7 @@ export function TrialDiscovery({
                   <strong>
                     {selectedCount
                       ? `${selectedCount} trial${selectedCount === 1 ? '' : 's'} selected`
-                      : 'Paid registry screening'}
+                      : 'Trial selection'}
                   </strong>
                   <p id={paymentHintId}>{paymentHint}</p>
                 </div>
@@ -228,7 +231,11 @@ export function TrialDiscovery({
                     }
                   >
                     {paidBusy && <LoaderCircle className="spin" size={15} />}
-                    {onResumePayment ? 'Continue checkout' : 'Review payment'}
+                    {onResumePayment
+                      ? 'Continue checkout'
+                      : paidBusy
+                        ? 'Opening checkout…'
+                        : 'Run screening'}
                   </PrimaryButton>
                 )}
               </SelectionBar>
@@ -286,6 +293,10 @@ export function TrialDiscovery({
                             </p>
                           )}
                           <p>{trial.conditions.join(' · ')}</p>
+                          <TrialSearchMatches
+                            trial={trial}
+                            condition={discovery.resultsCondition}
+                          />
                           <Row>
                             {trial.sourceUrl && (
                               <a href={trial.sourceUrl} target="_blank" rel="noreferrer">
@@ -392,5 +403,26 @@ export function TrialDiscovery({
         </div>
       </Panel>
     </DiscoveryRoot>
+  );
+}
+
+function TrialSearchMatches({ trial, condition }: { trial: TrialSnapshot; condition: string }) {
+  const matches = TrialHelpers.searchMatches(trial, condition);
+  if (!matches.length) return null;
+
+  return (
+    <div className="search-matches">
+      <h4>What matched</h4>
+      {matches.map(({ label, before, text, after }) => (
+        <blockquote key={label}>
+          <span>{label}</span>
+          <q>
+            {before}
+            <mark>{text}</mark>
+            {after}
+          </q>
+        </blockquote>
+      ))}
+    </div>
   );
 }

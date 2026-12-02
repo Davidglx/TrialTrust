@@ -278,6 +278,7 @@ export function useTrialDiscovery(client: AgentClient) {
   const [condition, setCondition] = useState('');
   const [location, setLocation] = useState('');
   const [trials, setTrials] = useState<TrialSnapshot[]>([]);
+  const [resultsCondition, setResultsCondition] = useState('');
   const [relevanceRanked, setRelevanceRanked] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [nextPage, setNextPage] = useState<string | null>(null);
@@ -315,6 +316,7 @@ export function useTrialDiscovery(client: AgentClient) {
       );
       if (controller.signal.aborted) return;
       lastQuery.current = query;
+      setResultsCondition(query.condition);
       setTrials((current) => [
         ...new Map(
           [...(more ? current : []), ...result.trials].map((trial) => [trial.id, trial]),
@@ -342,6 +344,7 @@ export function useTrialDiscovery(client: AgentClient) {
     active.current = null;
     updateRegistry(value);
     setTrials([]);
+    setResultsCondition('');
     setRelevanceRanked(false);
     lastQuery.current = null;
     setSelected([]);
@@ -367,6 +370,7 @@ export function useTrialDiscovery(client: AgentClient) {
     setCondition(nextCondition);
     setLocation('');
     setTrials([]);
+    setResultsCondition('');
     setRelevanceRanked(false);
     lastQuery.current = null;
     setSelected([]);
@@ -383,6 +387,7 @@ export function useTrialDiscovery(client: AgentClient) {
     location,
     setLocation,
     trials,
+    resultsCondition,
     selected,
     relevanceRanked,
     nextPage,

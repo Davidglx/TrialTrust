@@ -63,6 +63,51 @@ async function startProvidedProtocol(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Screen this protocol' }));
 }
 describe('connected screening workspace', () => {
+  it('shows verbatim registry matches for the submitted search and labels exclusion text', async () => {
+    const user = userEvent.setup();
+    vi.mocked(client.trials.search).mockResolvedValue({
+      trials: [
+        {
+          ...trial,
+          criteria: [
+            ...trial.criteria,
+            {
+              id: 'criterion:4',
+              kind: 'exclusion',
+              text: 'Recent admission for type 2 diabetes complications',
+            },
+          ],
+        },
+        {
+          ...trial,
+          id: 'NCT87654321',
+          title: 'An asthma study',
+          conditions: ['Asthma'],
+          criteria: [],
+        },
+      ],
+      nextPageToken: null,
+    });
+    render(<WorkspaceApp />);
+    await saveSample(user);
+    await user.click(screen.getByRole('button', { name: 'Search trials' }));
+    const cards = await screen.findAllByRole('article');
+    expect(within(cards[0]).getByRole('heading', { name: 'What matched' })).toBeTruthy();
+    expect(within(cards[0]).getByText('Inclusion criterion')).toBeTruthy();
+    expect(within(cards[0]).getByText('Exclusion criterion')).toBeTruthy();
+    expect(Array.from(cards[0].querySelectorAll('mark'), (mark) => mark.textContent)).toEqual([
+      'type 2 diabetes',
+      'type 2 diabetes',
+    ]);
+    expect(within(cards[1]).queryByRole('heading', { name: 'What matched' })).toBeNull();
+    const field = screen.getByRole('textbox', { name: 'Trial condition' });
+    await user.clear(field);
+    await user.type(field, 'Asthma');
+    expect(within(cards[0]).getByRole('heading', { name: 'What matched' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Search trials' }));
+    await within(cards[1]).findByText('Registry condition');
+    expect(within(cards[0]).queryByRole('heading', { name: 'What matched' })).toBeNull();
+  });
   it('requires wallet approval and resumes the paid run after a reload without sending twice', async () => {
     const user = userEvent.setup();
     const address = (byte: number) =>
@@ -179,17 +224,18 @@ describe('connected screening workspace', () => {
         });
       const view = render(<WorkspaceApp walletSession={session} />);
       await saveSample(user);
-      const review = screen.getByRole<HTMLButtonElement>('button', { name: 'Review payment' });
-      expect(review.disabled).toBe(true);
+      const runScreening = screen.getByRole<HTMLButtonElement>('button', { name: 'Run screening' });
+      expect(runScreening.disabled).toBe(true);
       expect(
         screen.getByText('Search for studies, then select the ones you want to screen.'),
       ).toBeTruthy();
       await user.click(screen.getByRole('button', { name: 'Search trials' }));
-      await screen.findByText('Select at least one study below to review payment.');
-      expect(review.disabled).toBe(true);
+      await screen.findByText('Select at least one study to continue.');
+      expect(runScreening.disabled).toBe(true);
       await user.click(screen.getByRole('checkbox', { name: `Select ${trial.id}` }));
-      expect(review.disabled).toBe(false);
-      await user.click(review);
+      expect(runScreening.disabled).toBe(false);
+      expect(screen.queryByRole('region', { name: 'Paid screening' })).toBeNull();
+      await user.click(runScreening);
       const checkout = await screen.findByRole('region', { name: 'Paid screening' });
       expect(
         within(checkout).getByRole('heading', { name: 'Review Testnet payment' }),
@@ -405,7 +451,7 @@ describe('connected screening workspace', () => {
       await user.type(await screen.findByRole('textbox', { name: 'Trial condition' }), 'Asthma');
       await user.click(screen.getByRole('button', { name: 'Search trials' }));
       await user.click(await screen.findByRole('checkbox', { name: `Select ${trial.id}` }));
-      await user.click(screen.getByRole('button', { name: 'Review payment' }));
+      await user.click(screen.getByRole('button', { name: 'Run screening' }));
       const checkout = await screen.findByRole('region', { name: 'Paid screening' });
       if (preparedInAnotherTab) {
         expect(within(checkout).getByText('Old selection')).toBeTruthy();
@@ -479,14 +525,14 @@ describe('connected screening workspace', () => {
     await screen.findByRole('heading', { name: 'Screening summary' });
     await user.click(screen.getByRole('button', { name: 'Find trials' }));
     const startSample = await screen.findByRole('button', { name: 'Start a sample case' });
-    expect(screen.queryByRole('button', { name: 'Review payment' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Run screening' })).toBeNull();
     await user.click(startSample);
     expect(await screen.findByRole('heading', { name: 'Try a sample record' })).toBeTruthy();
     expect(client.patients.create).not.toHaveBeenCalled();
     expect(api).toHaveBeenCalledTimes(1);
 
     await saveSample(user);
-    expect(screen.getByRole('button', { name: 'Review payment' }).hasAttribute('disabled')).toBe(
+    expect(screen.getByRole('button', { name: 'Run screening' }).hasAttribute('disabled')).toBe(
       true,
     );
     expect(screen.queryByRole('button', { name: 'Start a sample case' })).toBeNull();
@@ -644,7 +690,7 @@ describe('connected screening workspace', () => {
       expect.any(AbortSignal),
     );
     await user.click(screen.getByRole('checkbox', { name: `Select ${study.id}` }));
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Review payment' }).disabled).toBe(
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Run screening' }).disabled).toBe(
       true,
     );
     expect(client.runs.create).not.toHaveBeenCalled();
@@ -713,7 +759,7 @@ describe('connected screening workspace', () => {
       />,
     );
     await user.click(await screen.findByRole('button', { name: 'Open registry screening' }));
-    await screen.findByRole('button', { name: 'Review payment' });
+    await screen.findByRole('button', { name: 'Run screening' });
     expect(client.runs.create).not.toHaveBeenCalled();
   });
   it('restores a report from its URL under strict mode and loads its patient sources', async () => {
