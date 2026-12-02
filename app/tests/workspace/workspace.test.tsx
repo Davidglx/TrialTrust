@@ -270,6 +270,7 @@ describe('connected screening workspace', () => {
       await screen.findByRole('heading', { name: 'Screening progress' });
       expect(window.location.search).toBe('?run=' + runId);
       await user.click(await screen.findByRole('button', { name: 'Retry paid screening' }));
+      await screen.findByRole('heading', { name: 'Screening summary' }, { timeout: 3000 });
       const transactionLink = await screen.findByRole('link', { name: 'View payment transaction' });
       expect(transactionLink.getAttribute('href')).toBe(
         `https://ccdexplorer.io/testnet/transaction/${hash}`,

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { toast } from 'react-toastify';
 import { PatientIntake } from '../../src/features/workspace/PatientIntake/PatientIntake';
 import { AgentRunPanel } from '../../src/features/workspace/AgentRunPanel/AgentRunPanel';
 import { EvidenceReport } from '../../src/features/workspace/EvidenceReport/EvidenceReport';
@@ -20,6 +21,7 @@ vi.mock('../../src/helpers/report-helpers', async (original) => {
     }),
   };
 });
+beforeEach(() => toast.dismiss());
 const intakeProps = () => ({
   patient: null,
   busy: false,
