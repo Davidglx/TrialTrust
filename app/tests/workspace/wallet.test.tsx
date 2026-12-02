@@ -155,10 +155,9 @@ it('waits for a customer account to be shared and signs only with the account ch
   expect(provider.signMessage).not.toHaveBeenCalled();
   expect(api.challenge).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Refresh accounts' }));
-  await screen.findByRole('option', { name: 'custom…test' });
-  fireEvent.change(screen.getByRole('combobox', { name: 'Concordium account' }), {
-    target: { value: customer },
-  });
+  const chooser = await screen.findByRole('combobox', { name: 'Concordium account' });
+  fireEvent.keyDown(chooser, { key: 'ArrowDown' });
+  fireEvent.click(await screen.findByRole('option', { name: 'custom…test' }));
   fireEvent.click(screen.getByRole('button', { name: 'Sign in with this account' }));
   await screen.findByText('Private workspace: ' + customer);
   expect(api.challenge).toHaveBeenCalledWith(customer, genesis, expect.any(AbortSignal));

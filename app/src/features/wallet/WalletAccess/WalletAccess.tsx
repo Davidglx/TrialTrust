@@ -3,6 +3,7 @@ import { Wallet, LoaderCircle, ExternalLink, ArrowRight, ShieldCheck } from 'luc
 import { useEffect, useState } from 'react';
 import { QuickPreloader } from '../../preloader/PagePreloader/PagePreloader';
 import type { WalletAccessProps } from '../../../types/wallet';
+import { SelectField } from '../../../components/SelectField/SelectField';
 import { Brand } from '../../../components/Brand/Brand';
 import { useWalletSession } from '../../../hooks/wallet-hooks';
 import { WalletWalkthrough } from '../WalletWalkthrough/WalletWalkthrough';
@@ -66,16 +67,15 @@ export function WalletAccess({ children, onReady }: WalletAccessProps) {
                 {WalletHelpers.walletStageInstructions[wallet.stage]}
               </p>
               {choosing && (
-                <label className="wallet-account">
-                  Concordium account
-                  <select value={account} onChange={(event) => setSelected(event.target.value)}>
-                    {wallet.accounts.map((address) => (
-                      <option key={address} value={address} title={address}>
-                        {WalletHelpers.walletAccountLabel(address)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <SelectField
+                  label="Concordium account"
+                  value={account}
+                  options={wallet.accounts.map((address) => ({
+                    value: address,
+                    label: WalletHelpers.walletAccountLabel(address),
+                  }))}
+                  onChange={setSelected}
+                />
               )}
               <button
                 className="connect-wallet"
