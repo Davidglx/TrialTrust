@@ -1,4 +1,6 @@
 import styled from 'styled-components';
+import { Tabs } from '../WorkspaceUI/WorkspaceUI.styles';
+
 export const DiscoveryRoot = styled.div`
   .registry-note {
     font-size: 12px;
@@ -16,7 +18,7 @@ export const DiscoveryRoot = styled.div`
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    margin: 28px 0 14px;
+    margin: 0 0 14px;
     font-size: 14px;
     color: #394751;
   }
@@ -82,6 +84,7 @@ export const TrialCard = styled.article<{ $selected: boolean }>`
   }
   .trial-top {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
@@ -158,76 +161,153 @@ export const TrialCard = styled.article<{ $selected: boolean }>`
     font-size: 12px;
   }
 `;
-export const SelectionBar = styled.div<{ $sticky: boolean }>`
-  position: ({$sticky}) => ($sticky ? 'sticky': 'relative');
-  top: 12px;
-  z-index: 2;
-  margin-top: 22px;
-  border-radius: 6px;
-  background: #f1f3f3;
-  padding: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  strong {
-    font-size: 14px;
-    font-weight: 500;
+export const SourceTabs = styled(Tabs)`
+  gap: 5px;
+  margin-bottom: 22px;
+
+  button[aria-selected='true'] {
+    box-shadow:
+      inset 0 -2px #e0bd36,
+      0 1px 4px #18232c0c;
   }
-  p {
-    font-size: 13px;
-    color: #626f78;
-    line-height: 1.7;
-    margin-top: 6px;
-    max-width: 430px;
-  }
-  .shortlist-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-  .shortlist-actions [aria-expanded='true'] svg {
-    transform: rotate(180deg);
-  }
-  .shortlist-studies {
+
+  @media (max-width: 550px) {
     width: 100%;
+    flex-wrap: wrap;
+
+    button {
+      flex: 1 0 auto;
+      padding-inline: 10px;
+    }
+  }
+`;
+
+export const ResultsLayout = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(264px, 32%);
+  grid-template-areas: 'results shortlist';
+  align-items: start;
+  gap: 20px;
+  margin-top: 24px;
+
+  .registry-results {
+    grid-area: results;
+    min-width: 0;
+  }
+
+  @media (max-width: 980px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'shortlist' 'results';
+    gap: 16px;
+  }
+`;
+
+export const ScreeningShortlist = styled.aside`
+  grid-area: shortlist;
+  position: sticky;
+  top: 16px;
+  border: 1px solid #dce2e5;
+  border-radius: 8px;
+  background: #fbfcfc;
+
+  .shortlist-header {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 13px 14px;
+    background: #f2f4f4;
+    border-radius: 7px 7px 0 0;
+  }
+
+  .shortlist-icon {
+    display: grid;
+    flex: 0 0 32px;
+    height: 32px;
+    place-items: center;
+    color: #685417;
+    background: #f6edce;
+    border-radius: 7px;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .shortlist-count {
+    margin-left: auto;
+    padding: 4px 7px;
+    border-radius: 4px;
+    background: white;
+    color: #485761;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .shortlist-studies {
     margin: 0;
     padding: 0;
     list-style: none;
-    max-height: min(280px, 35dvh);
+    max-height: min(310px, 44dvh);
     overflow: auto;
-    border: 1px solid #e1e6e9;
-    border-radius: 6px;
+    border-block: 1px solid #e1e6e9;
     background: white;
   }
+
   .shortlist-studies li {
     display: flex;
+    align-items: flex-start;
     justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 12px;
+    gap: 8px;
+    padding: 11px 10px 11px 14px;
   }
+
   .shortlist-studies li + li {
-    border-top: 1px solid #e1e6e9;
+    border-top: 1px solid #e8ecee;
   }
-  .shortlist-title {
-    display: block;
-    font-size: 13px;
-    line-height: 1.5;
-    overflow-wrap: anywhere;
+
+  .shortlist-studies button {
+    flex: none;
+    min-height: 36px;
+    padding: 8px;
   }
+
   .shortlist-source {
     display: block;
-    margin-top: 3px;
-    font-size: 12px;
-    color: #596b78;
+    color: #526775;
+    font-size: 11px;
+    overflow-wrap: anywhere;
   }
-  @media (max-width: 550px) {
-    position: relative;
-    top: auto;
-    gap: 12px;
+
+  .shortlist-title {
+    display: block;
+    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+
+  .shortlist-footer {
+    display: grid;
+    gap: 10px;
     padding: 14px;
+  }
+
+  .shortlist-footer p {
+    margin: 0;
+    color: #53616d;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+
+  @media (max-width: 980px) {
+    position: static;
+
+    .shortlist-studies {
+      max-height: none;
+    }
   }
 `;

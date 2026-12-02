@@ -240,15 +240,18 @@ describe('connected screening workspace', () => {
       await saveSample(user);
       const runScreening = screen.getByRole<HTMLButtonElement>('button', { name: 'Run screening' });
       expect(runScreening.disabled).toBe(true);
-      expect(
-        screen.getByText('Search for studies, then select the ones you want to screen.'),
-      ).toBeTruthy();
+      expect(screen.getByText('Search either registry to add studies here.')).toBeTruthy();
       await user.click(screen.getByRole('button', { name: 'Search trials' }));
-      await screen.findByText('Select at least one study to continue.');
+      await screen.findByText('Select studies to add them here.');
       expect(runScreening.disabled).toBe(true);
       await user.click(screen.getByRole('checkbox', { name: `Select ${trial.id}` }));
-      await user.click(screen.getByRole('combobox', { name: 'Study registry' }));
-      await user.click(screen.getByRole('option', { name: 'ISRCTN' }));
+      expect(
+        within(screen.getByRole('complementary', { name: 'Shortlist' })).getByText(trial.title),
+      ).toBeTruthy();
+      await user.click(screen.getByRole('tab', { name: 'ISRCTN' }));
+      expect(screen.getByRole('tab', { name: 'ISRCTN' }).getAttribute('aria-selected')).toBe(
+        'true',
+      );
       await user.type(screen.getByRole('textbox', { name: 'Trial location' }), 'United Kingdom');
       await user.click(screen.getByRole('button', { name: 'Search trials' }));
       expect(client.trials.search).toHaveBeenLastCalledWith(
@@ -259,7 +262,6 @@ describe('connected screening workspace', () => {
         name: `Select ${isrctnTrial.id}`,
       });
       await user.click(isrctnCheckbox);
-      await user.click(screen.getByRole('button', { name: 'View shortlist' }));
       const shortlist = screen.getByRole('list', { name: 'Selected trials' });
       expect(within(shortlist).getByText(trial.title)).toBeTruthy();
       expect(within(shortlist).getByText(isrctnTrial.title)).toBeTruthy();
@@ -271,9 +273,8 @@ describe('connected screening workspace', () => {
       expect(isrctnCheckbox.checked).toBe(false);
       expect(within(shortlist).queryByText(isrctnTrial.title)).toBeNull();
       await user.click(isrctnCheckbox);
-      await user.click(screen.getByRole('button', { name: 'Hide shortlist' }));
-      expect(screen.queryByRole('list', { name: 'Selected trials' })).toBeNull();
-      expect(screen.getByText('2 trials selected')).toBeTruthy();
+      expect(within(shortlist).getByText(isrctnTrial.title)).toBeTruthy();
+      expect(screen.getByText('2 selected')).toBeTruthy();
       expect(runScreening.disabled).toBe(false);
       expect(screen.queryByRole('region', { name: 'Paid screening' })).toBeNull();
       await user.click(runScreening);
@@ -627,7 +628,7 @@ describe('connected screening workspace', () => {
     await user.click(screen.getAllByRole('button', { name: 'Search ISRCTN studies' })[0]);
     expect(
       await screen.findByText(
-        'Build one shortlist across ClinicalTrials.gov and ISRCTN, or screen a protocol of your own.',
+        'Keep studies from both registries in one shortlist, then screen them together.',
       ),
     ).toBeTruthy();
     expect(client.trials.search).not.toHaveBeenCalled();
@@ -635,10 +636,7 @@ describe('connected screening workspace', () => {
     expect(
       (screen.getByRole('textbox', { name: 'Trial condition' }) as HTMLInputElement).value,
     ).toBe('Type 2 diabetes');
-    await user.click(screen.getByRole('combobox', { name: 'Study registry' }));
-    expect(screen.getByRole('option', { name: 'ISRCTN' }).getAttribute('aria-selected')).toBe(
-      'true',
-    );
+    expect(screen.getByRole('tab', { name: 'ISRCTN' }).getAttribute('aria-selected')).toBe('true');
   });
   it('displays full oversized registry protocols while disabling only their automatic screening selection', async () => {
     const user = userEvent.setup();
@@ -699,20 +697,20 @@ describe('connected screening workspace', () => {
     expect(await screen.findByText('Relevance-ranked')).toBeTruthy();
     expect(screen.getByText(/Each result page is ordered by relevance/)).toBeTruthy();
     expect(
-      within(screen.getByRole('main'))
-        .getAllByRole('heading', { level: 3 })
-        .map((item) => item.textContent),
+      screen
+        .getAllByRole('article')
+        .map((item) => within(item).getByRole('heading', { level: 3 }).textContent),
     ).toEqual([rankedFirst.title, trial.title]);
-    await user.click(screen.getByRole('combobox', { name: 'Study registry' }));
-    await user.click(screen.getByRole('option', { name: 'ISRCTN' }));
+    screen.getByRole('tab', { name: 'ClinicalTrials.gov' }).focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'ISRCTN' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByText('Relevance-ranked')).toBeNull();
   });
   it('searches ISRCTN without offering free registry screening', async () => {
     const user = userEvent.setup();
     render(<WorkspaceApp />);
     await saveSample(user);
-    await user.click(screen.getByRole('combobox', { name: 'Study registry' }));
-    await user.click(screen.getByRole('option', { name: 'ISRCTN' }));
+    await user.click(screen.getByRole('tab', { name: 'ISRCTN' }));
     const study = {
       ...trial,
       id: 'ISRCTN12345678',
