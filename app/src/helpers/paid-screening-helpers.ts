@@ -57,6 +57,7 @@ export const paidScreeningApi = {
       true,
     ),
   read: (id: string) => request<PaidScreeningJob>(id),
+  refresh: (id: string) => request<PaidScreeningJob>(`${id}/refresh`, {}),
   prepare: (id: string) => request<PaidScreeningJob>(`${id}/browser`, {}),
   confirm: (id: string, transaction: string) =>
     request<PaidScreeningJob>(`${id}/browser/confirm`, { transaction }),

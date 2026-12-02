@@ -70,6 +70,15 @@ export class ScreeningPaymentController {
     return this.payments.browserAvailability(request.walletSession);
   }
 
+  @Post(':id/refresh')
+  @Header('Cache-Control', 'no-store')
+  refreshQuote(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: WalletRequest,
+  ) {
+    return this.payments.refreshQuote(id, request.walletSession);
+  }
+
   @Post(':id/browser')
   prepareBrowser(
     @Param('id', ParseUUIDPipe) id: string,

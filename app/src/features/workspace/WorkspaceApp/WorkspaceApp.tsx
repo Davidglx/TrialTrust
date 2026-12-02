@@ -85,11 +85,12 @@ export default function WorkspaceApp({
   const discovery = useTrialDiscovery(client);
   const agent = useAgentRun(client);
   const payment = usePaidScreening(walletSession?.account);
+  const hasPendingCheckout = Boolean(payment.job && !payment.canReplace);
   const registryPaymentHint =
     intake.patient?.provenance === 'real'
-      ? 'Testnet registry screening requires a synthetic record.'
-      : payment.job
-        ? 'Open Checkout in the sidebar to finish your pending screening order.'
+      ? 'This case uses a real patient record. Testnet checkout requires synthetic data.'
+      : hasPendingCheckout
+        ? 'Continue the existing checkout before starting another paid screening.'
         : payment.available
           ? 'Review the Testnet payment before screening the selected studies.'
           : payment.unavailableReason === 'service_wallet'
@@ -352,7 +353,7 @@ export default function WorkspaceApp({
                       onStart={(input) => void start(input)}
                       onPaidStart={
                         payment.available &&
-                        !payment.job &&
+                        !hasPendingCheckout &&
                         intake.patient.provenance === 'synthetic'
                           ? (input) =>
                               void payment.quote(input, () => {
@@ -360,6 +361,8 @@ export default function WorkspaceApp({
                               })
                           : undefined
                       }
+                      onResumePayment={hasPendingCheckout ? () => navigate('checkout') : undefined}
+                      onStartSampleCase={intake.patient.provenance === 'real' ? newCase : undefined}
                       paidBusy={payment.busy}
                       registryPaymentHint={registryPaymentHint}
                     />

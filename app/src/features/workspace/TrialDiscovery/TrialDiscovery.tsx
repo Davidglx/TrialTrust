@@ -35,6 +35,8 @@ export function TrialDiscovery({
   locked,
   onStart,
   onPaidStart,
+  onResumePayment,
+  onStartSampleCase,
   paidBusy = false,
   registryPaymentHint,
 }: {
@@ -44,6 +46,8 @@ export function TrialDiscovery({
   locked: boolean;
   onStart: (input: RunInput) => void;
   onPaidStart?: (input: RunInput) => void;
+  onResumePayment?: () => void;
+  onStartSampleCase?: () => void;
   paidBusy?: boolean;
   registryPaymentHint: string;
 }) {
@@ -195,22 +199,38 @@ export function TrialDiscovery({
                   </strong>
                   <p id={paymentHintId}>{paymentHint}</p>
                 </div>
-                <PrimaryButton
-                  disabled={
-                    !selectedCount || !onPaidStart || paidBusy || discovery.busy || busy || locked
-                  }
-                  aria-describedby={paymentHintId}
-                  onClick={() =>
-                    onPaidStart?.({
-                      patientId: patient.id,
-                      trialIds: discovery.selected,
-                      maxTrials: selectedCount,
-                    })
-                  }
-                >
-                  {paidBusy && <LoaderCircle className="spin" size={15} />}
-                  Review payment
-                </PrimaryButton>
+                {onStartSampleCase ? (
+                  <PrimaryButton
+                    aria-describedby={paymentHintId}
+                    disabled={busy || locked}
+                    onClick={onStartSampleCase}
+                  >
+                    Start a sample case
+                  </PrimaryButton>
+                ) : (
+                  <PrimaryButton
+                    disabled={
+                      (!onResumePayment && (!selectedCount || !onPaidStart)) ||
+                      paidBusy ||
+                      discovery.busy ||
+                      busy ||
+                      locked
+                    }
+                    aria-describedby={paymentHintId}
+                    onClick={
+                      onResumePayment ??
+                      (() =>
+                        onPaidStart?.({
+                          patientId: patient.id,
+                          trialIds: discovery.selected,
+                          maxTrials: selectedCount,
+                        }))
+                    }
+                  >
+                    {paidBusy && <LoaderCircle className="spin" size={15} />}
+                    {onResumePayment ? 'Continue checkout' : 'Review payment'}
+                  </PrimaryButton>
+                )}
               </SelectionBar>
               {discovery.trials.length > 0 ? (
                 <>

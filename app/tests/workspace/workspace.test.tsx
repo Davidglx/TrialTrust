@@ -16,7 +16,7 @@ import { WalletHelpers } from '../../src/helpers/wallet-helpers';
 import type { BrowserWallet } from '../../src/types/wallet';
 import { AgentHelpers, AgentApiError } from '../../src/helpers/agent-helpers';
 import WorkspaceApp from '../../src/features/workspace/WorkspaceApp/WorkspaceApp';
-import { fakeClient, patientId, queuedRun, runId, trial, completedRun } from './fixtures';
+import { fakeClient, patient, patientId, queuedRun, runId, trial, completedRun } from './fixtures';
 vi.mock('../../src/helpers/agent-helpers', async (original) => {
   const actual = await original<typeof import('../../src/helpers/agent-helpers')>();
   return {
@@ -301,7 +301,8 @@ describe('connected screening workspace', () => {
       expect(screen.queryByRole('button', { name: 'Pay in wallet' })).toBeNull();
       expect(window.location.search).toContain(runId);
       expect(localStorage.getItem(storageKey)).toContain(newJob);
-      await user.click(screen.getByRole('button', { name: 'Checkout' }));
+      await user.click(screen.getByRole('button', { name: 'Find trials' }));
+      await user.click(await screen.findByRole('button', { name: 'Continue checkout' }));
       await user.click(await screen.findByRole('button', { name: 'Cancel quote' }));
       await screen.findByRole('heading', { name: 'Find the right trials to review' });
       expect(screen.queryByRole('button', { name: 'Checkout' })).toBeNull();
@@ -309,6 +310,142 @@ describe('connected screening workspace', () => {
     } finally {
       localStorage.removeItem(storageKey);
     }
+  });
+  it.each([
+    { preparedInAnotherTab: false, expected: 'a new quote for the selected studies' },
+    { preparedInAnotherTab: true, expected: 'recovery for the existing wallet transfer' },
+  ])('opens $expected when reviewing payment after expiry', async ({ preparedInAnotherTab }) => {
+    const user = userEvent.setup();
+    const account = 'buyer-with-expired-quote';
+    const storageKey = `trialtrust:screening-payment:${account}`;
+    const oldId = '20fa28de-ea4b-4453-918c-3a31fb6cea37';
+    const offer = { accepts: [{ amount: '10000', payTo: 'synthetic-recipient-account' }] };
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+    localStorage.setItem(storageKey, JSON.stringify({ id: oldId }));
+    const quoteRequests: unknown[] = [];
+    let previousReads = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, request: RequestInit) => {
+        if (url.endsWith('/browser')) return Response.json({ available: true });
+        if (url.endsWith(oldId))
+          return Response.json({
+            id: oldId,
+            status: ++previousReads > 1 && preparedInAnotherTab ? 'browser' : 'quoted',
+            expiresAt: Date.now() - 60000,
+            studies: [{ id: 'NCT00000099', title: 'Old selection' }],
+            quote: offer,
+          });
+        quoteRequests.push(JSON.parse(String(request.body)));
+        return Response.json(
+          {
+            id: url.split('/').at(-1),
+            status: 'quoted',
+            expiresAt: Date.now() + 300000,
+            studies: [{ id: trial.id, title: trial.title }],
+            quote: offer,
+          },
+          { status: 402 },
+        );
+      }),
+    );
+    try {
+      render(
+        <WorkspaceApp
+          walletSession={{ account, network: 'testnet', expiresAt: Date.now() + 60000 }}
+        />,
+      );
+      await screen.findByRole('heading', { name: 'Screening summary' });
+      await screen.findByRole('button', { name: 'Checkout' });
+      await user.click(screen.getByRole('button', { name: 'Find trials' }));
+      await user.type(await screen.findByRole('textbox', { name: 'Trial condition' }), 'Asthma');
+      await user.click(screen.getByRole('button', { name: 'Search trials' }));
+      await user.click(await screen.findByRole('checkbox', { name: `Select ${trial.id}` }));
+      await user.click(screen.getByRole('button', { name: 'Review payment' }));
+      const checkout = await screen.findByRole('region', { name: 'Paid screening' });
+      if (preparedInAnotherTab) {
+        expect(within(checkout).getByText('Old selection')).toBeTruthy();
+        expect(within(checkout).queryByRole('button', { name: 'Pay in wallet' })).toBeNull();
+        expect(quoteRequests).toEqual([]);
+        expect(localStorage.getItem(storageKey)).toContain(oldId);
+      } else {
+        expect(within(checkout).getByText(trial.title)).toBeTruthy();
+        expect(within(checkout).getByRole('button', { name: 'Pay in wallet' })).toBeTruthy();
+        expect(within(checkout).queryByText('Old selection')).toBeNull();
+        expect(quoteRequests).toEqual([{ patientId, trialIds: [trial.id] }]);
+        expect(localStorage.getItem(storageKey)).not.toContain(oldId);
+      }
+    } finally {
+      localStorage.removeItem(storageKey);
+    }
+  });
+  it('refreshes the saved order without asking the wallet to pay', async () => {
+    const user = userEvent.setup();
+    const account = 'buyer-refreshing-quote';
+    const storageKey = `trialtrust:screening-payment:${account}`;
+    const oldId = '20fa28de-ea4b-4453-918c-3a31fb6cea37';
+    const oldQuote = {
+      id: oldId,
+      status: 'quoted',
+      expiresAt: Date.now() - 60000,
+      studies: [{ id: trial.id, title: trial.title }],
+      quote: { accepts: [{ amount: '10000', payTo: 'synthetic-recipient-account' }] },
+    };
+    localStorage.setItem(storageKey, JSON.stringify({ id: oldId }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.endsWith('/browser')) return Response.json({ available: true });
+        if (url.endsWith('/refresh'))
+          return Response.json({ ...oldQuote, id: runId, expiresAt: Date.now() + 300000 });
+        return Response.json(oldQuote);
+      }),
+    );
+    try {
+      render(
+        <WorkspaceApp
+          walletSession={{ account, network: 'testnet', expiresAt: Date.now() + 60000 }}
+        />,
+      );
+      await user.click(await screen.findByRole('button', { name: 'Get a fresh quote' }));
+      expect(await screen.findByRole('button', { name: 'Pay in wallet' })).toBeTruthy();
+      expect(screen.getByText(trial.title)).toBeTruthy();
+      expect(localStorage.getItem(storageKey)).toContain(runId);
+    } finally {
+      localStorage.removeItem(storageKey);
+    }
+  });
+  it('offers a sample case when a real record blocks Testnet checkout', async () => {
+    const user = userEvent.setup();
+    const realRecord = { ...patient, provenance: 'real' as const };
+    vi.mocked(client.patients.get).mockResolvedValueOnce(realRecord);
+    const api = vi.fn(async () => Response.json({ available: true }));
+    vi.stubGlobal('fetch', api);
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+
+    render(
+      <WorkspaceApp
+        walletSession={{
+          account: 'testnet-buyer',
+          network: 'testnet',
+          expiresAt: Date.now() + 60000,
+        }}
+      />,
+    );
+    await screen.findByRole('heading', { name: 'Screening summary' });
+    await user.click(screen.getByRole('button', { name: 'Find trials' }));
+    const startSample = await screen.findByRole('button', { name: 'Start a sample case' });
+    expect(screen.queryByRole('button', { name: 'Review payment' })).toBeNull();
+    await user.click(startSample);
+    expect(await screen.findByRole('heading', { name: 'Try a sample record' })).toBeTruthy();
+    expect(client.patients.create).not.toHaveBeenCalled();
+    expect(api).toHaveBeenCalledTimes(1);
+
+    await saveSample(user);
+    expect(screen.getByRole('button', { name: 'Review payment' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    expect(screen.queryByRole('button', { name: 'Start a sample case' })).toBeNull();
   });
   it('completes patient intake, provided protocol, live run and cited report review', async () => {
     const user = userEvent.setup();

@@ -7,6 +7,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { AccountAddress } from '@concordium/web-sdk';
 import type { PaymentPayload } from '@x402/core/types';
 import { ENVIRONMENT, type Environment } from '../../config/environment.js';
@@ -162,6 +163,22 @@ export class ScreeningPaymentService {
 
   get(id: string, session?: WalletSession) {
     return this.view(this.load(id, session));
+  }
+
+  refreshQuote(id: string, session?: WalletSession) {
+    const buyer = this.requireBuyer(session);
+    const previous = this.load(id, buyer);
+    if (previous.state.status !== 'quoted' || previous.expiresAt > Date.now())
+      throw new ConflictException(
+        'Only expired quotes that have not reached the wallet can be refreshed',
+      );
+    this.checkQuoteInput(previous.input, buyer);
+    return this.createQuote(
+      randomUUID(),
+      previous.input,
+      buyer,
+      previous.registrySnapshots,
+    );
   }
 
   browserAvailability(session?: WalletSession) {

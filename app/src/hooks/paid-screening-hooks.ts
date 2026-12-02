@@ -17,6 +17,21 @@ export function usePaidScreening(account?: string) {
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [elapsedExpiry, setElapsedExpiry] = useState<number>();
+  const expiresAt = job?.expiresAt;
+  const expired = Boolean(
+    !job?.runId && expiresAt && (expiresAt === elapsedExpiry || expiresAt <= Date.now()),
+  );
+  const canReplace = expired && job?.status === 'quoted' && !hash;
+
+  useEffect(() => {
+    if (!expiresAt || job?.runId) return;
+    const timer = setTimeout(
+      () => setElapsedExpiry(expiresAt),
+      Math.max(0, expiresAt - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [expiresAt, job?.runId]);
   const operation = useRef<AbortController | null>(null);
   const active = useRef(false);
   const key = `trialtrust:screening-payment:${account}`;
@@ -87,13 +102,37 @@ export function usePaidScreening(account?: string) {
   }
 
   async function quote(input: RunInput, onCreated: () => void) {
-    if (!available || job || (!input.trialIds?.length && input.trials?.length !== 1)) return;
+    if (
+      !available ||
+      (job && !canReplace) ||
+      (!input.trialIds?.length && input.trials?.length !== 1)
+    )
+      return;
     await act(async (signal) => {
+      if (job) {
+        const previous = await paidScreeningApi.read(job.id);
+        signal.throwIfAborted();
+        if (previous.status !== 'quoted' || previous.expiresAt > Date.now()) {
+          setJob(previous);
+          onCreated();
+          return;
+        }
+      }
       const quoted = await paidScreeningApi.quote(input);
       signal.throwIfAborted();
       save(quoted.id);
       setJob(quoted);
       onCreated();
+    });
+  }
+
+  async function refresh() {
+    if (!job || !canReplace) return;
+    await act(async (signal) => {
+      const renewed = await paidScreeningApi.refresh(job.id);
+      signal.throwIfAborted();
+      save(renewed.id);
+      setJob(renewed);
     });
   }
 
@@ -187,6 +226,9 @@ export function usePaidScreening(account?: string) {
     unavailableReason,
     job,
     quote,
+    expired,
+    canReplace,
+    refresh,
     hash,
     setHash,
     busy,

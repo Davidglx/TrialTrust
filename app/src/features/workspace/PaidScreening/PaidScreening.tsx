@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ArrowUpRight, FileText, ShieldCheck, Wallet } from 'lucide-react';
 import { paymentHashPattern } from '../../../helpers/paid-screening-helpers';
 import { WalletHelpers } from '../../../helpers/wallet-helpers';
@@ -25,19 +25,12 @@ export function PaidScreening({
   locked: boolean;
   onOpen: (id: string) => Promise<boolean | undefined>;
 }) {
-  const { job, hash, error, busy, checking } = payment;
+  const { job, hash, error, busy, checking, expired } = payment;
   const panel = useRef<HTMLElement>(null);
   const jobId = job?.id;
   useEffect(() => {
     if (jobId) panel.current?.focus();
   }, [jobId]);
-  const [expired, setExpired] = useState(false);
-  useEffect(() => {
-    if (!job || job.runId) return;
-    setExpired(job.expiresAt <= Date.now());
-    const timer = setTimeout(() => setExpired(true), Math.max(0, job.expiresAt - Date.now()));
-    return () => clearTimeout(timer);
-  }, [job]);
 
   if (!job) return null;
   const offer = job.quote?.accepts[0];
@@ -58,8 +51,8 @@ export function PaidScreening({
           </span>
           <h2>{job.runId ? 'Paid screening' : 'Review Testnet payment'}</h2>
         </div>
-        <Tag $tone={job.runId ? 'success' : 'neutral'}>
-          {job.runId ? 'Payment verified' : 'Concordium Testnet'}
+        <Tag $tone={job.runId ? 'success' : expired ? 'warning' : 'neutral'}>
+          {job.runId ? 'Payment verified' : expired ? 'Quote expired' : 'Concordium Testnet'}
         </Tag>
       </header>
       {offer && !job.runId && (
@@ -117,6 +110,11 @@ export function PaidScreening({
                   <ArrowUpRight size={15} aria-hidden="true" />
                 </PayButton>
               )}
+              {payment.canReplace && (
+                <PayButton disabled={disabled} onClick={() => void payment.refresh()}>
+                  {busy ? 'Refreshing quote…' : 'Get a fresh quote'}
+                </PayButton>
+              )}
               {job.status === 'quoted' && (
                 <QuietButton disabled={disabled} onClick={onCancel}>
                   Cancel quote
@@ -143,7 +141,11 @@ export function PaidScreening({
             </>
           ) : (
             expired && (
-              <p>This quote has expired. You can still verify a payment you already sent.</p>
+              <p>
+                {payment.canReplace
+                  ? 'This quote expired after five minutes. Get a fresh quote to pay for these studies.'
+                  : 'This quote has expired. You can still verify a payment you already sent.'}
+              </p>
             )
           )}
         </div>

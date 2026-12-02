@@ -489,6 +489,9 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
     ).status,
     409,
   );
+  const stillValid = await request(paymentPath + '/refresh', {}, first);
+  assert.equal(stillValid.status, 409);
+  assert.equal(stillValid.headers.get('cache-control'), 'no-store');
   const invalidProof = await fetch(base + paymentPath + '/settle', {
     method: 'POST',
     headers: {

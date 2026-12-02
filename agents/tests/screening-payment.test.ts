@@ -451,8 +451,36 @@ test('paid screening persists a sponsored transfer before submission and resumes
   );
   assert.equal(payments.get(browserId, nextSession).status, 'quoted');
   available = 10000n;
+  assert.throws(
+    () => payments.refreshQuote(browserId, nextSession),
+    /Only expired quotes/,
+  );
+  const original = storage.findPaymentJob(browserId)!;
+  assert.ok(
+    storage.updatePaymentJob(original, {
+      ...original,
+      expiresAt: Date.now() - 1,
+    }),
+  );
+  assert.throws(() => payments.refreshQuote(browserId, session), /not found/);
+  const renewed = payments.refreshQuote(browserId, nextSession);
+  assert.notEqual(renewed.id, browserId);
+  assert.ok(renewed.expiresAt > Date.now());
+  assert.deepEqual(renewed.studies, registryQuote.studies);
+  assert.equal(renewed.quote?.accepts[0].extra.memo, renewed.id);
+  await assert.rejects(
+    payments.prepareBrowser(browserId, nextSession),
+    /expired/,
+  );
+  assert.ok(
+    storage.updatePaymentJob(storage.findPaymentJob(browserId)!, original),
+  );
   const prepared = await payments.prepareBrowser(browserId, nextSession);
   assert.equal(prepared.status, 'browser');
+  assert.throws(
+    () => payments.refreshQuote(browserId, nextSession),
+    /not reached the wallet/,
+  );
   assert.equal(payments.get(browserId, nextSession).runId, undefined);
   assert.deepEqual(
     await payments.prepareBrowser(browserId, nextSession),
