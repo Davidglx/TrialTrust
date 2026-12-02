@@ -75,6 +75,31 @@ test('local retrieval validates provenance, preserves original snapshots and pag
   assert.equal(ranked.retrieval?.scope, 'supplied_candidates');
   assert.equal(result.trials[0].id, 'provided-1');
 });
+test('automatic retrieval returns the actual ranking mode', async (t) => {
+  const { environment, service, result, response } = setup();
+  environment.ML_RETRIEVAL_MODE = 'auto';
+  let mode = 'bm25';
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (_url: unknown, init?: RequestInit) => {
+      assert.equal(JSON.parse(String(init?.body)).mode, 'auto');
+      return new Response(JSON.stringify({ ...response, mode }));
+    },
+  );
+  for (const supportedMode of ['bm25', 'learned']) {
+    mode = supportedMode;
+    assert.equal(
+      (await service.rank('x', result)).retrieval?.mode,
+      supportedMode,
+    );
+  }
+  mode = 'semantic';
+  await assert.rejects(
+    () => service.rank('x', result),
+    /ranking is unavailable/,
+  );
+});
 test('disabled and empty retrieval perform no requests, and tokens remain optional on loopback', async (t) => {
   const { result, service, response, environment } = setup();
   const fetch = t.mock.method(

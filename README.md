@@ -15,13 +15,13 @@ The landing page includes an interactive, browser-only example of an agent run. 
 
 ## Docker
 
-Run the app and its NestJS backend together, then open [the workspace](http://localhost:4180/workspace).
+Run the frontend, NestJS backend, and ML ranking service together, then open [the workspace](http://localhost:4180/workspace).
 
 ```sh
 docker compose up --build -d
 ```
 
-Set `APP_PORT` to change the app port. Compose starts the backend on the private Docker network and routes `/api` through the app. It stores cases and reports in the `agents-data` volume, which survives `docker compose down`. Cases created with a host-run backend stay in its local `agents/data` directory.
+Set `APP_PORT` to change the app port. Trial search uses the learned ranker when the local MedCPT models are installed and keyword ranking (BM25) on a fresh checkout. See [ML setup](ml-service/README.md) for the model download and configuration. Compose starts the backend on the private Docker network and routes `/api` through the app. It stores cases and reports in the `agents-data` volume, which survives `docker compose down`. Cases created with a host-run backend stay in its local `agents/data` directory.
 
 Compose optionally loads `agents/.env` for backend settings. Copy `agents/.env.example` to get started and set `ANTHROPIC_API_KEY` to run screenings. Set `API_ACCESS_TOKEN` there if a script needs persistent administrative access. When it is blank, the container generates a private token at startup and browser users still sign in with their wallets. To override the browser origins in Compose, set `CORS_ORIGIN` and `WALLET_ALLOWED_ORIGINS` in the project-root `.env` or the shell. The default origins follow the app port.
 

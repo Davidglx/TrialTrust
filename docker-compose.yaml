@@ -29,6 +29,9 @@ services:
   agents:
     build:
       context: ./agents
+    depends_on:
+      ml:
+        condition: service_healthy
     env_file:
       - path: ./agents/.env
         required: false
@@ -36,6 +39,8 @@ services:
       HOST: 0.0.0.0
       PORT: "3100"
       DATA_DIRECTORY: /app/data
+      ML_SERVICE_URL: ${ML_SERVICE_URL-http://ml:3200}
+      ML_RETRIEVAL_MODE: ${ML_RETRIEVAL_MODE:-auto}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:${APP_PORT:-4180}}
       WALLET_ALLOWED_ORIGINS: ${WALLET_ALLOWED_ORIGINS-http://127.0.0.1:${APP_PORT:-4180}}
     volumes:
@@ -55,19 +60,19 @@ services:
       retries: 3
 
   ml:
-    profiles: [ml]
     build:
       context: ./ml-service
     ports:
-      - "127.0.0.1:3200:3200"
+      - "127.0.0.1:${ML_PORT:-3200}:3200"
     environment:
-      ML_ENABLE_DENSE: "1"
+      ML_ENABLE_DENSE: ${ML_ENABLE_DENSE:-auto}
       ML_MODEL_DIRECTORY: /models
       ML_RANKER_PATH: /benchmarks/sigir-results-ranker.json
       ML_SERVICE_TOKEN: ${ML_SERVICE_TOKEN:-}
     volumes:
       - ./ml-service/.cache/models:/models:ro
       - ./ml-service/benchmarks:/benchmarks:ro
+    restart: unless-stopped
     read_only: true
     tmpfs:
       - /tmp
@@ -75,7 +80,7 @@ services:
       - no-new-privileges:true
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3200/health', timeout=3)"]
-      interval: 30s
+      interval: 10s
       timeout: 5s
       start_period: 40s
       retries: 3

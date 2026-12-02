@@ -17,7 +17,7 @@ class RankRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     query: str = Field(min_length=1, max_length=2000)
     documents: list[Document] = Field(min_length=1, max_length=100)
-    mode: Mode = "hybrid"
+    mode: Mode | Literal["auto"] = "hybrid"
     top_k: int = Field(default=20, ge=1, le=100)
 
     @field_validator("query")

@@ -21,7 +21,7 @@ def test_real_medcpt_http_and_nestjs_adapter(tmp_path):
         port = listener.getsockname()[1]
     environment = {
         **os.environ,
-        "ML_ENABLE_DENSE": "1",
+        "ML_ENABLE_DENSE": "auto",
         "ML_MODEL_DIRECTORY": str(Path(MODEL_DIRECTORY).resolve()),
         "ML_RANKER_PATH": str(root / "ml-service/benchmarks/sigir-results-ranker.json"),
         "ML_SERVICE_TOKEN": "synthetic-integration-token",
@@ -74,7 +74,7 @@ def test_real_medcpt_http_and_nestjs_adapter(tmp_path):
                 },
             ]
             headers = {"Authorization": "Bearer synthetic-integration-token"}
-            for mode in ("bm25", "semantic", "hybrid", "learned"):
+            for mode in ("bm25", "semantic", "hybrid", "learned", "auto"):
                 response = httpx.post(
                     base + "/v1/rank",
                     headers=headers,
@@ -83,6 +83,7 @@ def test_real_medcpt_http_and_nestjs_adapter(tmp_path):
                 )
                 assert response.status_code == 200, response.text
                 data = response.json()
+                assert data["mode"] == ("learned" if mode == "auto" else mode)
                 assert data["ranking"][0]["id"] == "asthma"
                 repeat = httpx.post(
                     base + "/v1/rank",
@@ -97,7 +98,7 @@ import assert from 'node:assert/strict';
 import { RetrievalService } from './agents/dist/modules/retrieval/retrieval.service.js';
 import { readEnvironment } from './agents/dist/config/environment.js';
 const service = new RetrievalService(readEnvironment({ ML_SERVICE_URL: process.env.TEST_ML_URL,
-  ML_SERVICE_TOKEN: 'synthetic-integration-token', ML_RETRIEVAL_MODE: 'learned' }));
+  ML_SERVICE_TOKEN: 'synthetic-integration-token', ML_RETRIEVAL_MODE: 'auto' }));
 const trials = [
   { id: 'NCT12345678', title: 'Diabetes treatment trial', conditions: ['Type 2 diabetes'], eligibilityText: 'Elevated HbA1c' },
   { id: 'ISRCTN12345678', title: 'Asthma treatment trial', conditions: ['Asthma'], eligibilityText: 'Adults using inhaled corticosteroids' },

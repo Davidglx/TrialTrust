@@ -26,7 +26,7 @@ const environmentSchema = z.object({
   ML_SERVICE_URL: z.string().default(''),
   ML_SERVICE_TOKEN: z.string().default(''),
   ML_RETRIEVAL_MODE: z
-    .enum(['bm25', 'semantic', 'hybrid', 'learned'])
+    .enum(['auto', 'bm25', 'semantic', 'hybrid', 'learned'])
     .default('learned'),
   PAID_SCREENING_RECIPIENT: z.string().default(''),
   PAID_SCREENING_SPONSOR: z.string().default(''),

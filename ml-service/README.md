@@ -2,6 +2,18 @@
 
 Local trial relevance ranking with a BM25 baseline, frozen MedCPT query/article encoders, reciprocal-rank fusion, and a small trained linear reranker. The FastAPI service ranks supplied candidates. It does not discover studies outside that candidate pool, infer criterion satisfaction, or decide eligibility. Existing Claude screening and evidence checks remain separate.
 
+## Docker Compose
+
+From the repository root, start the frontend, agents backend, and ML service with one command.
+
+```sh
+docker compose up --build -d
+```
+
+On a fresh checkout, trial search uses BM25 keyword ranking. For learned ranking, run the pinned model download command below and then run `docker compose restart ml`. Compose mounts the local model files and the checked-in ranker read-only. The agents backend uses the algorithm reported by the ML service for each result page. The ML endpoint is also available on host loopback port 3200. Set `ML_PORT` if you need a different host port.
+
+Use the shell or project-root `.env` to override `ML_RETRIEVAL_MODE` or `ML_SERVICE_URL` for Compose. The default mode is `auto`. An explicitly empty URL restores registry ordering. If you set `ML_SERVICE_TOKEN` for the ML service in the shell or project-root `.env`, set the same value in `agents/.env`.
+
 ## Run locally
 
 Use Python 3.12 and [uv](https://docs.astral.sh/uv/). Dependencies are resolved in `uv.lock`; Linux uses CPU-only PyTorch wheels. Neural dependencies are optional so the baseline and ordinary tests run without model downloads.
@@ -20,37 +32,21 @@ The download command fetches the official NCBI query and article checkpoints at 
 
 For a baseline-only server, use `uv sync --locked` and omit `ML_ENABLE_DENSE` and `ML_RANKER_PATH`. Request `mode: "bm25"`. Requests for unloaded semantic or learned modes return 503; there is no silent fallback.
 
-After downloading the model files, set the following in the server-only `agents/.env`. For a host-run NestJS backend, use `http://127.0.0.1:3200` instead.
-
-```dotenv
-ML_SERVICE_URL=http://ml:3200
-ML_RETRIEVAL_MODE=learned
-ML_SERVICE_TOKEN=
-```
-
-From the repository root, start the app, agents backend, and ML service.
-
-```sh
-docker compose --profile ml up -d --build
-```
-
-The ML service is also available on host loopback port 3200. It mounts the model files and checked-in reranker read-only, runs as a non-root user, and disables model-network access.
-
-A blank `ML_SERVICE_URL` retains registry ordering. Both ClinicalTrials.gov and ISRCTN searches use the adapter when enabled, including coordinator discovery. Only the search condition and public candidate trial text are sent to the ranking service; patient source records are not part of this adapter request. When setting `ML_SERVICE_TOKEN`, use the same server-only value in both services; the Docker profile reads it from the shell environment.
+For a host-run NestJS backend, set `ML_SERVICE_URL=http://127.0.0.1:3200` and `ML_RETRIEVAL_MODE=auto` in `agents/.env`. Use the same `ML_SERVICE_TOKEN` in both services if you configure one. Both ClinicalTrials.gov and ISRCTN searches use the adapter when enabled, including coordinator discovery. The request contains the search condition and public candidate trial text.
 
 The adapter validates mode, candidate digest, exact identifier coverage, ordered ranks, and finite scores. It preserves original signed snapshot contents and registry page tokens. Each page is ranked independently; pagination is not a globally ranked collection. The workspace shows “Relevance-ranked” only when the returned results carry ranking metadata. It preserves the backend order and clears the indicator when switching registries or resetting the search. Ranking failures are explicit, and screening cancellation aborts the adapter request. Local backend restarts invalidate wallet sessions, so reconnect afterward.
 
 ## HTTP contract
 
-`GET /health` returns `semantic_ready` and `learned_ready`.
+`GET /health` returns `semantic_ready` and `learned_ready`. The `auto` request mode uses learned ranking when it is ready and BM25 otherwise. The response reports the mode that ran.
 
 ```sh
 curl http://127.0.0.1:3200/v1/rank \
   -H 'content-type: application/json' \
-  --data '{"query":"asthma","mode":"learned","top_k":2,"documents":[{"id":"demo-asthma","title":"Asthma treatment study","text":"Adults receiving inhaled corticosteroids"},{"id":"demo-diabetes","title":"Diabetes treatment study","text":"Adults with elevated HbA1c"}]}'
+  --data '{"query":"asthma","mode":"auto","top_k":2,"documents":[{"id":"demo-asthma","title":"Asthma treatment study","text":"Adults receiving inhaled corticosteroids"},{"id":"demo-diabetes","title":"Diabetes treatment study","text":"Adults with elevated HbA1c"}]}'
 ```
 
-Add a Bearer authorization header when a service token is configured. Response fields include `ranking`, `corpus_digest`, `model_revisions`, `scope: "supplied_candidates"`, and `requires_human_review: true`. Modes are `bm25`, `semantic`, `hybrid`, and `learned`. Scores are relevance ordering values, not probabilities of eligibility.
+Add a Bearer authorization header when a service token is configured. Response fields include `ranking`, `corpus_digest`, `model_revisions`, `scope: "supplied_candidates"`, and `requires_human_review: true`. Explicit modes are `bm25`, `semantic`, `hybrid`, and `learned`. Scores are relevance ordering values, not probabilities of eligibility.
 
 The request limit is 1 MB, 100 unique documents, 300,000 document characters total, and 2,000 query characters. The NestJS adapter uses at most 20 registry results, 500 title characters and 12,000 text characters per candidate. The original trial snapshot remains complete. MedCPT uses the authors' CLS embeddings and dot product, with query truncation at 64 tokens and document title/text pairs at 512 tokens. Full historical benchmark text and these bounded live registry projections are different input settings.
 
