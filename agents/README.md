@@ -17,7 +17,7 @@ Configure `CORS_ORIGIN` and any extra comma-separated `WALLET_ALLOWED_ORIGINS`; 
 
 Set `SPECIALIST_REGISTRY_CONTRACT` to the initialized TrialTrust registry address as `index,subindex` and `SPECIALIST_REGISTRY_OWNER` to the Testnet owner account. Set both after registration. The coordinator checks the specialist's Ed25519 signing key and Agent Card hash in the latest finalized Testnet block before sending each specialist request. An unavailable registry or failed verification stops the handoff and prevents submission of a new paid screening transfer. Empty settings retain local signature verification for standalone development.
 
-`GET /api/agents/specialist-registration` returns the public signing key, card hash and hex transaction parameter for the active specialist identity. The hash covers canonical JSON for the specialist card with its runtime `registryVerification` field excluded. See [the registry build and registration instructions](../smart-contracts/agent-registry/README.md).
+`GET /api/agents/specialist-registration` returns the public signing key, card hash and hex transaction parameter for the active specialist identity. The hash covers canonical JSON for the specialist card with its runtime `registryVerification` field excluded. See [the registry build and registration instructions](../smart-contracts/README.md).
 
 ## Additional registry searches
 
