@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { Wallet, LoaderCircle, ExternalLink, ArrowRight, ShieldCheck } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { QuickPreloader } from '../../preloader/PagePreloader/PagePreloader';
 import type { WalletAccessProps } from '../../../types/wallet';
 import { Brand } from '../../../components/Brand/Brand';
@@ -11,6 +11,7 @@ import { AccessRoot } from './WalletAccess.styles';
 export function WalletAccess({ children, onReady }: WalletAccessProps) {
   const wallet = useWalletSession();
   const reduced = useReducedMotion();
+  const [selected, setSelected] = useState('');
   useEffect(() => {
     if (wallet.stage !== 'checking') onReady?.();
   }, [wallet.stage, onReady]);
@@ -19,7 +20,9 @@ export function WalletAccess({ children, onReady }: WalletAccessProps) {
     return children(wallet.session, () => {
       void wallet.disconnect();
     });
-  const busy = !['idle', 'connected'].includes(wallet.stage);
+  const choosing = wallet.stage === 'choosing';
+  const busy = !['idle', 'choosing', 'connected'].includes(wallet.stage);
+  const account = wallet.accounts.includes(selected) ? selected : wallet.accounts[0];
   const label =
     wallet.stage === 'connecting'
       ? 'Open your wallet…'
@@ -29,7 +32,9 @@ export function WalletAccess({ children, onReady }: WalletAccessProps) {
           ? 'Verifying your wallet…'
           : wallet.stage === 'disconnecting'
             ? 'Signing out…'
-            : 'Connect wallet';
+            : choosing
+              ? 'Sign in with this account'
+              : 'Connect wallet';
   return (
     <AccessRoot>
       <header className="access-header">
@@ -60,17 +65,40 @@ export function WalletAccess({ children, onReady }: WalletAccessProps) {
               <p className="action-guidance" role="status">
                 {WalletHelpers.walletStageInstructions[wallet.stage]}
               </p>
+              {choosing && (
+                <label className="wallet-account">
+                  Concordium account
+                  <select value={account} onChange={(event) => setSelected(event.target.value)}>
+                    {wallet.accounts.map((address) => (
+                      <option key={address} value={address} title={address}>
+                        {WalletHelpers.walletAccountLabel(address)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <button
                 className="connect-wallet"
                 disabled={busy}
                 onClick={() => {
-                  void wallet.connect();
+                  if (choosing && account) void wallet.signIn(account);
+                  else void wallet.connect();
                 }}
               >
                 {busy && <LoaderCircle size={17} className="spin" />}
                 <span>{label}</span>
                 {!busy && <ArrowRight size={17} aria-hidden="true" />}
               </button>
+              {choosing && (
+                <div className="wallet-account-help">
+                  <p>
+                    Missing an account? Connect it to this site in the Concordium Wallet extension.
+                  </p>
+                  <button type="button" onClick={() => void wallet.connect()}>
+                    Refresh accounts
+                  </button>
+                </div>
+              )}
               {wallet.error && (
                 <div className="wallet-error" role="alert">
                   <p>{wallet.error}</p>

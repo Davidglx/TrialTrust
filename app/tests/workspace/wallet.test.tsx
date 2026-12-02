@@ -25,7 +25,7 @@ const genesis = 'a'.repeat(64);
 const session = () => ({ account, network: 'testnet' as const, expiresAt: Date.now() + 60000 });
 let api: WalletAuthClient;
 let provider: BrowserWallet;
-let emit: (name: string) => void;
+let emit: (name: string, value?: string) => void;
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (value: Error) => void;
@@ -48,9 +48,9 @@ beforeEach(() => {
     verify: vi.fn(async () => session()),
     logout: vi.fn(async () => {}),
   };
-  const handlers = new Map<string, Set<() => void>>();
+  const handlers = new Map<string, Set<(value?: string) => void>>();
   provider = {
-    connect: vi.fn(async () => account),
+    requestAccounts: vi.fn(async () => [account]),
     getSelectedChain: vi.fn(async () => genesis),
     getMostRecentlySelectedAccount: vi.fn(async () => account),
     signMessage: vi.fn(async () => ({ 0: { 0: 'c'.repeat(128) } })),
@@ -62,7 +62,7 @@ beforeEach(() => {
       handlers.get(name)?.delete(listener);
     }),
   } as unknown as BrowserWallet;
-  emit = (name) => handlers.get(name)?.forEach((fn) => fn());
+  emit = (name, value) => handlers.get(name)?.forEach((fn) => fn(value));
   vi.mocked(WalletHelpers.createWalletAuthClient).mockReturnValue(api);
   vi.mocked(WalletHelpers.detectBrowserWallet).mockResolvedValue(provider);
 });
@@ -110,7 +110,7 @@ it('gates private content until the wallet signs the server challenge and the ba
   expect(screen.queryByText(/Sign a message to verify ownership/)).toBeNull();
   expect(screen.getByRole('link', { name: 'TrialTrust home' }).getAttribute('href')).toBe('/');
   expect(screen.queryByText(/Private workspace/)).toBeNull();
-  expect(provider.connect).not.toHaveBeenCalled();
+  expect(provider.requestAccounts).not.toHaveBeenCalled();
   const signed = deferred<{
     0: {
       0: string;
@@ -118,6 +118,7 @@ it('gates private content until the wallet signs the server challenge and the ba
   }>();
   vi.mocked(provider.signMessage).mockReturnValue(signed.promise);
   fireEvent.click(screen.getByRole('button', { name: 'Connect wallet' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in with this account' }));
   await screen.findByRole('button', { name: 'Confirm the sign-in message…' });
   expect(screen.getByRole('status').textContent).toBe(
     'Approve the TrialTrust sign-in message in the wallet popup.',
@@ -143,6 +144,48 @@ it('gates private content until the wallet signs the server challenge and the ba
   await screen.findByRole('button', { name: 'Connect wallet' });
   expect(api.logout).toHaveBeenCalledOnce();
 });
+it('waits for a customer account to be shared and signs only with the account chosen in TrialTrust', async () => {
+  const customer = 'customer-concordium-account-for-wallet-test';
+  vi.mocked(provider.requestAccounts).mockResolvedValueOnce([account]);
+  vi.mocked(provider.requestAccounts).mockResolvedValue([account, customer]);
+  vi.mocked(api.verify).mockResolvedValue({ ...session(), account: customer });
+  gate();
+  fireEvent.click(await screen.findByRole('button', { name: 'Connect wallet' }));
+  await screen.findByRole('combobox', { name: 'Concordium account' });
+  expect(provider.signMessage).not.toHaveBeenCalled();
+  expect(api.challenge).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh accounts' }));
+  await screen.findByRole('option', { name: 'custom…test' });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Concordium account' }), {
+    target: { value: customer },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in with this account' }));
+  await screen.findByText('Private workspace: ' + customer);
+  expect(api.challenge).toHaveBeenCalledWith(customer, genesis, expect.any(AbortSignal));
+  expect(provider.signMessage).toHaveBeenCalledExactlyOnceWith(
+    customer,
+    'Sign in without a transaction',
+  );
+});
+it('signs out if the server returns a different account than the one that signed', async () => {
+  vi.mocked(api.verify).mockResolvedValue({ ...session(), account: 'unexpected-wallet' });
+  const hook = await ready();
+  await act(async () => hook.result.current.connect());
+  await act(async () => hook.result.current.signIn(account));
+  expect(api.logout).toHaveBeenCalledOnce();
+  expect(hook.result.current.session).toBeNull();
+  expect(hook.result.current.error).toMatch(/verified account changed/);
+});
+it('keeps the accounts available after the signature request is rejected', async () => {
+  vi.mocked(provider.signMessage).mockRejectedValueOnce(new Error('User rejected'));
+  const hook = await ready();
+  await act(async () => hook.result.current.connect());
+  await act(async () => hook.result.current.signIn(account));
+  expect(hook.result.current.stage).toBe('choosing');
+  expect(hook.result.current.accounts).toEqual([account]);
+  expect(hook.result.current.error).toMatch(/Sign-in was not completed/);
+  expect(api.verify).not.toHaveBeenCalled();
+});
 it('restores an existing session without prompting and disconnects on account changes', async () => {
   vi.mocked(api.session).mockResolvedValue({
     enabled: true,
@@ -151,7 +194,7 @@ it('restores an existing session without prompting and disconnects on account ch
   });
   const hook = renderHook(useWalletSession, { wrapper: StrictMode });
   await waitFor(() => expect(hook.result.current.stage).toBe('connected'));
-  expect(provider.connect).not.toHaveBeenCalled();
+  expect(provider.requestAccounts).not.toHaveBeenCalled();
   act(() => emit('accountChanged'));
   await waitFor(() => expect(hook.result.current.stage).toBe('idle'));
   expect(hook.result.current.session).toBeNull();
@@ -169,9 +212,9 @@ it('shows install guidance when the browser wallet is missing', async () => {
 it.each(['cancelled', 'rejected', 'wrong-network'])(
   'keeps the workspace closed for %s connections',
   async (mode) => {
-    if (mode === 'cancelled') vi.mocked(provider.connect).mockResolvedValue(undefined);
+    if (mode === 'cancelled') vi.mocked(provider.requestAccounts).mockResolvedValue([]);
     if (mode === 'rejected')
-      vi.mocked(provider.connect).mockRejectedValue(new Error('provider internal secret'));
+      vi.mocked(provider.requestAccounts).mockRejectedValue(new Error('provider internal secret'));
     if (mode === 'wrong-network') vi.mocked(provider.getSelectedChain).mockResolvedValue('mainnet');
     const hook = await ready();
     await act(async () => {
@@ -184,9 +227,9 @@ it.each(['cancelled', 'rejected', 'wrong-network'])(
   },
 );
 it('ignores the first account selection event while connecting, prevents double prompts and handles network changes while signing', async () => {
-  vi.mocked(provider.connect).mockImplementation(async () => {
+  vi.mocked(provider.requestAccounts).mockImplementation(async () => {
     emit('accountChanged');
-    return account;
+    return [account];
   });
   const proof = deferred<{
     0: {
@@ -200,8 +243,15 @@ it('ignores the first account selection event while connecting, prevents double 
     connecting = hook.result.current.connect();
     void hook.result.current.connect();
   });
+  await waitFor(() => expect(hook.result.current.stage).toBe('choosing'));
+  act(() => {
+    connecting = hook.result.current.signIn(account);
+    void hook.result.current.signIn(account);
+  });
   await waitFor(() => expect(hook.result.current.stage).toBe('signing'));
-  expect(provider.connect).toHaveBeenCalledOnce();
+  expect(provider.requestAccounts).toHaveBeenCalledOnce();
+  act(() => emit('accountChanged', account));
+  expect(api.logout).not.toHaveBeenCalled();
   act(() => {
     emit('chainChanged');
     emit('accountDisconnected');
@@ -216,28 +266,27 @@ it('ignores the first account selection event while connecting, prevents double 
 });
 it('rejects account or network changes detected after signing even if the wallet emitted no event', async () => {
   const hook = await ready();
+  await act(async () => hook.result.current.connect());
   vi.mocked(provider.getMostRecentlySelectedAccount).mockResolvedValue('different');
-  await act(async () => {
-    await hook.result.current.connect();
-  });
+  vi.mocked(provider.requestAccounts).mockResolvedValue(['different']);
+  await act(async () => hook.result.current.signIn(account));
   expect(hook.result.current.error).toMatch(/changed/);
   expect(api.verify).not.toHaveBeenCalled();
   vi.mocked(provider.getMostRecentlySelectedAccount).mockResolvedValue(account);
   vi.mocked(provider.getSelectedChain)
     .mockResolvedValueOnce(genesis)
     .mockResolvedValueOnce('other');
-  await act(async () => {
-    await hook.result.current.connect();
-  });
+  await act(async () => hook.result.current.signIn(account));
   expect(api.verify).not.toHaveBeenCalled();
 });
-it('invalidates restored sessions for an account changed while the page was closed', async () => {
+it('invalidates restored sessions for an account unshared while the page was closed', async () => {
   vi.mocked(api.session).mockResolvedValue({
     enabled: true,
     genesisHash: genesis,
     session: session(),
   });
   vi.mocked(provider.getMostRecentlySelectedAccount).mockResolvedValue('different');
+  vi.mocked(provider.requestAccounts).mockResolvedValue(['different']);
   const hook = renderHook(useWalletSession);
   await waitFor(() => expect(api.logout).toHaveBeenCalled());
   expect(hook.result.current.session).toBeNull();
@@ -259,19 +308,21 @@ it('fails closed on backend outage and can retry without leaving the run URL', a
   gate();
   expect(await screen.findByRole('alert')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Connect wallet' }));
-  expect(provider.connect).not.toHaveBeenCalled();
+  expect(provider.requestAccounts).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Check connection' }));
   await waitFor(() => expect(api.session).toHaveBeenCalledTimes(2));
   fireEvent.click(await screen.findByRole('button', { name: 'Connect wallet' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign in with this account' }));
   await screen.findByText(/Private workspace/);
 });
 it('does not resurrect a session after disconnect during verification, and reports a failed server logout', async () => {
   const waiting = deferred<ReturnType<typeof session>>();
   vi.mocked(api.verify).mockReturnValue(waiting.promise);
   const hook = await ready();
+  await act(async () => hook.result.current.connect());
   let connecting!: Promise<void>;
   act(() => {
-    connecting = hook.result.current.connect();
+    connecting = hook.result.current.signIn(account);
   });
   await waitFor(() => expect(hook.result.current.stage).toBe('verifying'));
   vi.mocked(api.logout).mockRejectedValue(new Error('offline'));
@@ -294,7 +345,7 @@ it('discards stale startup responses and wallet lookups after unmount', async ()
   await act(async () => {
     await hook.result.current.connect();
   });
-  expect(provider.connect).not.toHaveBeenCalled();
+  expect(provider.requestAccounts).not.toHaveBeenCalled();
   hook.unmount();
   waiting.resolve({ enabled: true, genesisHash: genesis, session: session() });
   detection.resolve(provider);
@@ -325,8 +376,8 @@ it('clears expired and unauthorized sessions and respects explicitly disabled lo
   expect(await screen.findByText(/Private workspace/)).toBeTruthy();
 });
 it('keeps late wallet connection or challenge responses from opening the workspace', async () => {
-  const accountRequest = deferred<string | undefined>();
-  vi.mocked(provider.connect).mockReturnValue(accountRequest.promise);
+  const accountRequest = deferred<string[]>();
+  vi.mocked(provider.requestAccounts).mockReturnValue(accountRequest.promise);
   const hook = await ready();
   let connecting!: Promise<void>;
   act(() => {
@@ -334,19 +385,20 @@ it('keeps late wallet connection or challenge responses from opening the workspa
   });
   await act(async () => {
     await hook.result.current.disconnect();
-    accountRequest.resolve(account);
+    accountRequest.resolve([account]);
     await connecting;
   });
   expect(api.challenge).not.toHaveBeenCalled();
-  vi.mocked(provider.connect).mockResolvedValue(account);
+  vi.mocked(provider.requestAccounts).mockResolvedValue([account]);
   const challenge = deferred<{
     id: string;
     message: string;
     expiresAt: number;
   }>();
   vi.mocked(api.challenge).mockReturnValue(challenge.promise);
+  await act(async () => hook.result.current.connect());
   act(() => {
-    connecting = hook.result.current.connect();
+    connecting = hook.result.current.signIn(account);
   });
   await waitFor(() => expect(api.challenge).toHaveBeenCalled());
   await act(async () => {
@@ -357,8 +409,8 @@ it('keeps late wallet connection or challenge responses from opening the workspa
   expect(provider.signMessage).not.toHaveBeenCalled();
 });
 it('does not let connection rechecks compete with a wallet prompt', async () => {
-  const waiting = deferred<string | undefined>();
-  vi.mocked(provider.connect).mockReturnValue(waiting.promise);
+  const waiting = deferred<string[]>();
+  vi.mocked(provider.requestAccounts).mockReturnValue(waiting.promise);
   const hook = await ready();
   let connecting!: Promise<void>;
   act(() => {
@@ -369,7 +421,7 @@ it('does not let connection rechecks compete with a wallet prompt', async () => 
   });
   expect(api.session).toHaveBeenCalledOnce();
   await act(async () => {
-    waiting.resolve(undefined);
+    waiting.resolve([]);
     await connecting;
   });
 });
@@ -391,6 +443,7 @@ it('checks a restored wallet before rendering any private content', async () => 
   gate();
   await waitFor(() => expect(provider.getMostRecentlySelectedAccount).toHaveBeenCalled());
   expect(screen.queryByText(/Private workspace/)).toBeNull();
+  vi.mocked(provider.requestAccounts).mockResolvedValue(['different-wallet']);
   await act(async () => selected.resolve('different-wallet'));
   await screen.findByRole('button', { name: 'Connect wallet' });
   expect(screen.queryByText(/Private workspace/)).toBeNull();

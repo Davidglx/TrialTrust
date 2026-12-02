@@ -77,6 +77,34 @@ export const AccessRoot = styled.div`
     margin-top: 15px;
     min-height: 39px;
   }
+  .wallet-account {
+    display: grid;
+    gap: 6px;
+    color: #505d69;
+    font-size: 12px;
+  }
+  .wallet-account select {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid #d6dfe4;
+    border-radius: 5px;
+    background: #fff;
+    color: #252c31;
+  }
+  .wallet-account-help {
+    margin-top: 12px;
+    color: #596875;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  .wallet-account-help button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    padding: 4px 0;
+    text-decoration: underline;
+  }
   .connect-wallet {
     margin-top: 14px;
     min-height: 46px;

@@ -128,7 +128,8 @@ describe('connected screening workspace', () => {
     const sendSponsoredTransaction = vi.fn(async () => hash);
     const detect = vi.spyOn(WalletHelpers, 'detectBrowserWallet').mockResolvedValue({
       getSelectedChain: async () => chain,
-      getMostRecentlySelectedAccount: async () => buyer.address,
+      getMostRecentlySelectedAccount: async () => sponsor.address,
+      requestAccounts: async () => [sponsor.address, buyer.address],
       sendSponsoredTransaction,
     } as unknown as BrowserWallet);
     const session = {
@@ -177,7 +178,7 @@ describe('connected screening workspace', () => {
       expect(within(checkout).getByText(/0.01 CCD on Concordium Testnet/)).toBeTruthy();
       expect(sendSponsoredTransaction).not.toHaveBeenCalled();
       await user.click(screen.getByRole('button', { name: 'Approve in wallet' }));
-      await screen.findByText('Select the connected Testnet account in Concordium Wallet.');
+      await screen.findByText('Connect the signed-in Testnet account in Concordium Wallet.');
       chain = '4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796';
       await user.click(screen.getByRole('button', { name: 'Approve in wallet' }));
       await screen.findByText('The wallet transfer does not match the reviewed Testnet quote.');
@@ -185,7 +186,10 @@ describe('connected screening workspace', () => {
       sponsoredResponse = sponsoredTransaction;
       await user.click(screen.getByRole('button', { name: 'Approve in wallet' }));
       await screen.findByText('The connection closed');
-      expect(sendSponsoredTransaction).toHaveBeenCalledTimes(1);
+      expect(sendSponsoredTransaction).toHaveBeenCalledExactlyOnceWith(
+        buyer.address,
+        expect.anything(),
+      );
       expect(localStorage.getItem(storageKey)).toContain(hash);
       view.unmount();
 

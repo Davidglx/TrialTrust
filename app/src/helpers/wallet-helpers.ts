@@ -49,6 +49,14 @@ export abstract class WalletHelpers {
     const { detectConcordiumProvider } = await import('@concordium/browser-wallet-api-helpers');
     return detectConcordiumProvider(timeout);
   }
+  public static async hasConnectedAccount(
+    wallet: BrowserWallet,
+    account: string,
+  ): Promise<boolean> {
+    const selected = await wallet.getMostRecentlySelectedAccount();
+    if (selected === account) return true;
+    return Boolean(selected && (await wallet.requestAccounts()).includes(account));
+  }
   public static async copyWalletAddress(account: string): Promise<void> {
     if (!navigator.clipboard?.writeText) throw new Error('Clipboard is unavailable');
     await navigator.clipboard.writeText(account);
@@ -57,7 +65,10 @@ export abstract class WalletHelpers {
     return `${account.slice(0, 6)}…${account.slice(-4)}`;
   }
   public static readonly walletWalkthroughSteps: readonly WalletWalkthroughStep[] = [
-    { title: 'Connect wallet', description: 'Choose your account in the wallet extension.' },
+    {
+      title: 'Connect wallet',
+      description: 'Share your accounts from the extension, then choose one here.',
+    },
     {
       title: 'Sign message',
       description: 'Approve the TrialTrust sign-in request in your wallet.',
@@ -68,6 +79,7 @@ export abstract class WalletHelpers {
     idle: 'Use the Concordium Wallet extension in Chrome.',
     checking: 'Checking whether you are already signed in.',
     connecting: 'Choose your account and approve the connection in the wallet popup.',
+    choosing: 'Choose an account before approving the sign-in message.',
     signing: 'Approve the TrialTrust sign-in message in the wallet popup.',
     verifying: 'Checking your signature. Your workspace will open automatically.',
     disconnecting: 'Closing your current session.',

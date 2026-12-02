@@ -20,7 +20,9 @@ it('shows the whole flow, animates it once, and leaves the completed illustratio
   render(<WalletWalkthrough />);
   expect(screen.queryByRole('button')).toBeNull();
   expect(screen.getByRole('heading', { name: 'How sign-in works' })).toBeTruthy();
-  expect(screen.getByText('Choose your account in the wallet extension.')).toBeTruthy();
+  expect(
+    screen.getByText('Share your accounts from the extension, then choose one here.'),
+  ).toBeTruthy();
   expect(screen.getByText('Approve the TrialTrust sign-in request in your wallet.')).toBeTruthy();
   expect(screen.getByText('Your saved cases are ready to review.')).toBeTruthy();
   expect(activeStep()).toBe('Connect wallet');

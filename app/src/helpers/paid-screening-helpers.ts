@@ -72,12 +72,12 @@ export async function approvePaidScreening(
   const wallet = await WalletHelpers.detectBrowserWallet();
   if (!wallet.sendSponsoredTransaction)
     throw new Error('Update the Concordium Wallet extension to approve sponsored payments.');
-  const [chain, selected] = await Promise.all([
+  const [chain, connected] = await Promise.all([
     wallet.getSelectedChain(),
-    wallet.getMostRecentlySelectedAccount(),
+    WalletHelpers.hasConnectedAccount(wallet, account),
   ]);
-  if (chain !== testnetGenesis || selected !== account)
-    throw new Error('Select the connected Testnet account in Concordium Wallet.');
+  if (chain !== testnetGenesis || !connected)
+    throw new Error('Connect the signed-in Testnet account in Concordium Wallet.');
 
   const transaction = sdk.Transaction.signableFromJSON(
     JSON.parse(job.sponsoredTransaction ?? 'null'),

@@ -3,7 +3,7 @@ import type { WalletApi } from '@concordium/browser-wallet-api-helpers';
 import type { AccountTransactionSignature } from '@concordium/web-sdk';
 export type BrowserWallet = Pick<
   WalletApi,
-  | 'connect'
+  | 'requestAccounts'
   | 'getSelectedChain'
   | 'getMostRecentlySelectedAccount'
   | 'signMessage'
@@ -37,7 +37,14 @@ export interface WalletAuthClient {
   logout(): Promise<void>;
 }
 export type WalletStage =
-  'checking' | 'idle' | 'connecting' | 'signing' | 'verifying' | 'disconnecting' | 'connected';
+  | 'checking'
+  | 'idle'
+  | 'connecting'
+  | 'choosing'
+  | 'signing'
+  | 'verifying'
+  | 'disconnecting'
+  | 'connected';
 
 export interface WalletWalkthroughStep {
   title: string;
