@@ -19,8 +19,12 @@ def create_app(retriever: Retriever | None = None, token: str | None = None) -> 
             app.state.retriever = retriever
         else:
             dense = None
-            if os.environ.get("ML_ENABLE_DENSE", "0") == "1":
-                dense = MedCPT(Path(os.environ.get("ML_MODEL_DIRECTORY", ".cache/models")))
+            dense_setting = os.environ.get("ML_ENABLE_DENSE", "0")
+            model_directory = Path(os.environ.get("ML_MODEL_DIRECTORY", ".cache/models"))
+            if dense_setting == "1" or (
+                dense_setting == "auto" and (model_directory / "manifest.json").is_file()
+            ):
+                dense = MedCPT(model_directory)
             ranker_path = os.environ.get("ML_RANKER_PATH")
             ranker = LinearRanker(Path(ranker_path)) if ranker_path else None
             app.state.retriever = Retriever(dense, ranker)
@@ -58,8 +62,14 @@ def create_app(retriever: Retriever | None = None, token: str | None = None) -> 
 
     @app.post("/v1/rank", response_model=RankResponse, dependencies=[Depends(authorize)])
     def rank(body: RankRequest):
+        engine = app.state.retriever
+        mode = body.mode
+        if mode == "auto":
+            mode = (
+                "learned" if engine.dense is not None and engine.ranker is not None else "bm25"
+            )
         try:
-            return app.state.retriever.rank(body.query, body.documents, body.mode, body.top_k)
+            return engine.rank(body.query, body.documents, mode, body.top_k)
         except RuntimeError:
             raise HTTPException(503, "requested retrieval mode is unavailable") from None
 

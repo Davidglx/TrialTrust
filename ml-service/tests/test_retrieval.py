@@ -150,6 +150,26 @@ def test_http_auth_bounds_mode_readiness_and_response(docs):
         assert client.post("/v1/rank", json=payload, headers=headers).status_code == 422
 
 
+def test_automatic_ranking_starts_without_model_files(monkeypatch, tmp_path, docs):
+    monkeypatch.setenv("ML_ENABLE_DENSE", "auto")
+    monkeypatch.setenv("ML_MODEL_DIRECTORY", str(tmp_path))
+    monkeypatch.delenv("ML_RANKER_PATH", raising=False)
+    monkeypatch.delenv("ML_SERVICE_TOKEN", raising=False)
+    with TestClient(create_app()) as client:
+        assert client.get("/health").json()["learned_ready"] is False
+        result = client.post(
+            "/v1/rank",
+            json={
+                "query": "asthma",
+                "documents": [doc.model_dump() for doc in docs],
+                "mode": "auto",
+            },
+        )
+        assert result.status_code == 200
+        assert result.json()["mode"] == "bm25"
+        assert result.json()["ranking"][0]["id"] == "asthma"
+
+
 def test_evaluation_known_metrics_missing_judgments_and_patient_splits():
     judgments = {"a": 2, "b": 1, "c": 0}
     assert metrics(["a", "b", "c"], judgments)["ndcg_at_10"] == 1

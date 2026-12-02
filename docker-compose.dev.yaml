@@ -11,7 +11,12 @@ services:
       - ./app/index.html:/workspace/index.html:ro
       - ./app/vite.config.ts:/workspace/vite.config.ts:ro
     environment:
-      AGENT_API_TARGET: http://host.docker.internal:3100
+      AGENT_API_TARGET: http://agents:3100
     read_only: false
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:5173"]
+
+  agents:
+    environment:
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      WALLET_ALLOWED_ORIGINS: ${WALLET_ALLOWED_ORIGINS-http://127.0.0.1:5173}

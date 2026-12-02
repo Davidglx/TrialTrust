@@ -75,6 +75,31 @@ test('local retrieval validates provenance, preserves original snapshots and pag
   assert.equal(ranked.retrieval?.scope, 'supplied_candidates');
   assert.equal(result.trials[0].id, 'provided-1');
 });
+test('automatic retrieval returns the actual ranking mode', async (t) => {
+  const { environment, service, result, response } = setup();
+  environment.ML_RETRIEVAL_MODE = 'auto';
+  let mode = 'bm25';
+  t.mock.method(
+    globalThis,
+    'fetch',
+    async (_url: unknown, init?: RequestInit) => {
+      assert.equal(JSON.parse(String(init?.body)).mode, 'auto');
+      return new Response(JSON.stringify({ ...response, mode }));
+    },
+  );
+  for (const supportedMode of ['bm25', 'learned']) {
+    mode = supportedMode;
+    assert.equal(
+      (await service.rank('x', result)).retrieval?.mode,
+      supportedMode,
+    );
+  }
+  mode = 'semantic';
+  await assert.rejects(
+    () => service.rank('x', result),
+    /ranking is unavailable/,
+  );
+});
 test('disabled and empty retrieval perform no requests, and tokens remain optional on loopback', async (t) => {
   const { result, service, response, environment } = setup();
   const fetch = t.mock.method(
@@ -167,7 +192,7 @@ test('retrieval honors preflight and in-flight cancellation and never follows re
     name: 'AbortError',
   });
 });
-test('retrieval service configuration permits only a local HTTP origin', () => {
+test('retrieval service configuration permits loopback and the Compose ML origin', () => {
   for (const url of [
     'bad',
     'https://example.com',
@@ -176,6 +201,9 @@ test('retrieval service configuration permits only a local HTTP origin', () => {
     'http://localhost:3200/path',
     'http://localhost:3200/?q=x',
     'http://localhost:3200/#fragment',
+    'http://ml:3201',
+    'http://ml:3200/rank',
+    'http://user:pass@ml:3200',
   ]) {
     assert.throws(
       () => readEnvironment({ ML_SERVICE_URL: url }),
@@ -190,6 +218,10 @@ test('retrieval service configuration permits only a local HTTP origin', () => {
   assert.equal(
     readEnvironment({ ML_SERVICE_URL: 'http://[::1]:3200' }).ML_SERVICE_URL,
     'http://[::1]:3200',
+  );
+  assert.equal(
+    readEnvironment({ ML_SERVICE_URL: 'http://ml:3200' }).ML_SERVICE_URL,
+    'http://ml:3200',
   );
   assert.throws(() => readEnvironment({ ML_RETRIEVAL_MODE: 'invented' }));
 });

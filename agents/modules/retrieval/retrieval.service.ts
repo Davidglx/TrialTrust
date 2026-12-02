@@ -93,8 +93,13 @@ export class RetrievalService {
         JSON.parse(Buffer.concat(chunks).toString('utf8')),
       );
       const ids = new Set(documents.map((doc) => doc.id));
+      const requestedMode = this.environment.ML_RETRIEVAL_MODE;
+      const modeMatches =
+        requestedMode === 'auto'
+          ? data.mode === 'bm25' || data.mode === 'learned'
+          : data.mode === requestedMode;
       if (
-        data.mode !== this.environment.ML_RETRIEVAL_MODE ||
+        !modeMatches ||
         data.corpus_digest !== digest ||
         data.ranking.length !== ids.size ||
         new Set(data.ranking.map((item) => item.id)).size !== ids.size ||
