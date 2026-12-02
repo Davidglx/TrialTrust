@@ -46,12 +46,6 @@ export const ReportRoot = styled.div`
   .report-registry-summary span {
     color: #516773;
   }
-  .report-registry-summary p {
-    width: 100%;
-    color: #75818a;
-    font-size: 12px;
-    line-height: 1.7;
-  }
   .report-transactions {
     display: flex;
     flex-wrap: wrap;

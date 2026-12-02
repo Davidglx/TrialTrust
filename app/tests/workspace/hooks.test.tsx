@@ -129,7 +129,7 @@ describe('trial discovery hook', () => {
     });
     expect(result.current.nextPage).toBe('page-two');
     act(() => {
-      result.current.toggle(trial.id);
+      result.current.toggle(trial);
       result.current.setCondition('different draft');
     });
     vi.mocked(client.trials.search).mockResolvedValueOnce({
@@ -144,11 +144,11 @@ describe('trial discovery hook', () => {
       expect.any(AbortSignal),
     );
     expect(result.current.trials).toHaveLength(2);
-    expect(result.current.selected).toEqual([trial.id]);
-    for (const id of ['b', 'c', 'd', 'e', 'f']) act(() => result.current.toggle(id));
+    expect(result.current.selected.map(({ id }) => id)).toEqual([trial.id]);
+    for (const id of ['b', 'c', 'd', 'e', 'f']) act(() => result.current.toggle({ ...trial, id }));
     expect(result.current.selected).toHaveLength(5);
     expect(result.current.error).toMatch(/five/);
-    act(() => result.current.toggle(trial.id));
+    act(() => result.current.toggle(trial));
     expect(result.current.selected).toHaveLength(4);
     act(() => result.current.reset('Oncology'));
     expect(result.current.trials).toEqual([]);

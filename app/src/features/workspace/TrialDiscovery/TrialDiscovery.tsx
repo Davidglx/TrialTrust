@@ -7,6 +7,8 @@ import {
   LoaderCircle,
   ExternalLink,
   ListOrdered,
+  ChevronDown,
+  X,
 } from 'lucide-react';
 import type { RunInput } from '../../../types/api-run';
 import type { TrialSnapshot } from '../../../types/api-trial';
@@ -24,6 +26,7 @@ import {
   Row,
   PrimaryButton,
   SecondaryButton,
+  QuietButton,
   ErrorMessage,
   Tag,
   BottomBar,
@@ -57,8 +60,12 @@ export function TrialDiscovery({
   const [title, setTitle] = useState('');
   const [protocol, setProtocol] = useState('');
   const [problem, setProblem] = useState('');
+  const [showShortlist, setShowShortlist] = useState(false);
   const paymentHintId = useId();
+  const shortlistId = useId();
+  const selectedIds = new Set(discovery.selected.map((trial) => trial.id));
   const selectedCount = discovery.selected.length;
+  const shortlistOpen = selectedCount > 0 && showShortlist;
   const paymentHint = !onPaidStart
     ? registryPaymentHint
     : selectedCount
@@ -97,7 +104,10 @@ export function TrialDiscovery({
             <Search size={20} />
             <h2>Find the right trials to review</h2>
           </Row>
-          <p>Search ClinicalTrials.gov or ISRCTN, or bring a study protocol of your own.</p>
+          <p>
+            Build one shortlist across ClinicalTrials.gov and ISRCTN, or screen a protocol of your
+            own.
+          </p>
         </PanelTitle>
         <Tabs
           onKeyDown={NavigationHelpers.handleTabNavigation}
@@ -195,49 +205,88 @@ export function TrialDiscovery({
               {discovery.error && <ErrorMessage role="alert">{discovery.error}</ErrorMessage>}
               <SelectionBar $sticky={selectedCount > 0}>
                 <div>
-                  <strong>
+                  <strong aria-live="polite">
                     {selectedCount
                       ? `${selectedCount} trial${selectedCount === 1 ? '' : 's'} selected`
                       : 'Trial selection'}
                   </strong>
                   <p id={paymentHintId}>{paymentHint}</p>
                 </div>
-                {onStartSampleCase ? (
-                  <PrimaryButton
-                    aria-describedby={paymentHintId}
-                    disabled={busy || locked}
-                    onClick={onStartSampleCase}
-                  >
-                    Start a sample case
-                  </PrimaryButton>
-                ) : (
-                  <PrimaryButton
-                    disabled={
-                      (!onResumePayment && (!selectedCount || !onPaidStart)) ||
-                      paidBusy ||
-                      discovery.busy ||
-                      busy ||
-                      locked
-                    }
-                    aria-describedby={paymentHintId}
-                    onClick={
-                      onResumePayment ??
-                      (() =>
-                        onPaidStart?.({
-                          patientId: patient.id,
-                          trialIds: discovery.selected,
-                          maxTrials: selectedCount,
-                        }))
-                    }
-                  >
-                    {paidBusy && <LoaderCircle className="spin" size={15} />}
-                    {onResumePayment
-                      ? 'Continue checkout'
-                      : paidBusy
-                        ? 'Opening checkout…'
-                        : 'Run screening'}
-                  </PrimaryButton>
-                )}
+                <div className="shortlist-actions">
+                  {selectedCount > 0 && (
+                    <SecondaryButton
+                      type="button"
+                      aria-expanded={shortlistOpen}
+                      aria-controls={shortlistId}
+                      onClick={() => setShowShortlist((open) => !open)}
+                    >
+                      {shortlistOpen ? 'Hide shortlist' : 'View shortlist'}
+                      <ChevronDown size={15} aria-hidden="true" />
+                    </SecondaryButton>
+                  )}
+                  {onStartSampleCase ? (
+                    <PrimaryButton
+                      aria-describedby={paymentHintId}
+                      disabled={busy || locked}
+                      onClick={onStartSampleCase}
+                    >
+                      Start a sample case
+                    </PrimaryButton>
+                  ) : (
+                    <PrimaryButton
+                      disabled={
+                        (!onResumePayment && (!selectedCount || !onPaidStart)) ||
+                        paidBusy ||
+                        discovery.busy ||
+                        busy ||
+                        locked
+                      }
+                      aria-describedby={paymentHintId}
+                      onClick={
+                        onResumePayment ??
+                        (() =>
+                          onPaidStart?.({
+                            patientId: patient.id,
+                            trialIds: [...selectedIds],
+                            maxTrials: selectedCount,
+                          }))
+                      }
+                    >
+                      {paidBusy && <LoaderCircle className="spin" size={15} />}
+                      {onResumePayment
+                        ? 'Continue checkout'
+                        : paidBusy
+                          ? 'Opening checkout…'
+                          : 'Run screening'}
+                    </PrimaryButton>
+                  )}
+                </div>
+                <ul
+                  id={shortlistId}
+                  className="shortlist-studies"
+                  aria-label="Selected trials"
+                  hidden={!shortlistOpen}
+                >
+                  {discovery.selected.map((trial) => (
+                    <li key={trial.id}>
+                      <div>
+                        <span className="shortlist-title">{trial.title}</span>
+                        <span className="shortlist-source">
+                          {TrialHelpers.sourceLabels[trial.source]}{' '}
+                          <span aria-hidden="true">·</span> <code>{trial.id}</code>
+                        </span>
+                      </div>
+                      <QuietButton
+                        type="button"
+                        disabled={locked || busy || paidBusy}
+                        aria-label={`Remove ${trial.id} from shortlist`}
+                        onClick={() => discovery.toggle(trial)}
+                      >
+                        <X size={16} aria-hidden="true" />
+                      </QuietButton>
+                    </li>
+                  ))}
+                </ul>
               </SelectionBar>
               {discovery.trials.length > 0 ? (
                 <>
@@ -261,20 +310,18 @@ export function TrialDiscovery({
                   <div className="trial-list">
                     {discovery.trials.map((trial) => (
                       <WorkspaceReveal key={trial.id}>
-                        <TrialCard $selected={discovery.selected.includes(trial.id)}>
+                        <TrialCard $selected={selectedIds.has(trial.id)}>
                           <div className="trial-top">
                             <label>
                               <input
                                 type="checkbox"
-                                checked={discovery.selected.includes(trial.id)}
-                                onChange={() => discovery.toggle(trial.id)}
-                                disabled={locked || busy || trial.criteria.length > 80}
+                                checked={selectedIds.has(trial.id)}
+                                onChange={() => discovery.toggle(trial)}
+                                disabled={locked || busy || paidBusy || trial.criteria.length > 80}
                                 aria-label={`Select ${trial.id}`}
                               />
                               <span className="trial-id">{trial.id}</span>
-                              <span>
-                                {trial.source === 'isrctn' ? 'ISRCTN' : 'ClinicalTrials.gov'}
-                              </span>
+                              <span>{TrialHelpers.sourceLabels[trial.source]}</span>
                             </label>
                             <Tag $tone={trial.status === 'RECRUITING' ? 'success' : 'neutral'}>
                               {trial.status === 'RECRUITING'

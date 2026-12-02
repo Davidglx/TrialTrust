@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import { Check, CircleAlert, Download, FileCheck2, ShieldCheck, ExternalLink } from 'lucide-react';
 import type { FindingStatus, AgentReport, SignedReceipt } from '../../../types/api-run';
 import type { EvidenceReference } from '../../../types/api-patient';
+import { TrialHelpers } from '../../../helpers/trial-helpers';
 import { ReportHelpers } from '../../../helpers/report-helpers';
 import { EvidenceCitation } from '../EvidenceCitation/EvidenceCitation';
 import { EvidenceFlowGraph } from '../EvidenceFlowGraph/EvidenceFlowGraph';
@@ -267,22 +268,10 @@ export function EvidenceReport({
       <div className="report-registry-summary">
         <strong>Registries in this report</strong>
         <span>
-          {[
-            ...new Set(
-              report.trials.map((trial) =>
-                trial.source === 'isrctn'
-                  ? 'ISRCTN'
-                  : trial.source === 'provided'
-                    ? 'Provided protocol'
-                    : 'ClinicalTrials.gov',
-              ),
-            ),
-          ].join(' · ')}
+          {[...new Set(report.trials.map((trial) => TrialHelpers.sourceLabels[trial.source]))].join(
+            ' · ',
+          )}
         </span>
-        <p>
-          This saved report includes only the studies screened in this run. Open another registry's
-          search form to review additional studies with the same patient.
-        </p>
       </div>
       <EvidenceFlowGraph report={report} patient={patient} />
       <WorkspaceReveal>
@@ -341,6 +330,9 @@ export function EvidenceReport({
                 <div className="trial-report-head">
                   <Row>
                     <Tag>{trial?.source === 'provided' ? 'Provided protocol' : result.trialId}</Tag>
+                    {trial && trial.source !== 'provided' && (
+                      <Tag>{TrialHelpers.sourceLabels[trial.source]}</Tag>
+                    )}
                     {trial?.sourceUrl && (
                       <a href={trial.sourceUrl} target="_blank" rel="noreferrer">
                         Registry record

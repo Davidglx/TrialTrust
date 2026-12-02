@@ -143,22 +143,29 @@ describe('run history', () => {
       await pending;
     });
   });
-  it('switches registries safely and passes the selected registry through search', async () => {
+  it('keeps selections when switching registries and running another search', async () => {
     const client = fakeClient();
     const { result } = renderHook(() => useTrialDiscovery(client));
-    act(() => {
-      result.current.setCondition('Asthma');
-      result.current.setRegistry('isrctn');
+    act(() => result.current.setCondition('Asthma'));
+    await act(async () => result.current.search());
+    act(() => result.current.toggle(trial));
+    act(() => result.current.setRegistry('isrctn'));
+    expect(result.current.trials).toHaveLength(0);
+    const isrctnTrial = { ...trial, id: 'ISRCTN12345678', source: 'isrctn' as const };
+    vi.mocked(client.trials.search).mockResolvedValueOnce({
+      trials: [isrctnTrial],
+      nextPageToken: null,
     });
     await act(async () => result.current.search());
-    expect(client.trials.search).toHaveBeenCalledWith(
+    expect(client.trials.search).toHaveBeenLastCalledWith(
       expect.objectContaining({ registry: 'isrctn', condition: 'Asthma' }),
       expect.any(AbortSignal),
     );
-    act(() => result.current.toggle(trial.id));
-    expect(result.current.selected).toHaveLength(1);
-    act(() => result.current.setRegistry('clinicaltrials.gov'));
-    expect(result.current.trials).toHaveLength(0);
+    act(() => result.current.toggle(isrctnTrial));
+    expect(result.current.selected.map(({ id }) => id)).toEqual([trial.id, isrctnTrial.id]);
+    await act(async () => result.current.search());
+    expect(result.current.selected.map(({ id }) => id)).toEqual([trial.id, isrctnTrial.id]);
+    act(() => result.current.reset());
     expect(result.current.selected).toHaveLength(0);
   });
 });

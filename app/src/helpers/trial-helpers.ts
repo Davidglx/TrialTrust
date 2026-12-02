@@ -1,6 +1,12 @@
 import type { TrialSnapshot } from '../types/api-trial';
 
 export abstract class TrialHelpers {
+  static readonly sourceLabels: Record<TrialSnapshot['source'], string> = {
+    'clinicaltrials.gov': 'ClinicalTrials.gov',
+    isrctn: 'ISRCTN',
+    provided: 'Provided protocol',
+  };
+
   static searchMatches(trial: TrialSnapshot, condition: string) {
     const query = condition.trim();
     if (!query) return [];

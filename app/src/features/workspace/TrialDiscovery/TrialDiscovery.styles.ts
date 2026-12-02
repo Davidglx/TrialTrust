@@ -182,4 +182,52 @@ export const SelectionBar = styled.div<{ $sticky: boolean }>`
     margin-top: 6px;
     max-width: 430px;
   }
+  .shortlist-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .shortlist-actions [aria-expanded='true'] svg {
+    transform: rotate(180deg);
+  }
+  .shortlist-studies {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: min(280px, 35dvh);
+    overflow: auto;
+    border: 1px solid #e1e6e9;
+    border-radius: 6px;
+    background: white;
+  }
+  .shortlist-studies li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+  }
+  .shortlist-studies li + li {
+    border-top: 1px solid #e1e6e9;
+  }
+  .shortlist-title {
+    display: block;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .shortlist-source {
+    display: block;
+    margin-top: 3px;
+    font-size: 12px;
+    color: #596b78;
+  }
+  @media (max-width: 550px) {
+    position: relative;
+    top: auto;
+    gap: 12px;
+    padding: 14px;
+  }
 `;
