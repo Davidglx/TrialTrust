@@ -35,6 +35,8 @@ const environmentSchema = z.object({
     .string()
     .regex(/^(?:[1-9][0-9]{0,5}|1000000)$/)
     .default('10000'),
+  REPORT_ANCHOR_ACCOUNT: z.string().default(''),
+  REPORT_ANCHOR_KEY: z.string().default(''),
   MAX_CONCURRENT_RUNS: z.coerce.number().int().min(1).max(4).default(1),
   MAX_QUEUED_RUNS: z.coerce.number().int().min(1).max(100).default(10),
 });
@@ -101,6 +103,16 @@ export function readEnvironment(input: NodeJS.ProcessEnv = process.env) {
     } catch {
       throw new Error(
         'Paid screening requires wallet authentication and separate Testnet recipient and sponsor accounts with a valid sponsor key',
+      );
+    }
+  }
+  if (value.REPORT_ANCHOR_ACCOUNT || value.REPORT_ANCHOR_KEY) {
+    try {
+      AccountAddress.fromBase58(value.REPORT_ANCHOR_ACCOUNT);
+      if (!/^[0-9a-fA-F]{64}$/.test(value.REPORT_ANCHOR_KEY)) throw new Error();
+    } catch {
+      throw new Error(
+        'Report anchoring requires a valid Testnet publisher account and key',
       );
     }
   }

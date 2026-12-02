@@ -1,4 +1,4 @@
-import type { AgentRun, RunInput, RunEvent, RunSummary } from './api-run';
+import type { AgentRun, RunInput, RunEvent, RunSummary, SignedReceipt } from './api-run';
 import type { PatientInput, PatientRecord, PatientProvenance } from './api-patient';
 import type { TrialSearch, TrialSearchResult } from './api-trial';
 export interface AgentHealth {
@@ -9,6 +9,7 @@ export interface AgentHealth {
   registry: string;
   identity: string;
   payments: string;
+  reportAnchoring?: boolean;
 }
 export interface AgentClient {
   health(signal?: AbortSignal): Promise<AgentHealth>;
@@ -22,6 +23,8 @@ export interface AgentClient {
     create(input: RunInput, signal?: AbortSignal): Promise<AgentRun>;
     get(id: string, signal?: AbortSignal): Promise<AgentRun>;
     list(signal?: AbortSignal): Promise<RunSummary[]>;
+    getReportAnchor(id: string, signal?: AbortSignal): Promise<SignedReceipt>;
+    anchorReport(id: string, signal?: AbortSignal): Promise<SignedReceipt>;
     cancel(id: string, signal?: AbortSignal): Promise<AgentRun>;
     events(
       id: string,

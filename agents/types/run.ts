@@ -26,9 +26,22 @@ export interface SignedReceipt {
   signature: string;
   publicKey: string;
   keyId: string;
-  anchoring: 'not_anchored';
+  anchoring: 'not_anchored' | 'queued' | 'pending' | 'failed' | 'anchored';
+  anchor?: ReportAnchorProof;
   payment: ScreeningPayment | null;
 }
+export interface ReportAnchorProof {
+  network: string;
+  publisher: string;
+  transaction: string;
+}
+
+export interface ReportAnchorAttempt extends ReportAnchorProof {
+  digest: string;
+  expiresAt: number;
+  signedTransaction: string;
+}
+
 export interface ScreeningReport {
   version: '1';
   runId: string;

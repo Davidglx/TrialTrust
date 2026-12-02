@@ -31,4 +31,6 @@ export interface EvidenceReportProps {
   onFindTrials?: (registry: TrialRegistry) => void;
   registryPaymentHint?: string;
   onReviewRegistry?: () => void;
+  onAnchorReport?: (id: string, signal: AbortSignal) => Promise<void>;
+  onReadAnchor?: (id: string, signal: AbortSignal) => Promise<void>;
 }

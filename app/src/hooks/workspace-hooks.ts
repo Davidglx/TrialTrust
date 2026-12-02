@@ -186,6 +186,19 @@ export function useAgentRun(client: AgentClient) {
       }
     }
   }
+  const refreshReportAnchor = useCallback(
+    async (id: string, signal: AbortSignal) => {
+      const receipt = await client.runs.getReportAnchor(id, signal);
+      if (!signal.aborted)
+        setRun((current) => (current?.id === id ? { ...current, receipt } : current));
+    },
+    [client],
+  );
+  async function anchorReport(id: string, signal: AbortSignal) {
+    const receipt = await client.runs.anchorReport(id, signal);
+    if (!signal.aborted)
+      setRun((current) => (current?.id === id ? { ...current, receipt } : current));
+  }
   function clear() {
     mutation.current?.abort();
     mutation.current = null;
@@ -203,6 +216,8 @@ export function useAgentRun(client: AgentClient) {
     transport,
     start,
     load,
+    anchorReport,
+    refreshReportAnchor,
     cancel,
     clear,
   };

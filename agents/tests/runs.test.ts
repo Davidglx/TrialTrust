@@ -235,6 +235,17 @@ test('coordinator completes a provided protocol with signed report, ordered prog
   assert.ok(!('input' in r.runs.list()[0]));
   assert.equal(r.runs.cancel(started.id).stage, 'completed');
 });
+test('a newly signed report is saved with a durable anchor queue entry when a publisher is configured', async (t) => {
+  const r = rig(t);
+  r.environment.REPORT_ANCHOR_ACCOUNT = 'test-publisher';
+  const started = r.runs.create(run(r.patient.id).input);
+  await until(() => terminalStages.has(r.runs.get(started.id).stage));
+  const completed = r.runs.report(started.id);
+  assert.equal(completed.receipt.anchoring, 'queued');
+  assert.ok(completed.receipt.signature);
+  assert.equal(r.storage.nextReportAnchor()?.id, started.id);
+  assert.equal(r.storage.findReportAnchorAttempt(started.id), undefined);
+});
 test('coordinator accepts trial identifiers, deduplicates, and honors maxTrials', async (t) => {
   const r = rig(t);
   const input = {

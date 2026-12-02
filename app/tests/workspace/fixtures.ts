@@ -137,6 +137,8 @@ export function fakeClient(): AgentClient {
       create: vi.fn(async () => queuedRun()),
       get: vi.fn(async () => completedRun()),
       list: vi.fn(async () => []),
+      getReportAnchor: vi.fn(async () => completedRun().receipt!),
+      anchorReport: vi.fn(async () => completedRun().receipt!),
       cancel: vi.fn(async () => ({ ...queuedRun(), stage: 'cancelled' as const })),
       events: vi.fn(async (_id, _after, onEvent) => {
         onEvent(event(3, 'screening'));

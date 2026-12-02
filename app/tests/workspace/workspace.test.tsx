@@ -16,7 +16,16 @@ import { WalletHelpers } from '../../src/helpers/wallet-helpers';
 import type { BrowserWallet } from '../../src/types/wallet';
 import { AgentHelpers, AgentApiError } from '../../src/helpers/agent-helpers';
 import WorkspaceApp from '../../src/features/workspace/WorkspaceApp/WorkspaceApp';
-import { fakeClient, patient, patientId, queuedRun, runId, trial, completedRun } from './fixtures';
+import {
+  fakeClient,
+  health,
+  patient,
+  patientId,
+  queuedRun,
+  runId,
+  trial,
+  completedRun,
+} from './fixtures';
 vi.mock('../../src/helpers/agent-helpers', async (original) => {
   const actual = await original<typeof import('../../src/helpers/agent-helpers')>();
   return {
@@ -757,6 +766,58 @@ describe('connected screening workspace', () => {
     await user.click(await screen.findByRole('button', { name: `Open run ${runId.slice(0, 8)}` }));
     await screen.findByRole('heading', { name: 'Screening summary' });
     expect(window.location.search).toBe('?run=' + runId);
+  });
+  it('follows automatic report anchoring and links the finalized transaction without a click', async () => {
+    const completed = completedRun();
+    const transaction = 'f'.repeat(64);
+    vi.mocked(client.health).mockResolvedValue({ ...health, reportAnchoring: true });
+    vi.mocked(client.runs.get).mockResolvedValue({
+      ...completed,
+      receipt: { ...completed.receipt!, anchoring: 'queued' },
+    });
+    vi.mocked(client.runs.getReportAnchor)
+      .mockResolvedValueOnce({ ...completed.receipt!, anchoring: 'pending' })
+      .mockResolvedValue({
+        ...completed.receipt!,
+        anchoring: 'anchored',
+        anchor: {
+          network: 'ccd:4221332d34e1694168c2a0c0b3fd0f27',
+          publisher: 'testnet-publisher',
+          transaction,
+        },
+      });
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+    render(<WorkspaceApp />);
+    await screen.findByText('TrialTrust is preparing the anchor for Testnet.');
+    expect(screen.queryByRole('button', { name: 'Anchor saved report' })).toBeNull();
+    await screen.findByText('The transaction is awaiting Testnet finality.', {}, { timeout: 2500 });
+    const link = await screen.findByRole('link', { name: 'View report anchor' }, { timeout: 4000 });
+    expect(link.getAttribute('href')).toBe(
+      `https://ccdexplorer.io/testnet/transaction/${transaction}`,
+    );
+    expect(client.runs.anchorReport).not.toHaveBeenCalled();
+    expect(client.runs.getReportAnchor).toHaveBeenCalledTimes(2);
+    expect(client.runs.getReportAnchor).toHaveBeenCalledWith(runId, expect.any(AbortSignal));
+  }, 10000);
+  it('queues an older saved report from its recovery action', async () => {
+    const user = userEvent.setup();
+    vi.mocked(client.health).mockResolvedValue({ ...health, reportAnchoring: true });
+    vi.mocked(client.runs.anchorReport).mockResolvedValue({
+      ...completedRun().receipt!,
+      anchoring: 'queued',
+    });
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+    render(<WorkspaceApp />);
+    const button = await screen.findByRole<HTMLButtonElement>('button', {
+      name: 'Anchor saved report',
+    });
+    await waitFor(() => expect(button.disabled).toBe(false));
+    await user.click(button);
+    await screen.findByText('TrialTrust is preparing the anchor for Testnet.');
+    expect(client.runs.anchorReport).toHaveBeenCalledExactlyOnceWith(
+      runId,
+      expect.any(AbortSignal),
+    );
   });
   it('opens a saved run from recent history without starting another one', async () => {
     const user = userEvent.setup();

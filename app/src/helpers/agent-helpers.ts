@@ -1,4 +1,4 @@
-import type { RunEvent, RunStage, AgentRun, RunSummary } from '../types/api-run';
+import type { RunEvent, RunStage, AgentRun, RunSummary, SignedReceipt } from '../types/api-run';
 import type { AgentStage } from '../types/workspace';
 import type { AgentClient, AgentHealth } from '../types/agent-api';
 import type { PatientRecord } from '../types/api-patient';
@@ -244,6 +244,20 @@ export abstract class AgentHelpers {
               runs: RunSummary[];
             }>('/runs', 'GET', undefined, signal)
           ).runs,
+        getReportAnchor: (id, signal) =>
+          request<SignedReceipt>(
+            `/runs/${encodeURIComponent(id)}/report/anchor`,
+            'GET',
+            undefined,
+            signal,
+          ),
+        anchorReport: (id, signal) =>
+          request<SignedReceipt>(
+            `/runs/${encodeURIComponent(id)}/report/anchor`,
+            'POST',
+            undefined,
+            signal,
+          ),
         cancel: (id, signal) =>
           request<AgentRun>(`/runs/${encodeURIComponent(id)}/cancel`, 'POST', undefined, signal),
         events: async (id, after, onEvent, signal) => {
