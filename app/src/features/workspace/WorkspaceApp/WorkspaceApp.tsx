@@ -122,7 +122,7 @@ export default function WorkspaceApp({
     if (next === 'report' || next === 'run') rememberRun(agent.run?.id ?? null);
     setStep(next);
   }
-  async function openRun(id: string) {
+  async function openRun(id: string, fromCheckout = false) {
     if (locked && agent.run?.id !== id) return;
     resumeCheckout.current = false;
     setRestoreError('');
@@ -134,7 +134,8 @@ export default function WorkspaceApp({
       if (initialRun.current === id) rememberRun(null);
       setRunUnavailable(true);
     });
-    if (!value || controller.signal.aborted) return;
+    if (!value || controller.signal.aborted || (fromCheckout && currentStep.current !== 'checkout'))
+      return;
     rememberRun(value.id);
     setStep(value.stage === 'completed' ? 'report' : 'run');
     try {
@@ -388,7 +389,10 @@ export default function WorkspaceApp({
                   <PaidScreening
                     payment={payment}
                     locked={locked || agent.busy}
-                    onOpen={openRun}
+                    onOpen={async (id) => {
+                      if (currentStep.current === 'checkout' && (await openRun(id, true)))
+                        payment.clear();
+                    }}
                     onCancel={() => {
                       if (payment.clear()) navigate(intake.patient ? 'trials' : 'patient');
                     }}

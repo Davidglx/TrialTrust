@@ -23,19 +23,26 @@ export function PaidScreening({
   payment: ReturnType<typeof usePaidScreening>;
   onCancel: () => void;
   locked: boolean;
-  onOpen: (id: string) => Promise<boolean | undefined>;
+  onOpen: (id: string) => Promise<void>;
 }) {
   const { job, hash, error, busy, checking, expired } = payment;
   const panel = useRef<HTMLElement>(null);
   const jobId = job?.id;
+  const runId = job?.runId;
+  const disabled = busy || checking || locked;
+  const attemptedRun = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (jobId) panel.current?.focus();
   }, [jobId]);
+  useEffect(() => {
+    if (!runId || disabled || attemptedRun.current === runId) return;
+    attemptedRun.current = runId;
+    void onOpen(runId);
+  }, [runId, disabled, onOpen]);
 
   if (!job) return null;
   const offer = job.quote?.accepts[0];
   const total = offer && Number(offer.amount) / 1000000;
-  const disabled = busy || checking || locked;
   const studyCount = job.studies?.length ?? 1;
 
   return (
@@ -127,15 +134,10 @@ export function PaidScreening({
       {(error || expired || job.runId) && (
         <div className="checkout-status">
           {error && <ErrorMessage role="alert">{error}</ErrorMessage>}
-          {job.runId ? (
+          {runId ? (
             <>
-              <p role="status">Testnet payment verified. Your screening run is ready to open.</p>
-              <PrimaryButton
-                disabled={disabled}
-                onClick={async () => {
-                  if (job.runId && (await onOpen(job.runId))) payment.clear();
-                }}
-              >
+              <p role="status">Testnet payment verified.</p>
+              <PrimaryButton disabled={disabled} onClick={() => void onOpen(runId)}>
                 Open paid screening run
               </PrimaryButton>
             </>

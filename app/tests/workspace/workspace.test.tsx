@@ -209,7 +209,8 @@ describe('connected screening workspace', () => {
       view.unmount();
 
       render(<WorkspaceApp walletSession={session} />);
-      await user.click(await screen.findByRole('button', { name: 'Open paid screening run' }));
+      await screen.findByRole('heading', { name: 'Screening progress' });
+      expect(window.location.search).toBe('?run=' + runId);
       await user.click(await screen.findByRole('button', { name: 'Retry paid screening' }));
       await screen.findByText('Concordium Testnet payment');
       const transactionLink = await screen.findByRole('link', { name: 'View transaction' });
@@ -253,11 +254,45 @@ describe('connected screening workspace', () => {
         target: { value: hash.toUpperCase() },
       });
       await user.click(check);
-      expect(await screen.findByText(/Testnet payment verified/)).toBeTruthy();
+      await screen.findByRole('heading', { name: 'Screening summary' });
       expect(detect).not.toHaveBeenCalled();
-      expect(localStorage.getItem(storageKey)).toContain(hash);
+      expect(client.runs.create).not.toHaveBeenCalled();
+      await waitFor(() => expect(localStorage.getItem(storageKey)).toBeNull());
     } finally {
       detect.mockRestore();
+      localStorage.removeItem(storageKey);
+    }
+  });
+  it('keeps a verified payment available for retry if its run cannot load automatically', async () => {
+    const user = userEvent.setup();
+    const account = 'settled-payment';
+    const storageKey = `trialtrust:screening-payment:${account}`;
+    const hash = 'b'.repeat(64);
+    const saved = { id: runId, transaction: hash };
+    localStorage.setItem(storageKey, JSON.stringify(saved));
+    const api = vi.fn(async (url: string) =>
+      Response.json(
+        url.endsWith('/browser') ? { available: true } : { ...saved, status: 'settled', runId },
+      ),
+    );
+    vi.stubGlobal('fetch', api);
+    vi.mocked(client.runs.get).mockRejectedValueOnce(new AgentApiError('Run unavailable', 503));
+    try {
+      render(
+        <StrictMode>
+          <WorkspaceApp
+            walletSession={{ account, network: 'testnet', expiresAt: Date.now() + 60000 }}
+          />
+        </StrictMode>,
+      );
+      expect((await screen.findByRole('alert')).textContent).toBe('Run unavailable');
+      expect(client.runs.get).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(localStorage.getItem(storageKey)!)).toEqual(saved);
+      await user.click(screen.getByRole('button', { name: 'Open paid screening run' }));
+      await screen.findByRole('heading', { name: 'Screening summary' });
+      await waitFor(() => expect(localStorage.getItem(storageKey)).toBeNull());
+      expect(api.mock.calls.every(([url]) => !url.endsWith('/confirm'))).toBe(true);
+    } finally {
       localStorage.removeItem(storageKey);
     }
   });
