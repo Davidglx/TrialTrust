@@ -52,13 +52,85 @@ export const ReportRoot = styled.div`
     font-size: 12px;
     line-height: 1.7;
   }
-  .payment-summary a {
-    color: #36596e;
+  .report-transactions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding: 12px 16px;
+    background: #fff;
+    border: 1px solid #dde4e7;
+    border-radius: 8px;
+  }
+  .report-transactions-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .report-transactions h3 {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .report-network-mark {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: #f7f0d9;
+  }
+  .report-transaction-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .report-transaction-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    color: #566670;
+    line-height: 1.5;
+  }
+  .report-transaction-status strong {
+    color: #202629;
+    font-weight: 500;
+  }
+  .report-transaction-link {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 36px;
+    padding: 6px 11px;
+    border: 1px solid #dce4e9;
+    border-radius: 6px;
+    background: #f7f9fa;
+    color: #354d5d;
+    font-weight: 500;
+    transition:
+      background 140ms,
+      border-color 140ms,
+      color 140ms;
+  }
+  .report-transaction-link:hover {
+    background: #edf2f5;
+    border-color: #bdcdd7;
+    color: #202629;
+  }
+  .report-transaction-link:focus-visible {
+    outline-offset: 2px;
+  }
+  @media (max-width: 480px) {
+    .report-transaction-actions {
+      flex: 1 1 100%;
+      align-items: stretch;
+      flex-direction: column;
+    }
   }
   .more-studies-panel {
     display: flex;

@@ -73,8 +73,8 @@ export function AgentRunPanel({
           </span>
           <Row>
             {!terminal ? (
-              <SecondaryButton disabled={busy} onClick={onCancel}>
-                <Square size={13} className="cancel-icon" aria-hidden="true" />
+              <SecondaryButton className="cancel-run" disabled={busy} onClick={onCancel}>
+                <Square size={13} aria-hidden="true" />
                 {busy ? 'Cancelling…' : 'Cancel run'}
               </SecondaryButton>
             ) : complete ? (

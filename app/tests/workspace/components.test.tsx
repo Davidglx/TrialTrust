@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { toast } from 'react-toastify';
 import { PatientIntake } from '../../src/features/workspace/PatientIntake/PatientIntake';
 import { AgentRunPanel } from '../../src/features/workspace/AgentRunPanel/AgentRunPanel';
 import { EvidenceReport } from '../../src/features/workspace/EvidenceReport/EvidenceReport';
@@ -8,6 +9,7 @@ import { SourceDialog } from '../../src/features/workspace/SourceDialog/SourceDi
 import { WorkspaceSidebar } from '../../src/features/workspace/WorkspaceSidebar/WorkspaceSidebar';
 import { Disclosure } from '../../src/features/workspace/Disclosure/Disclosure';
 import { ReportHelpers } from '../../src/helpers/report-helpers';
+import { AppNotifications } from '../../src/components/AppNotifications/AppNotifications';
 import { completedRun, event, patient, queuedRun, runId } from './fixtures';
 vi.mock('../../src/helpers/report-helpers', async (original) => {
   const actual = await original<typeof import('../../src/helpers/report-helpers')>();
@@ -19,6 +21,7 @@ vi.mock('../../src/helpers/report-helpers', async (original) => {
     }),
   };
 });
+beforeEach(() => toast.dismiss());
 const intakeProps = () => ({
   patient: null,
   busy: false,
@@ -33,9 +36,17 @@ describe('patient intake controls', () => {
   it('validates summary input and loads synthetic cases without running agents', async () => {
     const user = userEvent.setup();
     const props = intakeProps();
-    render(<PatientIntake {...props} />);
+    render(
+      <>
+        <AppNotifications />
+        <PatientIntake {...props} />
+      </>,
+    );
     await user.click(screen.getByRole('button', { name: 'Save patient record' }));
     expect(screen.getByRole('alert').textContent).toMatch(/Add a patient summary/);
+    expect(
+      await within(screen.getByLabelText('Notifications')).findByText('Add a patient summary.'),
+    ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /Respiratory care/ }));
     expect((screen.getByLabelText('Patient summary') as HTMLTextAreaElement).value).toMatch(
       /Asthma/,
@@ -227,7 +238,12 @@ describe('report evidence and dialogs', () => {
           reject = fail;
         }),
     );
-    render(<EvidenceReport run={completedRun()} patient={patient} onNewCase={() => {}} />);
+    render(
+      <>
+        <AppNotifications />
+        <EvidenceReport run={completedRun()} patient={patient} onNewCase={() => {}} />
+      </>,
+    );
     await user.click(screen.getByRole('button', { name: 'Download PDF' }));
     await waitFor(() =>
       expect(
@@ -237,6 +253,9 @@ describe('report evidence and dialogs', () => {
     reject(new Error('render failed'));
     await screen.findByRole('alert');
     expect(screen.getByRole('alert').textContent).toContain('PDF could not be prepared');
+    const notifications = screen.getByLabelText('Notifications');
+    const notice = await within(notifications).findByText('Report download failed.');
+    expect(notice.closest('[role="status"]')).toBeTruthy();
     expect(
       (screen.getByRole('button', { name: 'Download PDF' }) as HTMLButtonElement).disabled,
     ).toBe(false);

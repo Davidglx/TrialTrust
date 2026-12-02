@@ -50,7 +50,7 @@ export function PaidScreening({
       <header className="checkout-header">
         <div className="checkout-title">
           <span className="checkout-icon">
-            {job.runId ? (
+            {runId ? (
               <ShieldCheck size={18} aria-hidden="true" />
             ) : (
               <Wallet size={18} aria-hidden="true" />
@@ -90,14 +90,18 @@ export function PaidScreening({
           <section className="checkout-summary" aria-label="Payment summary">
             <div>
               <h3>Total due</h3>
-              <p className="checkout-total">
-                {total} <span>CCD</span>
+              <p className="checkout-total checkout-amount">
+                {total}
+                <img src="/concordium-mark.svg" alt="CCD" title="CCD" width="18" height="18" />
               </p>
             </div>
             <dl className="checkout-breakdown">
               <div>
                 <dt>Screening fee</dt>
-                <dd>{total} CCD</dd>
+                <dd className="checkout-amount">
+                  {total}
+                  <img src="/concordium-mark.svg" alt="CCD" title="CCD" width="12" height="12" />
+                </dd>
               </div>
               <div>
                 <dt>Network fee</dt>

@@ -125,6 +125,34 @@ export const TrialCard = styled.article<{ $selected: boolean }>`
   a:hover {
     text-decoration: underline;
   }
+  .search-matches {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 14px;
+    padding: 10px 12px;
+    border-left: 2px solid #9babb5;
+    background: #edf1f3;
+    color: #394751;
+    h4 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    blockquote {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+    span {
+      display: block;
+      font-weight: 600;
+    }
+    mark {
+      background: #f8e9a8;
+      color: inherit;
+    }
+  }
   .criterion-count {
     color: #6a757d;
     font-size: 12px;

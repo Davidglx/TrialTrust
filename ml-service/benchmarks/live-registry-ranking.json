@@ -1,0 +1,552 @@
+{
+  "capturedAt": "2026-12-02T14:00:20.137Z",
+  "captureSha256": "d4eddc8e4f4c6bd6f682f5eb1777bb95a376404511bde3ecdb11c8ddfb0c2546",
+  "metric": "nDCG@5",
+  "meanNdcgAt5": {
+    "registry": 0.9587745972084386,
+    "bm25": 0.9935176194548712,
+    "learned": 0.8800603994708851
+  },
+  "searches": [
+    {
+      "query": {
+        "condition": "asthma",
+        "registry": "clinicaltrials.gov",
+        "pageSize": 5
+      },
+      "corpusDigest": "6652a8c853d304747f4bf82309f670af1b23e9492faa75bbff07bab55ec4fea5",
+      "modelRevisions": {
+        "ncbi/MedCPT-Query-Encoder": "d83a36cc6b8e3a5c5e9d9d6ba156808c1643dcbc",
+        "ncbi/MedCPT-Article-Encoder": "d05a736da4bb84ee4057b7f7999485be6ed85465",
+        "trialtrust/linear-ranker": "977c779bcbd0a53078589ed5d3f23495c960cbab3a3cd6f35612db8cccf6bb29"
+      },
+      "candidates": [
+        {
+          "id": "NCT06314477",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT06314477",
+          "digest": "27a6cc3a28e50f015328f1e19762708739329896fd2b4672e1de36b004b89553"
+        },
+        {
+          "id": "NCT07851623",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT07851623",
+          "digest": "ff1b1a211403b082bbec90cb7dae2d1caf39370664a08f20e92a21d374bea775"
+        },
+        {
+          "id": "NCT06862206",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT06862206",
+          "digest": "2266451a919ebad74251853da7ffdeaca50f5e1ba1c33f4e5babb95de480c81e"
+        },
+        {
+          "id": "NCT07914010",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT07914010",
+          "digest": "104c6485746f3fdbc05e7834391e5c7f014456112eaadbc65bc86408e3c62838"
+        },
+        {
+          "id": "NCT06766136",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT06766136",
+          "digest": "d5b7f8e1273133e68b96b58594e24dfb960eba40822252998991d9ebe476a7ec"
+        }
+      ],
+      "judgments": {
+        "NCT06314477": {
+          "grade": 2,
+          "reason": "Severe uncontrolled asthma is required alongside sleep apnea."
+        },
+        "NCT07851623": {
+          "grade": 1,
+          "reason": "Asthma defines one study cohort. The other cohort enrolls healthy volunteers."
+        },
+        "NCT06862206": {
+          "grade": 2,
+          "reason": "The study specifically examines severe eosinophilic asthma."
+        },
+        "NCT07914010": {
+          "grade": 1,
+          "reason": "The household study accepts either asthma or COPD."
+        },
+        "NCT06766136": {
+          "grade": 2,
+          "reason": "The education study requires a prior asthma diagnosis."
+        }
+      },
+      "ordering": {
+        "registry": [
+          "NCT06314477",
+          "NCT07851623",
+          "NCT06862206",
+          "NCT07914010",
+          "NCT06766136"
+        ],
+        "bm25": [
+          "NCT06314477",
+          "NCT06766136",
+          "NCT06862206",
+          "NCT07851623",
+          "NCT07914010"
+        ],
+        "learned": [
+          "NCT07914010",
+          "NCT06862206",
+          "NCT07851623",
+          "NCT06766136",
+          "NCT06314477"
+        ]
+      },
+      "ndcgAt5": {
+        "registry": 0.9322978750325865,
+        "bm25": 1,
+        "learned": 0.8106961231285943
+      }
+    },
+    {
+      "query": {
+        "condition": "asthma",
+        "registry": "isrctn",
+        "pageSize": 5
+      },
+      "corpusDigest": "87593d6c78ea4eba35b5de647f3fb1b4c01607005ca9118b3dc775e1d68031ef",
+      "modelRevisions": {
+        "ncbi/MedCPT-Query-Encoder": "d83a36cc6b8e3a5c5e9d9d6ba156808c1643dcbc",
+        "ncbi/MedCPT-Article-Encoder": "d05a736da4bb84ee4057b7f7999485be6ed85465",
+        "trialtrust/linear-ranker": "977c779bcbd0a53078589ed5d3f23495c960cbab3a3cd6f35612db8cccf6bb29"
+      },
+      "candidates": [
+        {
+          "id": "ISRCTN12645476",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN12645476",
+          "digest": "81f7e2c253f6151cd16e4e1867d4fb83c656d412636e4b119d81841bbca82ee3"
+        },
+        {
+          "id": "ISRCTN91904759",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN91904759",
+          "digest": "1164d80bab9ee63ceab8a8137264c5e77f4b5dd0fa52ff327934b8d15e2b6f3b"
+        },
+        {
+          "id": "ISRCTN67658695",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN67658695",
+          "digest": "8fd75c4f3aa909ed890f624bcbbce43fc3cee27f2ddb54b1b09df482590ba2f9"
+        },
+        {
+          "id": "ISRCTN18205231",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN18205231",
+          "digest": "728ae8132891261c5f39324a14fe3113cd8401753ae163903a81050ceab404dc"
+        },
+        {
+          "id": "ISRCTN63607895",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN63607895",
+          "digest": "223697addc900ec68bc41714b162becbe4df47c0efafcd54ba9c8462263cd1a7"
+        }
+      ],
+      "judgments": {
+        "ISRCTN12645476": {
+          "grade": 2,
+          "reason": "The study focuses on asthma symptoms around menstruation."
+        },
+        "ISRCTN91904759": {
+          "grade": 2,
+          "reason": "An asthma diagnosis and obesity define the study population."
+        },
+        "ISRCTN67658695": {
+          "grade": 2,
+          "reason": "The main aim is to improve asthma diagnosis in primary care."
+        },
+        "ISRCTN18205231": {
+          "grade": 2,
+          "reason": "The research focuses on a particular inflammatory asthma subtype."
+        },
+        "ISRCTN63607895": {
+          "grade": 1,
+          "reason": "Asthma is one of several disease groups in the sample collection protocol."
+        }
+      },
+      "ordering": {
+        "registry": [
+          "ISRCTN12645476",
+          "ISRCTN91904759",
+          "ISRCTN67658695",
+          "ISRCTN18205231",
+          "ISRCTN63607895"
+        ],
+        "bm25": [
+          "ISRCTN67658695",
+          "ISRCTN12645476",
+          "ISRCTN18205231",
+          "ISRCTN63607895",
+          "ISRCTN91904759"
+        ],
+        "learned": [
+          "ISRCTN91904759",
+          "ISRCTN63607895",
+          "ISRCTN18205231",
+          "ISRCTN12645476",
+          "ISRCTN67658695"
+        ]
+      },
+      "ndcgAt5": {
+        "registry": 1,
+        "bm25": 0.989141344633751,
+        "learned": 0.9395225786842205
+      }
+    },
+    {
+      "query": {
+        "condition": "type 2 diabetes",
+        "registry": "clinicaltrials.gov",
+        "pageSize": 5
+      },
+      "corpusDigest": "97783fbcdb7ae6d158f5e5e206516fa9fbb6837d43ed43346b99c6ead3d65e20",
+      "modelRevisions": {
+        "ncbi/MedCPT-Query-Encoder": "d83a36cc6b8e3a5c5e9d9d6ba156808c1643dcbc",
+        "ncbi/MedCPT-Article-Encoder": "d05a736da4bb84ee4057b7f7999485be6ed85465",
+        "trialtrust/linear-ranker": "977c779bcbd0a53078589ed5d3f23495c960cbab3a3cd6f35612db8cccf6bb29"
+      },
+      "candidates": [
+        {
+          "id": "NCT06880783",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT06880783",
+          "digest": "ce83d0259cf1bfa0a6612b7f49806d56a3b669f9b4d5b26cf609e3a8dfbce538"
+        },
+        {
+          "id": "NCT07910968",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT07910968",
+          "digest": "f4be86a4e6ee5f9bc599bdb2ed7bbf59eb0a6e41e56d3a861afb71cf07437657"
+        },
+        {
+          "id": "NCT07728591",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT07728591",
+          "digest": "ebbf0ebef0838a0452ea6195249632db46215078bf64133255bada6e413fc7b3"
+        },
+        {
+          "id": "NCT07726589",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT07726589",
+          "digest": "cc1c40498d99ee787b5dd194d539e7fff3c74e57f8ca650eaba703a45408a199"
+        },
+        {
+          "id": "NCT07946666",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT07946666",
+          "digest": "02b900d89efc4dc1f9aa7117a66537f4cf1a66649863139a7686c7552ac287f0"
+        }
+      ],
+      "judgments": {
+        "NCT06880783": {
+          "grade": 2,
+          "reason": "Type 2 diabetes is required for the intervention study."
+        },
+        "NCT07910968": {
+          "grade": 1,
+          "reason": "Type 2 diabetes is one of several qualifying cardiometabolic conditions."
+        },
+        "NCT07728591": {
+          "grade": 2,
+          "reason": "Early detection of type 2 diabetes is the study objective."
+        },
+        "NCT07726589": {
+          "grade": 2,
+          "reason": "The study requires type 2 diabetes with diabetic kidney disease."
+        },
+        "NCT07946666": {
+          "grade": 0,
+          "reason": "The study targets digestive symptoms during weight-loss treatment. A diabetes diagnosis is incidental."
+        }
+      },
+      "ordering": {
+        "registry": [
+          "NCT06880783",
+          "NCT07910968",
+          "NCT07728591",
+          "NCT07726589",
+          "NCT07946666"
+        ],
+        "bm25": [
+          "NCT07726589",
+          "NCT07728591",
+          "NCT06880783",
+          "NCT07910968",
+          "NCT07946666"
+        ],
+        "learned": [
+          "NCT07946666",
+          "NCT07728591",
+          "NCT07910968",
+          "NCT07726589",
+          "NCT06880783"
+        ]
+      },
+      "ndcgAt5": {
+        "registry": 0.9413045508496032,
+        "bm25": 1,
+        "learned": 0.7101050236518941
+      }
+    },
+    {
+      "query": {
+        "condition": "type 2 diabetes",
+        "registry": "isrctn",
+        "pageSize": 5
+      },
+      "corpusDigest": "ad8f67fa4f190e91b55564ff9ad87c55a7bae83f2406e68742dd9366e59001f9",
+      "modelRevisions": {
+        "ncbi/MedCPT-Query-Encoder": "d83a36cc6b8e3a5c5e9d9d6ba156808c1643dcbc",
+        "ncbi/MedCPT-Article-Encoder": "d05a736da4bb84ee4057b7f7999485be6ed85465",
+        "trialtrust/linear-ranker": "977c779bcbd0a53078589ed5d3f23495c960cbab3a3cd6f35612db8cccf6bb29"
+      },
+      "candidates": [
+        {
+          "id": "ISRCTN10972275",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN10972275",
+          "digest": "2768033ca67ebcf58325388f48ea4be8f5039e7638b49f0d009dee1615813f91"
+        },
+        {
+          "id": "ISRCTN16903404",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN16903404",
+          "digest": "cd3ae769a00384682673da9e1e33c2e05875aeacddce98ddf1565c0f92931554"
+        },
+        {
+          "id": "ISRCTN14907666",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN14907666",
+          "digest": "52059582a1171d7bb4e0953d90d2a04bc2b9ae24579ff0f69a162efdb1e94bf4"
+        },
+        {
+          "id": "ISRCTN81729823",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN81729823",
+          "digest": "c2d286e6d2dbeeaf0bdd461db02fec4d587d81847ba3c705c8ce88a303bd03f3"
+        },
+        {
+          "id": "ISRCTN12336055",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN12336055",
+          "digest": "75bb88741c0bbf31aae37d9c415f713afeccd0b5c63de365c5cc4a2fab33a17f"
+        }
+      ],
+      "judgments": {
+        "ISRCTN10972275": {
+          "grade": 2,
+          "reason": "Confirmed type 2 diabetes is required for this sleep intervention study."
+        },
+        "ISRCTN16903404": {
+          "grade": 1,
+          "reason": "The physical-function study includes separate cohorts with and without diabetes."
+        },
+        "ISRCTN14907666": {
+          "grade": 2,
+          "reason": "The study requires a type 2 diabetes diagnosis."
+        },
+        "ISRCTN81729823": {
+          "grade": 2,
+          "reason": "The study tests metabolic outcomes in people diagnosed with type 2 diabetes."
+        },
+        "ISRCTN12336055": {
+          "grade": 2,
+          "reason": "The study focuses on glucose monitoring for people with type 2 diabetes who use insulin."
+        }
+      },
+      "ordering": {
+        "registry": [
+          "ISRCTN10972275",
+          "ISRCTN16903404",
+          "ISRCTN14907666",
+          "ISRCTN81729823",
+          "ISRCTN12336055"
+        ],
+        "bm25": [
+          "ISRCTN10972275",
+          "ISRCTN14907666",
+          "ISRCTN16903404",
+          "ISRCTN81729823",
+          "ISRCTN12336055"
+        ],
+        "learned": [
+          "ISRCTN12336055",
+          "ISRCTN81729823",
+          "ISRCTN16903404",
+          "ISRCTN14907666",
+          "ISRCTN10972275"
+        ]
+      },
+      "ndcgAt5": {
+        "registry": 0.9395225786842205,
+        "bm25": 0.9719643720954755,
+        "learned": 0.9719643720954755
+      }
+    },
+    {
+      "query": {
+        "condition": "knee osteoarthritis",
+        "registry": "clinicaltrials.gov",
+        "pageSize": 5
+      },
+      "corpusDigest": "7bdbb1f5b8f29c9d5f71723f19238d98cae9bb79731fef863dc19a965cea582b",
+      "modelRevisions": {
+        "ncbi/MedCPT-Query-Encoder": "d83a36cc6b8e3a5c5e9d9d6ba156808c1643dcbc",
+        "ncbi/MedCPT-Article-Encoder": "d05a736da4bb84ee4057b7f7999485be6ed85465",
+        "trialtrust/linear-ranker": "977c779bcbd0a53078589ed5d3f23495c960cbab3a3cd6f35612db8cccf6bb29"
+      },
+      "candidates": [
+        {
+          "id": "NCT06267482",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT06267482",
+          "digest": "be64d2d3644e41ded718535eacc8c3966a59a61408397b35f2adf9433ed37265"
+        },
+        {
+          "id": "NCT05980442",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT05980442",
+          "digest": "3cbca8b0602fb0fe4288e24c9055acd106d2559b7bc1300f8b606a2013c3e8cf"
+        },
+        {
+          "id": "NCT07868770",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT07868770",
+          "digest": "26c3b5e93d4b2aa4490b4541c63e998e0823df7fdc54a271c02448c330caba24"
+        },
+        {
+          "id": "NCT07286669",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT07286669",
+          "digest": "9a2123422feefadd61125ccebb886483366e179dc76360893dccb92435acbbc8"
+        },
+        {
+          "id": "NCT07537153",
+          "sourceUrl": "https://clinicaltrials.gov/study/NCT07537153",
+          "digest": "845b58bd2c32d363cd5338b71a119a1f92b56aa3e082de20227807e6d95bf055"
+        }
+      ],
+      "judgments": {
+        "NCT06267482": {
+          "grade": 2,
+          "reason": "The study requires symptomatic knee osteoarthritis before knee replacement."
+        },
+        "NCT05980442": {
+          "grade": 1,
+          "reason": "The knee replacement comparison accepts several joint diagnoses."
+        },
+        "NCT07868770": {
+          "grade": 2,
+          "reason": "The study specifically requires primary knee osteoarthritis."
+        },
+        "NCT07286669": {
+          "grade": 2,
+          "reason": "The exercise comparison focuses on people with knee osteoarthritis."
+        },
+        "NCT07537153": {
+          "grade": 2,
+          "reason": "The intervention study specifically requires knee osteoarthritis."
+        }
+      },
+      "ordering": {
+        "registry": [
+          "NCT06267482",
+          "NCT05980442",
+          "NCT07868770",
+          "NCT07286669",
+          "NCT07537153"
+        ],
+        "bm25": [
+          "NCT07868770",
+          "NCT07286669",
+          "NCT07537153",
+          "NCT06267482",
+          "NCT05980442"
+        ],
+        "learned": [
+          "NCT05980442",
+          "NCT06267482",
+          "NCT07537153",
+          "NCT07868770",
+          "NCT07286669"
+        ]
+      },
+      "ndcgAt5": {
+        "registry": 0.9395225786842205,
+        "bm25": 1,
+        "learned": 0.8480742992651265
+      }
+    },
+    {
+      "query": {
+        "condition": "knee osteoarthritis",
+        "registry": "isrctn",
+        "pageSize": 5
+      },
+      "corpusDigest": "5ba88e5081cf210d09a8a8026ae3e3db987d07b0573bcc7c9ce3c85f7568c2fd",
+      "modelRevisions": {
+        "ncbi/MedCPT-Query-Encoder": "d83a36cc6b8e3a5c5e9d9d6ba156808c1643dcbc",
+        "ncbi/MedCPT-Article-Encoder": "d05a736da4bb84ee4057b7f7999485be6ed85465",
+        "trialtrust/linear-ranker": "977c779bcbd0a53078589ed5d3f23495c960cbab3a3cd6f35612db8cccf6bb29"
+      },
+      "candidates": [
+        {
+          "id": "ISRCTN62521666",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN62521666",
+          "digest": "b14f1b7bc5ed381922fdbbd41758cd9fd03d6c02ea1ed736109164fefabb93b4"
+        },
+        {
+          "id": "ISRCTN10410133",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN10410133",
+          "digest": "bc9a10d178c8926c6adb67ea636d69ee67852d7933c1fe38df5f7fc00bf25b74"
+        },
+        {
+          "id": "ISRCTN17829217",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN17829217",
+          "digest": "991d9849f7e2e287d27242d4ce2a2effc137889a6d7ab8d9fe7e0b83fc1429ac"
+        },
+        {
+          "id": "ISRCTN14016973",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN14016973",
+          "digest": "d35c539b3322909da7254a13562a6ebb1c893b23e656ae01f8a74f802233ac4f"
+        },
+        {
+          "id": "ISRCTN50216144",
+          "sourceUrl": "https://www.isrctn.com/ISRCTN50216144",
+          "digest": "e6c654136f461d9142e1c58cb5bbd31550ee65a3dcece920ab0390add303832e"
+        }
+      ],
+      "judgments": {
+        "ISRCTN62521666": {
+          "grade": 2,
+          "reason": "The surgical comparison requires advanced primary knee osteoarthritis."
+        },
+        "ISRCTN10410133": {
+          "grade": 2,
+          "reason": "The pain study requires primary knee osteoarthritis before surgery."
+        },
+        "ISRCTN17829217": {
+          "grade": 2,
+          "reason": "The intervention is designed for people with knee osteoarthritis."
+        },
+        "ISRCTN14016973": {
+          "grade": 2,
+          "reason": "The self-management study recruits people referred for knee osteoarthritis care."
+        },
+        "ISRCTN50216144": {
+          "grade": 2,
+          "reason": "The intervention study requires diagnosed painful knee osteoarthritis."
+        }
+      },
+      "ordering": {
+        "registry": [
+          "ISRCTN62521666",
+          "ISRCTN10410133",
+          "ISRCTN17829217",
+          "ISRCTN14016973",
+          "ISRCTN50216144"
+        ],
+        "bm25": [
+          "ISRCTN62521666",
+          "ISRCTN14016973",
+          "ISRCTN17829217",
+          "ISRCTN50216144",
+          "ISRCTN10410133"
+        ],
+        "learned": [
+          "ISRCTN50216144",
+          "ISRCTN10410133",
+          "ISRCTN17829217",
+          "ISRCTN14016973",
+          "ISRCTN62521666"
+        ]
+      },
+      "ndcgAt5": {
+        "registry": 1,
+        "bm25": 1,
+        "learned": 1
+      }
+    }
+  ]
+}

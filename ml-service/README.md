@@ -81,6 +81,38 @@ The JSON includes per-case held-out metrics, both recall thresholds, sample coun
 
 Attribution: Qiao Jin et al., *Matching Patients to Clinical Trials with Large Language Models*; Bevan Koopman and Guido Zuccon, *A Test Collection for Matching Patients to Clinical Trials* ([original collection](https://data.csiro.au/collection/csiro:17152)); [MedCPT model documentation](https://huggingface.co/ncbi/MedCPT-Query-Encoder). The importer retains the TrialGPT public-domain notice; follow the original datasets' terms for further use. This implementation is not an execution of the full TrialGPT matching pipeline.
 
+## Live registry pilot
+
+On 2 December 2026, the backend’s registry search returned the first five recruiting or not-yet-recruiting candidates for asthma, type 2 diabetes, and knee osteoarthritis from ClinicalTrials.gov and ISRCTN. Each of the 30 candidates was assigned a topical relevance grade before reranking. Grade 2 means the condition defined the study aim or population. Grade 1 means it was one of several cohorts or qualifying conditions. Grade 0 means the condition was incidental to the study.
+
+| Registry | Pages | Registry order | BM25 | Learned |
+| --- | ---: | ---: | ---: | ---: |
+| ClinicalTrials.gov | 3 | 0.938 | 1.000 | 0.790 |
+| ISRCTN | 3 | 0.980 | 0.987 | 0.970 |
+| Overall | 6 | 0.959 | 0.994 | 0.880 |
+
+Scores are mean nDCG@5 on the same five candidates per page. Higher values place directly relevant candidates nearer the top. This exploratory pilot, graded by one AI reviewer, used three broad queries and mostly relevant results. It measures ordering within the pages found by the registries. See [the results and judgments](benchmarks/live-registry-ranking.json).
+
+From the repository root, build the backend and capture the first page of each search from both registries. Keep the capture in the ignored benchmark data directory.
+
+```sh
+npm run build --prefix agents
+mkdir -p ml-service/benchmark-data
+node agents/dist/scripts/registry-benchmark.js capture \
+  asthma 'type 2 diabetes' 'knee osteoarthritis' \
+  > ml-service/benchmark-data/live-registry-capture.json
+```
+
+Review the captured candidates using the rubric above. Create a JSON file with `captureSha256` and `searches` in capture order. Each row contains the original `query` and a `judgments` object keyed by trial ID with a numeric `grade` and a short `reason`. The checked-in results use the same structure and can be supplied as the review file for the original capture. A new capture needs its own review because live study records and ordering can change.
+
+With the learned ranker running, compare both methods against the original order through the workspace's ranking adapter. The runner uses `ML_SERVICE_URL` and `ML_SERVICE_TOKEN` from the shell when set. It checks the capture hash and exact candidate coverage.
+
+```sh
+node agents/dist/scripts/registry-benchmark.js evaluate \
+  ml-service/benchmark-data/live-registry-capture.json \
+  ml-service/benchmark-data/live-registry-reviews.json
+```
+
 ## Verification
 
 ```sh
