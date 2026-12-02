@@ -86,13 +86,14 @@ export function usePaidScreening(account?: string) {
     }
   }
 
-  async function quote(input: RunInput) {
+  async function quote(input: RunInput, onCreated: () => void) {
     if (!available || job || (!input.trialIds?.length && input.trials?.length !== 1)) return;
     await act(async (signal) => {
       const quoted = await paidScreeningApi.quote(input);
       signal.throwIfAborted();
       save(quoted.id);
       setJob(quoted);
+      onCreated();
     });
   }
 
@@ -178,6 +179,7 @@ export function usePaidScreening(account?: string) {
     setHash('');
     setError('');
     setSubmitted(false);
+    return true;
   }
 
   return {

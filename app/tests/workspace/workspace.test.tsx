@@ -187,7 +187,10 @@ describe('connected screening workspace', () => {
       ).toBeTruthy();
       expect(document.activeElement).toBe(checkout);
       expect(within(checkout).getByText(new RegExp(trial.id))).toBeTruthy();
-      expect(within(checkout).getByText(/0.01 CCD on Concordium Testnet/)).toBeTruthy();
+      const total = within(checkout).getByRole('region', { name: 'Payment summary' });
+      expect(within(total).getByRole('heading', { name: 'Total due' })).toBeTruthy();
+      expect(within(total).getAllByText('0.01 CCD').length).toBeGreaterThan(0);
+      expect(within(total).getByText('Covered by sponsor')).toBeTruthy();
       expect(sendSponsoredTransaction).not.toHaveBeenCalled();
       await user.click(screen.getByRole('button', { name: 'Pay in wallet' }));
       await screen.findByText('Connect the signed-in Testnet account in Concordium Wallet.');
@@ -255,6 +258,55 @@ describe('connected screening workspace', () => {
       expect(localStorage.getItem(storageKey)).toContain(hash);
     } finally {
       detect.mockRestore();
+      localStorage.removeItem(storageKey);
+    }
+  });
+  it('keeps a new checkout separate from a completed report and restores the report URL when returning', async () => {
+    const user = userEvent.setup();
+    const account = 'returning-buyer';
+    const storageKey = `trialtrust:screening-payment:${account}`;
+    const newJob = '20fa28de-ea4b-4453-918c-3a31fb6cea37';
+    window.history.replaceState(null, '', '/workspace?run=' + runId);
+    localStorage.setItem(storageKey, JSON.stringify({ id: newJob }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url.endsWith('/browser')) return Response.json({ available: true });
+        expect(url).toContain(newJob);
+        return Response.json({
+          id: newJob,
+          status: 'quoted',
+          expiresAt: Date.now() + 60000,
+          studies: [{ id: 'NCT00000099', title: 'New screening study' }],
+          quote: { accepts: [{ amount: '10000', payTo: 'synthetic-recipient-account' }] },
+        });
+      }),
+    );
+    try {
+      render(
+        <WorkspaceApp
+          walletSession={{ account, network: 'testnet', expiresAt: Date.now() + 60000 }}
+        />,
+      );
+      await screen.findByRole('heading', { name: 'Screening summary' });
+      const checkoutTab = await screen.findByRole('button', { name: 'Checkout' });
+      expect(screen.queryByRole('region', { name: 'Paid screening' })).toBeNull();
+      expect(window.location.search).toContain(runId);
+      await user.click(checkoutTab);
+      await screen.findByText('New screening study');
+      expect(window.location.search).toBe('');
+      expect(screen.queryByRole('heading', { name: 'Screening summary' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Evidence report' }));
+      await screen.findByRole('heading', { name: 'Screening summary' });
+      expect(screen.queryByRole('button', { name: 'Pay in wallet' })).toBeNull();
+      expect(window.location.search).toContain(runId);
+      expect(localStorage.getItem(storageKey)).toContain(newJob);
+      await user.click(screen.getByRole('button', { name: 'Checkout' }));
+      await user.click(await screen.findByRole('button', { name: 'Cancel quote' }));
+      await screen.findByRole('heading', { name: 'Find the right trials to review' });
+      expect(screen.queryByRole('button', { name: 'Checkout' })).toBeNull();
+      expect(localStorage.getItem(storageKey)).toBeNull();
+    } finally {
       localStorage.removeItem(storageKey);
     }
   });
