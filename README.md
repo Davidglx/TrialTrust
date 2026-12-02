@@ -15,15 +15,19 @@ The landing page includes an interactive, browser-only example of an agent run. 
 
 ## Docker
 
-Run the production landing page at http://localhost:4180.
+Run the app and its NestJS backend together, then open [the workspace](http://localhost:4180/workspace).
 
 ```sh
 docker compose up --build -d
 ```
 
-Set `APP_PORT` to use another production port.
+Set `APP_PORT` to change the app port. Compose starts the backend on the private Docker network and routes `/api` through the app. It stores cases and reports in the `agents-data` volume, which survives `docker compose down`. Cases created with a host-run backend stay in its local `agents/data` directory.
 
-Run Vite with live source updates at http://localhost:5173. Switch between development and production by stopping the previous stack first.
+Compose optionally loads `agents/.env` for backend settings. Copy `agents/.env.example` to get started and set `ANTHROPIC_API_KEY` to run screenings. Set `API_ACCESS_TOKEN` there if a script needs persistent administrative access. When it is blank, the container generates a private token at startup and browser users still sign in with their wallets. To override the browser origins in Compose, set `CORS_ORIGIN` and `WALLET_ALLOWED_ORIGINS` in the project-root `.env` or the shell. The default origins follow the app port.
+
+To enable Testnet payments and specialist verification, configure the corresponding settings in `agents/.env`. If the checked-in Agent Card matches the published bytes, set `SPECIALIST_CIS8004_CARD=/app/agent-card.json` to use the read-only copy mounted by Compose.
+
+Run Vite with live frontend updates at http://localhost:5173. The override uses the same backend and data volume. Stop the current stack before switching.
 
 ```sh
 docker compose down
@@ -69,13 +73,13 @@ npm ci
 npm run dev
 ```
 
-For a persistent local preview, run `npm run local:start --prefix agents` from the repository root and `docker compose up -d app`. The local command builds the backend, starts it independently of the terminal or chat session, and waits for its health endpoint before reporting success. Running it again reuses an already healthy backend. Logs are stored in the ignored `agents/data/backend.log`; use `npm run dev` instead while actively editing backend code. Background startup is local-only and does not install a login service, so rerun it after restarting your computer.
+For a persistent local preview, run `npm run local:start --prefix agents` from the repository root alongside `npm run dev --prefix app`. The local command builds the backend, starts it independently of the terminal or chat session, and waits for its health endpoint before reporting success. Running it again reuses an already healthy backend. Logs are stored in the ignored `agents/data/backend.log`; use `npm run dev` instead while actively editing backend code. Background startup is local-only and does not install a login service, so rerun it after restarting your computer.
 
 The backend listens on loopback port 3100. Configure the server-only `.env` using `agents/.env.example`. `npm test` runs the isolated backend suite with coverage gates. `agents/main.ts` is the backend entry point. Shared Nest setup lives in `agents/config/application.ts`, and standalone commands live in `agents/scripts`. See [agents/README.md](agents/README.md) for endpoints, configuration, and implementation boundaries.
 
 ## Screening application
 
-Open [the workspace](http://localhost:4180/workspace) alongside the website. Start the agent backend on port 3100, then run the frontend with `cd app` and `npm run dev` for a local Vite preview at `http://127.0.0.1:5173/workspace`, or rebuild the existing Docker app for port 4180. Vite proxies `/api` to `http://127.0.0.1:3100`; Docker proxies it through `host.docker.internal`. `AGENT_API_TARGET` overrides the development proxy target. The Docker host target assumes the local backend is reachable from Docker Desktop.
+Open [the Docker workspace](http://localhost:4180/workspace) after starting Compose. For the host-based development commands, open [the Vite workspace](http://127.0.0.1:5173/workspace). Host-based Vite proxies `/api` to `http://127.0.0.1:3100` by default. Set `AGENT_API_TARGET` to override that proxy target.
 
 The workspace accepts summaries, text PDFs, and JSON, searches real trial records, screens selected studies or provided protocols, displays resumable agent progress, and opens source citations in reports with local integrity verification. Evidence uses stable numbered references, verbatim quotations, and a source drawer that highlights the cited passage. A source-to-report flow diagram connects patient passages, trial criteria, and unique cited sources to the actual finding count. Connector entrances respect reduced motion, and original sources that are not loaded are marked explicitly. A compact evidence summary uses restrained status controls and count-up totals. Hover or keyboard focus opens an anchored tooltip with exact counts and percentages; selecting a segment filters the report. A stacked trial graph uses a shared count axis and registry identifiers to compare study evidence. All graphs use actual findings, rather than an eligibility score. A connected workflow graph follows real agent stages, with active-stage motion that stops when a run ends. React Select provides the keyboard-accessible trial limit. Section entrances and page transitions respect reduced-motion preferences. A run link restores its saved report and patient sources. Patient drafts remain in memory; only the run ID is put in the URL. Credentials and service configuration stay outside the patient workflow. The workspace requires Concordium Testnet wallet sign-in by default. The browser signs a single-use, origin-bound message; the backend verifies it against finalized on-chain account keys and issues an eight-hour, HttpOnly session cookie. Signing in submits no transaction and incurs no network fee. Each wallet can access only its own new patients, uploads, runs, reports, and event streams. Account or network changes close the workspace; reconnecting to the same account restores access to saved cases. The client has no token-entry screen.
 

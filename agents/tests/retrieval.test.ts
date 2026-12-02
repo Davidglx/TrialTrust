@@ -167,7 +167,7 @@ test('retrieval honors preflight and in-flight cancellation and never follows re
     name: 'AbortError',
   });
 });
-test('retrieval service configuration permits only a local HTTP origin', () => {
+test('retrieval service configuration permits loopback and the Compose ML origin', () => {
   for (const url of [
     'bad',
     'https://example.com',
@@ -176,6 +176,9 @@ test('retrieval service configuration permits only a local HTTP origin', () => {
     'http://localhost:3200/path',
     'http://localhost:3200/?q=x',
     'http://localhost:3200/#fragment',
+    'http://ml:3201',
+    'http://ml:3200/rank',
+    'http://user:pass@ml:3200',
   ]) {
     assert.throws(
       () => readEnvironment({ ML_SERVICE_URL: url }),
@@ -190,6 +193,10 @@ test('retrieval service configuration permits only a local HTTP origin', () => {
   assert.equal(
     readEnvironment({ ML_SERVICE_URL: 'http://[::1]:3200' }).ML_SERVICE_URL,
     'http://[::1]:3200',
+  );
+  assert.equal(
+    readEnvironment({ ML_SERVICE_URL: 'http://ml:3200' }).ML_SERVICE_URL,
+    'http://ml:3200',
   );
   assert.throws(() => readEnvironment({ ML_RETRIEVAL_MODE: 'invented' }));
 });

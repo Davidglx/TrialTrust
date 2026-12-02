@@ -62,16 +62,21 @@ export function readEnvironment(input: NodeJS.ProcessEnv = process.env) {
     } catch {
       throw new Error('Invalid ML service URL');
     }
+    const supportedHost =
+      ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
+      url.origin === 'http://ml:3200';
     if (
       url.protocol !== 'http:' ||
-      !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
+      !supportedHost ||
       url.username ||
       url.password ||
       url.search ||
       url.hash ||
       url.pathname !== '/'
     ) {
-      throw new Error('ML service URL must be a loopback HTTP origin');
+      throw new Error(
+        'ML service URL must be a loopback HTTP origin or http://ml:3200',
+      );
     }
     value.ML_SERVICE_URL = url.origin;
   }

@@ -20,23 +20,23 @@ The download command fetches the official NCBI query and article checkpoints at 
 
 For a baseline-only server, use `uv sync --locked` and omit `ML_ENABLE_DENSE` and `ML_RANKER_PATH`. Request `mode: "bm25"`. Requests for unloaded semantic or learned modes return 503; there is no silent fallback.
 
-From the repository root, after downloading the model files:
-
-```sh
-docker compose -f docker-compose.yaml --profile ml up -d --build ml
-```
-
-This starts the ML service on loopback port 3200, mounts model files and the checked-in reranker read-only, runs as a non-root user, and disables model-network access. The production app remains on port 4180. `docker-compose.dev.yaml` remains the optional Vite development override.
-
-Configure the NestJS backend in its server-only environment, then restart it when no runs are active:
+After downloading the model files, set the following in the server-only `agents/.env`. For a host-run NestJS backend, use `http://127.0.0.1:3200` instead.
 
 ```dotenv
-ML_SERVICE_URL=http://127.0.0.1:3200
+ML_SERVICE_URL=http://ml:3200
 ML_RETRIEVAL_MODE=learned
 ML_SERVICE_TOKEN=
 ```
 
-A blank `ML_SERVICE_URL` retains registry ordering. Both ClinicalTrials.gov and ISRCTN searches use the adapter when enabled, including coordinator discovery. Only the search condition and public candidate trial text are sent to the loopback service; patient source records are not part of this adapter request. The service URL must be a loopback HTTP origin. When setting `ML_SERVICE_TOKEN`, use the same server-only value in both services; the Docker profile reads it from the shell environment.
+From the repository root, start the app, agents backend, and ML service.
+
+```sh
+docker compose --profile ml up -d --build
+```
+
+The ML service is also available on host loopback port 3200. It mounts the model files and checked-in reranker read-only, runs as a non-root user, and disables model-network access.
+
+A blank `ML_SERVICE_URL` retains registry ordering. Both ClinicalTrials.gov and ISRCTN searches use the adapter when enabled, including coordinator discovery. Only the search condition and public candidate trial text are sent to the ranking service; patient source records are not part of this adapter request. When setting `ML_SERVICE_TOKEN`, use the same server-only value in both services; the Docker profile reads it from the shell environment.
 
 The adapter validates mode, candidate digest, exact identifier coverage, ordered ranks, and finite scores. It preserves original signed snapshot contents and registry page tokens. Each page is ranked independently; pagination is not a globally ranked collection. The workspace shows “Relevance-ranked” only when the returned results carry ranking metadata. It preserves the backend order and clears the indicator when switching registries or resetting the search. Ranking failures are explicit, and screening cancellation aborts the adapter request. Local backend restarts invalidate wallet sessions, so reconnect afterward.
 
