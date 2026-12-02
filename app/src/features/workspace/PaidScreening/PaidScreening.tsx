@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ArrowUpRight, FileText, ShieldCheck, Wallet } from 'lucide-react';
+import { ArrowUpRight, FileText } from 'lucide-react';
 import { paymentHashPattern } from '../../../helpers/paid-screening-helpers';
 import { WalletHelpers } from '../../../helpers/wallet-helpers';
 import type { usePaidScreening } from '../../../hooks/paid-screening-hooks';
@@ -50,11 +50,7 @@ export function PaidScreening({
       <header className="checkout-header">
         <div className="checkout-title">
           <span className="checkout-icon">
-            {job.runId ? (
-              <ShieldCheck size={18} aria-hidden="true" />
-            ) : (
-              <Wallet size={18} aria-hidden="true" />
-            )}
+            <img src="/concordium-mark.svg" alt="" width="18" height="18" />
           </span>
           <h2>{job.runId ? 'Paid screening' : 'Review Testnet payment'}</h2>
         </div>

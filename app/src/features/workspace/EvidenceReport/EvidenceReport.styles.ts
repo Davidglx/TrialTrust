@@ -52,13 +52,81 @@ export const ReportRoot = styled.div`
     font-size: 12px;
     line-height: 1.7;
   }
-  .payment-summary a {
+  .report-transactions {
+    overflow: hidden;
+    background: white;
+    border: 1px solid #dde4e7;
+    border-radius: 8px;
+  }
+  .report-transactions-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    border-bottom: 1px solid #e5eaed;
+    background: #f8fafb;
+  }
+  .report-transactions h3 {
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .report-network-mark {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: #f7f0d9;
+  }
+  .report-transaction-items {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .report-transaction-item {
+    flex: 1 1 210px;
+    min-width: 0;
+    display: grid;
+    justify-items: start;
+    align-content: start;
+    gap: 6px;
+    padding: 14px 20px 16px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .report-transaction-item + .report-transaction-item {
+    border-inline-start: 1px solid #e5eaed;
+  }
+  .report-transaction-item strong {
+    font-weight: 500;
+  }
+  .report-transaction-item span,
+  .report-transaction-item p {
+    color: #566670;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .report-transaction-item a {
     color: #36596e;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+  .report-transaction-item a:hover {
+    color: #202629;
+  }
+  @media (max-width: 620px) {
+    .report-transaction-items {
+      flex-direction: column;
+    }
+    .report-transaction-item {
+      flex-basis: auto;
+    }
+    .report-transaction-item + .report-transaction-item {
+      border-inline-start: 0;
+      border-top: 1px solid #e5eaed;
+    }
   }
   .more-studies-panel {
     display: flex;

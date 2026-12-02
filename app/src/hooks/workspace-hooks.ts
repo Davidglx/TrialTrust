@@ -1,3 +1,4 @@
+import { toast } from 'react-toastify';
 import { ReportHelpers } from '../helpers/report-helpers';
 import type { RunExportFormat, RunHistoryFilter, RunExportProgress } from '../types/workspace';
 import { useCallback, useEffect, useState, useRef } from 'react';
@@ -251,10 +252,12 @@ export function usePatientIntake(client: AgentClient) {
       setPatient(result);
       return result;
     } catch (failure) {
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted) {
         setError(
           failure instanceof Error ? failure.message : 'The patient record could not be saved.',
         );
+        toast.error('Patient record needs attention.', { toastId: 'patient-save-error' });
+      }
       return null;
     } finally {
       if (active.current === controller) {
@@ -330,8 +333,10 @@ export function useTrialDiscovery(client: AgentClient) {
       setNextPage(result.nextPageToken);
       setSearched(true);
     } catch (failure) {
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted) {
         setError(failure instanceof Error ? failure.message : 'Trial search failed.');
+        toast.error('Couldn’t load trial results.', { toastId: 'trial-search-error' });
+      }
     } finally {
       if (active.current === controller) {
         active.current = null;

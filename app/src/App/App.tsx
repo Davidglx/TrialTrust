@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useState } from 'react';
+import { AppNotifications } from '../components/AppNotifications/AppNotifications';
 import { QuickPreloader } from '../features/preloader/PagePreloader/PagePreloader';
 import { SiteEntry } from '../features/preloader/SiteEntry/SiteEntry';
 import { useAppNavigation } from '../hooks/navigation-hooks';
@@ -17,6 +18,7 @@ export default function App() {
   return (
     <>
       <GlobalStyles />
+      <AppNotifications />
       {route.workspace ? (
         <>
           <div hidden={pending}>

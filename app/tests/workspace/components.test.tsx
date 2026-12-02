@@ -8,6 +8,7 @@ import { SourceDialog } from '../../src/features/workspace/SourceDialog/SourceDi
 import { WorkspaceSidebar } from '../../src/features/workspace/WorkspaceSidebar/WorkspaceSidebar';
 import { Disclosure } from '../../src/features/workspace/Disclosure/Disclosure';
 import { ReportHelpers } from '../../src/helpers/report-helpers';
+import { AppNotifications } from '../../src/components/AppNotifications/AppNotifications';
 import { completedRun, event, patient, queuedRun, runId } from './fixtures';
 vi.mock('../../src/helpers/report-helpers', async (original) => {
   const actual = await original<typeof import('../../src/helpers/report-helpers')>();
@@ -227,7 +228,12 @@ describe('report evidence and dialogs', () => {
           reject = fail;
         }),
     );
-    render(<EvidenceReport run={completedRun()} patient={patient} onNewCase={() => {}} />);
+    render(
+      <>
+        <AppNotifications />
+        <EvidenceReport run={completedRun()} patient={patient} onNewCase={() => {}} />
+      </>,
+    );
     await user.click(screen.getByRole('button', { name: 'Download PDF' }));
     await waitFor(() =>
       expect(
@@ -237,6 +243,9 @@ describe('report evidence and dialogs', () => {
     reject(new Error('render failed'));
     await screen.findByRole('alert');
     expect(screen.getByRole('alert').textContent).toContain('PDF could not be prepared');
+    const notifications = screen.getByLabelText('Notifications');
+    const notice = await within(notifications).findByText('Report download failed.');
+    expect(notice.closest('[role="status"]')).toBeTruthy();
     expect(
       (screen.getByRole('button', { name: 'Download PDF' }) as HTMLButtonElement).disabled,
     ).toBe(false);

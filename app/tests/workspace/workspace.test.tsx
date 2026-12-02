@@ -267,8 +267,8 @@ describe('connected screening workspace', () => {
       await screen.findByRole('heading', { name: 'Screening progress' });
       expect(window.location.search).toBe('?run=' + runId);
       await user.click(await screen.findByRole('button', { name: 'Retry paid screening' }));
-      await screen.findByText('Concordium Testnet payment');
-      const transactionLink = await screen.findByRole('link', { name: 'View transaction' });
+      await screen.findByText('Screening payment');
+      const transactionLink = await screen.findByRole('link', { name: 'View payment transaction' });
       expect(transactionLink.getAttribute('href')).toBe(
         `https://ccdexplorer.io/testnet/transaction/${hash}`,
       );
@@ -744,7 +744,7 @@ describe('connected screening workspace', () => {
     );
     await screen.findByText('Free screening');
     await screen.findByText(/Switch to a customer wallet to pay/);
-    expect(screen.queryByRole('link', { name: 'View transaction' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'View payment transaction' })).toBeNull();
   });
   it('opens registry screening directly from a legacy free report for the buyer', async () => {
     const user = userEvent.setup();
@@ -816,15 +816,26 @@ describe('connected screening workspace', () => {
   it('follows automatic report anchoring and links the finalized transaction without a click', async () => {
     const completed = completedRun();
     const transaction = 'f'.repeat(64);
+    const payment = {
+      scheme: 'exact' as const,
+      network: 'ccd:4221332d34e1694168c2a0c0b3fd0f27' as const,
+      asset: 'CCD' as const,
+      amount: '10000',
+      payer: 'buyer',
+      payTo: 'recipient',
+      transaction: 'a'.repeat(64),
+    };
+    const receipt = { ...completed.receipt!, payment };
     vi.mocked(client.health).mockResolvedValue({ ...health, reportAnchoring: true });
     vi.mocked(client.runs.get).mockResolvedValue({
       ...completed,
-      receipt: { ...completed.receipt!, anchoring: 'queued' },
+      report: { ...completed.report!, payment },
+      receipt: { ...receipt, anchoring: 'queued' },
     });
     vi.mocked(client.runs.getReportAnchor)
-      .mockResolvedValueOnce({ ...completed.receipt!, anchoring: 'pending' })
+      .mockResolvedValueOnce({ ...receipt, anchoring: 'pending' })
       .mockResolvedValue({
-        ...completed.receipt!,
+        ...receipt,
         anchoring: 'anchored',
         anchor: {
           network: 'ccd:4221332d34e1694168c2a0c0b3fd0f27',
@@ -837,7 +848,16 @@ describe('connected screening workspace', () => {
     await screen.findByText('TrialTrust is preparing the anchor for Testnet.');
     expect(screen.queryByRole('button', { name: 'Anchor saved report' })).toBeNull();
     await screen.findByText('The transaction is awaiting Testnet finality.', {}, { timeout: 2500 });
-    const link = await screen.findByRole('link', { name: 'View report anchor' }, { timeout: 4000 });
+    const card = screen.getByRole('region', { name: 'Concordium Testnet' });
+    const paymentLink = await within(card).findByRole('link', { name: 'View payment transaction' });
+    expect(paymentLink.getAttribute('href')).toBe(
+      `https://ccdexplorer.io/testnet/transaction/${payment.transaction}`,
+    );
+    const link = await within(card).findByRole(
+      'link',
+      { name: 'View report anchor' },
+      { timeout: 4000 },
+    );
     expect(link.getAttribute('href')).toBe(
       `https://ccdexplorer.io/testnet/transaction/${transaction}`,
     );

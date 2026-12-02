@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'react-toastify';
 import {
   approvePaidScreening,
   paidScreeningApi,
@@ -91,8 +92,10 @@ export function usePaidScreening(account?: string) {
     try {
       await work(signal);
     } catch (failure) {
-      if (!signal.aborted)
+      if (!signal.aborted) {
         setError(failure instanceof Error ? failure.message : 'Could not continue the payment.');
+        toast.error('Checkout needs attention.', { toastId: 'payment-action-error' });
+      }
     } finally {
       if (!signal.aborted) {
         active.current = false;
@@ -175,6 +178,9 @@ export function usePaidScreening(account?: string) {
         const result = await paidScreeningApi.confirm(id, hash);
         if (cancelled) return;
         if (result.runId) {
+          toast.success('Payment verified. Opening screening.', {
+            toastId: `payment-verified-${id}`,
+          });
           setJob(result);
           setChecking(false);
         } else if (attempt < 8) {
@@ -182,11 +188,13 @@ export function usePaidScreening(account?: string) {
         } else {
           setChecking(false);
           setError('The payment is still awaiting confirmation. Check again in a moment.');
+          toast.info('Payment confirmation is still pending.', { toastId: 'payment-pending' });
         }
       } catch (failure) {
         if (cancelled) return;
         setChecking(false);
         setError(failure instanceof Error ? failure.message : 'Could not verify the payment.');
+        toast.error('Payment verification failed.', { toastId: 'payment-verification-error' });
       }
     }
     void confirm(1);
