@@ -3,8 +3,8 @@ import { NestFactory } from '@nestjs/core';
 import type { INestApplication } from '@nestjs/common';
 import { json } from 'express';
 import helmet from 'helmet';
-import { AppModule } from './app.module.js';
-import { ENVIRONMENT, type Environment } from './config/environment.js';
+import { AppModule } from '../app.module.js';
+import { ENVIRONMENT, type Environment } from './environment.js';
 
 export async function createApplication() {
   const app = await NestFactory.create(AppModule, {

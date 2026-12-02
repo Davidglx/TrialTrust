@@ -203,11 +203,13 @@ export class ScreeningPaymentService {
     const job = this.load(id, session);
     if (job.expiresAt <= Date.now())
       throw new ConflictException('This wallet quote has expired');
-    if (job.state.status === 'browser')
+    if (job.state.status === 'browser') {
+      await this.verifySpecialist();
       return {
         ...this.view(job),
         sponsoredTransaction: job.state.sponsoredTransaction,
       };
+    }
     if (job.state.status !== 'quoted' || this.processing.has(id))
       throw new ConflictException('The payment is already being processed');
     this.processing.add(id);

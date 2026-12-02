@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import type { AddressInfo } from 'node:net';
 import Anthropic from '@anthropic-ai/sdk';
 import { AppModule } from '../app.module.js';
-import { configureApplication } from '../bootstrap.js';
+import { configureApplication } from '../config/application.js';
 import { ENVIRONMENT } from '../config/environment.js';
 import { CLAUDE_CLIENT } from '../modules/intelligence/claude.provider.js';
 import { TrialsService } from '../modules/trials/trials.service.js';

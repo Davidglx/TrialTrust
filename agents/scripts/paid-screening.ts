@@ -15,8 +15,8 @@ import type { PaymentRequired } from '@x402/core/types';
 import {
   TESTNET_GENESIS_HASH,
   TESTNET_PAYMENT_NETWORK,
-} from './config/wallet-network.js';
-import { PaymentTransactionHelpers } from './helpers/payment-transaction.js';
+} from '../config/wallet-network.js';
+import { PaymentTransactionHelpers } from '../helpers/payment-transaction.js';
 
 interface PaymentView {
   status: 'quoted' | 'pending' | 'settled' | 'rejected';

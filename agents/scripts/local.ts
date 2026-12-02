@@ -1,6 +1,6 @@
 import { config } from 'dotenv';
-import { readEnvironment } from './config/environment.js';
-import { LocalBackendHelpers } from './helpers/local-backend.js';
+import { readEnvironment } from '../config/environment.js';
+import { LocalBackendHelpers } from '../helpers/local-backend.js';
 config({ quiet: true });
 try {
   const result = await LocalBackendHelpers.startLocalBackend(readEnvironment());

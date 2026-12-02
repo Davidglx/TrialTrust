@@ -16,7 +16,7 @@ import { Test } from '@nestjs/testing';
 import { decodePaymentRequiredHeader } from '@x402/core/http';
 import type { AddressInfo } from 'node:net';
 import { AppModule } from '../app.module.js';
-import { configureApplication } from '../bootstrap.js';
+import { configureApplication } from '../config/application.js';
 import { ENVIRONMENT } from '../config/environment.js';
 import { TESTNET_GENESIS_HASH } from '../config/wallet-network.js';
 import {

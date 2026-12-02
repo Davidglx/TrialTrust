@@ -71,7 +71,7 @@ npm run dev
 
 For a persistent local preview, run `npm run local:start --prefix agents` from the repository root and `docker compose up -d app`. The local command builds the backend, starts it independently of the terminal or chat session, and waits for its health endpoint before reporting success. Running it again reuses an already healthy backend. Logs are stored in the ignored `agents/data/backend.log`; use `npm run dev` instead while actively editing backend code. Background startup is local-only and does not install a login service, so rerun it after restarting your computer.
 
-The backend listens on loopback port 3100. Configure the server-only `.env` using `agents/.env.example`. `npm test` runs the isolated backend suite with coverage gates. Backend feature modules, shared types, and helpers sit directly in `agents/`, without a `src` directory. See [agents/README.md](agents/README.md) for endpoints, configuration, and implementation boundaries.
+The backend listens on loopback port 3100. Configure the server-only `.env` using `agents/.env.example`. `npm test` runs the isolated backend suite with coverage gates. `agents/main.ts` is the backend entry point. Shared Nest setup lives in `agents/config/application.ts`, and standalone commands live in `agents/scripts`. See [agents/README.md](agents/README.md) for endpoints, configuration, and implementation boundaries.
 
 ## Screening application
 

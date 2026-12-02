@@ -1,5 +1,5 @@
 import { config } from 'dotenv';
-import { createApplication } from './bootstrap.js';
+import { createApplication } from './config/application.js';
 import { ENVIRONMENT, type Environment } from './config/environment.js';
 
 async function main() {

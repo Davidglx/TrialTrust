@@ -1,0 +1,69 @@
+{
+  "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+  "name": "TrialTrust screening specialist",
+  "description": "Screens synthetic patient records against clinical trial criteria and returns cited findings for study-team review.",
+  "version": "1.0.0",
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extensions": [
+      {
+        "uri": "https://docs.concordium.com/a2a-extensions/concordium-badge/v1",
+        "description": "On-chain agent identity in a CIS-8004 registry",
+        "required": false,
+        "params": {
+          "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9VvdgwCM9dfy6jNrE3",
+          "owner": {
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3FhTZDXKPLjAVo681rPgkzwdjkh6vePQCiiao1hKqhdvKuaagy"
+          },
+          "contracts": {
+            "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+            "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "verify": "Resolve the badge on Concordium Testnet and verify its owner, active status and Agent Card hash.",
+          "verification": {
+            "service": "Concordium Agent Registry",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9VvdgwCM9dfy6jNrE3?network=testnet",
+            "mcp": "https://agent-registry-mcp.concordium.com/mcp",
+            "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
+          }
+        }
+      },
+      {
+        "uri": "urn:trialtrust:screening-signing-key:v1",
+        "description": "Ed25519 public key used to sign TrialTrust screening handoffs and receipts",
+        "required": false,
+        "params": {
+          "ed25519": "d37c0abd1f2cdc90c288b7c8337c64cc7f3908968209e086dd35cdde324bc524"
+        }
+      }
+    ]
+  },
+  "defaultInputModes": [
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "application/json"
+  ],
+  "skills": [
+    {
+      "id": "criterion-screening",
+      "name": "Evidence-linked clinical trial prescreening",
+      "description": "Compares a synthetic record to trial eligibility criteria and cites the supporting passages.",
+      "tags": [
+        "clinical-trial-screening",
+        "evidence-citations"
+      ]
+    }
+  ],
+  "services": [],
+  "supportedInterfaces": [],
+  "x402Support": true,
+  "active": true,
+  "registrations": [
+    {
+      "agentId": 1644,
+      "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0"
+    }
+  ]
+}

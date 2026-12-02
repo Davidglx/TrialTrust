@@ -1,6 +1,7 @@
 import { AccountAddress, ContractAddress } from '@concordium/web-sdk';
 import { resolve } from 'node:path';
 import { z } from 'zod';
+import { readSpecialistBadge } from './specialist-badge.js';
 
 const environmentSchema = z.object({
   HOST: z.string().default('127.0.0.1'),
@@ -19,6 +20,9 @@ const environmentSchema = z.object({
   DATA_DIRECTORY: z.string().default('./data'),
   SPECIALIST_REGISTRY_CONTRACT: z.string().default(''),
   SPECIALIST_REGISTRY_OWNER: z.string().default(''),
+  SPECIALIST_CIS8004_BADGE: z.string().default(''),
+  SPECIALIST_CIS8004_OWNER: z.string().default(''),
+  SPECIALIST_CIS8004_CARD: z.string().default(''),
   ML_SERVICE_URL: z.string().default(''),
   ML_SERVICE_TOKEN: z.string().default(''),
   ML_RETRIEVAL_MODE: z
@@ -98,6 +102,11 @@ export function readEnvironment(input: NodeJS.ProcessEnv = process.env) {
   readSpecialistRegistry(
     value.SPECIALIST_REGISTRY_CONTRACT,
     value.SPECIALIST_REGISTRY_OWNER,
+  );
+  readSpecialistBadge(
+    value.SPECIALIST_CIS8004_BADGE,
+    value.SPECIALIST_CIS8004_OWNER,
+    value.SPECIALIST_CIS8004_CARD,
   );
   return { ...value, DATA_DIRECTORY: resolve(value.DATA_DIRECTORY) };
 }

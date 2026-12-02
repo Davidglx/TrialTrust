@@ -78,7 +78,7 @@ test('local entrypoint exits successfully while its detached backend stays avail
     if (pid) process.kill(pid, 'SIGTERM');
     env.cleanup();
   });
-  const launcher = spawn(process.execPath, ['dist/local.js'], {
+  const launcher = spawn(process.execPath, ['dist/scripts/local.js'], {
     env: {
       ...process.env,
       ...Object.fromEntries(
@@ -110,7 +110,7 @@ test('local entrypoint exits successfully while its detached backend stays avail
     },
   );
   assert.equal(response.status, 200);
-  const reused = spawnSync(process.execPath, ['dist/local.js'], {
+  const reused = spawnSync(process.execPath, ['dist/scripts/local.js'], {
     env: {
       ...process.env,
       ...Object.fromEntries(
@@ -124,7 +124,7 @@ test('local entrypoint exits successfully while its detached backend stays avail
   assert.match(reused.stdout, /already running/);
 });
 test('local entrypoint rejects invalid configuration without printing credentials', () => {
-  const result = spawnSync(process.execPath, ['dist/local.js'], {
+  const result = spawnSync(process.execPath, ['dist/scripts/local.js'], {
     env: {
       ...process.env,
       HOST: '0.0.0.0',
