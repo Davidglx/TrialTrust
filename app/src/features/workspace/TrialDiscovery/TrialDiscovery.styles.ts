@@ -165,12 +165,6 @@ export const SourceTabs = styled(Tabs)`
   gap: 5px;
   margin-bottom: 22px;
 
-  button[aria-selected='true'] {
-    box-shadow:
-      inset 0 -2px #e0bd36,
-      0 1px 4px #18232c0c;
-  }
-
   @media (max-width: 550px) {
     width: 100%;
     flex-wrap: wrap;
