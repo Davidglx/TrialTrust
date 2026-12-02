@@ -114,6 +114,19 @@ test('verifies actual Ed25519 signatures against finalized on-chain keys and the
     address,
     consensus.lastFinalizedBlock,
   ]);
+  lookup.mock.mockImplementationOnce(async () => {
+    throw Object.assign(new Error('Block missing on this node'), {
+      code: 'NOT_FOUND',
+    });
+  });
+  const nextBlock = BlockHash.fromHexString('c'.repeat(64));
+  const nextLookup = status.mock.callCount();
+  status.mock.mockImplementationOnce(
+    async () => ({ ...consensus, lastFinalizedBlock: nextBlock }),
+    nextLookup + 1,
+  );
+  assert.equal(await verifier.verify(account, message, signed), true);
+  assert.deepEqual(lookup.mock.calls.at(-1)?.arguments, [address, nextBlock]);
   assert.equal(await verifier.verify(account, 'tampered', signed), false);
   assert.equal(
     await verifier.verify(account, message, { 9: signed[0] }),
