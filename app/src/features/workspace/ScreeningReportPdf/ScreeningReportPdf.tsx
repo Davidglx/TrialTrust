@@ -71,6 +71,7 @@ export function ScreeningReportPdf({
     minute: '2-digit',
     timeZone: 'UTC',
   });
+  const anchorUrl = ReportHelpers.reportAnchorUrl(receipt, verified);
   return (
     <Document
       title="TrialTrust · Screening report"
@@ -347,6 +348,11 @@ export function ScreeningReportPdf({
         <Text style={s.reference}>Screening reference: {report.runId}</Text>
         <Text style={s.reference}>Patient reference: {report.patientId}</Text>
         <Text style={s.reference}>Source report fingerprint: {receipt.reportDigest}</Text>
+        {anchorUrl && (
+          <Link src={anchorUrl} style={s.reference}>
+            View the Concordium Testnet report anchor
+          </Link>
+        )}
         <ReportHeader />
         <ReportFooter />
       </Page>

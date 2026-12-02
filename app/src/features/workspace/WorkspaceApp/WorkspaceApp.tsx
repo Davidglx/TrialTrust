@@ -421,8 +421,14 @@ export default function WorkspaceApp({
                 )}
                 {step === 'report' && agent.run && (
                   <EvidenceReport
+                    key={agent.run.id}
                     run={agent.run}
                     patient={intake.patient}
+                    onAnchorReport={
+                      connection.health?.reportAnchoring
+                        ? (signal) => agent.anchorReport(agent.run!.id, signal)
+                        : undefined
+                    }
                     onNewCase={newCase}
                     registryPaymentHint={
                       walletSession && !payment.job ? registryPaymentHint : undefined

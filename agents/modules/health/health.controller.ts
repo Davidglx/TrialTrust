@@ -12,6 +12,9 @@ export class HealthController {
       aiConfigured: Boolean(this.environment.ANTHROPIC_API_KEY),
       registry: 'clinicaltrials.gov',
       identity: 'local',
+      ...(this.environment.REPORT_ANCHOR_ACCOUNT
+        ? { reportAnchoring: true }
+        : {}),
       payments: this.environment.PAID_SCREENING_SPONSOR
         ? 'testnet'
         : 'not_connected',

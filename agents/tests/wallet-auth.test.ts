@@ -647,6 +647,15 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
     (await request(`/runs/${createdRun.id}/report`, undefined, second)).status,
     404,
   );
+  assert.equal(
+    (await request(`/runs/${createdRun.id}/report/anchor`, {}, second)).status,
+    404,
+  );
+  assert.equal(
+    (await request(`/runs/${createdRun.id}/report/anchor`, {}, reconnect))
+      .status,
+    503,
+  );
   const ended = await request(
     `/runs/${createdRun.id}/events`,
     undefined,

@@ -44,6 +44,12 @@ Set `SPECIALIST_REGISTRY_CONTRACT` to the initialized TrialTrust registry addres
 
 `GET /api/agents/specialist-registration` returns the public signing key, card hash and hex transaction parameter for the active specialist identity. The hash covers canonical JSON for the specialist card with its runtime `registryVerification` field excluded. See [the registry build and registration instructions](../smart-contracts/README.md).
 
+## On-chain report anchoring
+
+Set `REPORT_ANCHOR_ACCOUNT` and `REPORT_ANCHOR_KEY` to a dedicated funded Concordium Testnet publisher account and its single signing key. Keep the key in the backend environment. From a completed Evidence report, choose **Anchor report** and then **Check anchor status** until it finalizes. The publisher covers the Testnet fee. The browser verifies the report signature before enabling the action, and the backend checks ownership and verifies the signature again.
+
+The Concordium Register Data payload contains only the 32 bytes of the signed report’s SHA-256 digest. The backend saves the signed transaction before submission. Retrying an uncertain submission uses the same signed transaction, and the receipt links to CCDExplorer after the node confirms that the finalized transaction contains the expected digest. Patient records, report text and the report signature remain in the workspace. To verify an exported receipt, verify the report signature and compare its `reportDigest` to the bytes in the linked Register Data transaction.
+
 ## Additional registry searches
 
 `GET /api/trials?registry=isrctn&condition=Asthma&location=United%20Kingdom&pageSize=5` searches the public ISRCTN WHO XML feed. `registry` defaults to ClinicalTrials.gov when omitted. ISRCTN searches inspect at most 20 matching records and retain recruiting or not-yet-recruiting records; there is no page token. Location is a recruitment country for ISRCTN. Records keep their registry ID, fixed source URL, retrieval time, eligibility text, inclusion/exclusion criteria, and digest. The WHO feed does not provide an update timestamp, so `lastUpdated` remains null.

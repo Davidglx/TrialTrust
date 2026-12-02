@@ -66,7 +66,8 @@ export interface SignedReceipt {
   signature: string;
   publicKey: string;
   keyId: string;
-  anchoring: 'not_anchored';
+  anchoring: 'not_anchored' | 'pending' | 'anchored';
+  anchor?: { network: string; publisher: string; transaction: string };
   payment: ScreeningPayment | null;
 }
 export interface AgentRun {

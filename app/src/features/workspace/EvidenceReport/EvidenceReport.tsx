@@ -1,5 +1,5 @@
 import type { EvidenceReportProps } from '../../../types/report-evidence';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, CircleAlert, Download, FileCheck2, ShieldCheck, ExternalLink } from 'lucide-react';
 import type { FindingStatus } from '../../../types/api-run';
 import type { EvidenceReference } from '../../../types/api-patient';
@@ -33,14 +33,19 @@ export function EvidenceReport({
   onFindTrials,
   registryPaymentHint,
   onReviewRegistry,
+  onAnchorReport,
 }: EvidenceReportProps) {
   const [verification, setVerification] = useState<'checking' | 'valid' | 'invalid'>('checking');
   const [filter, setFilter] = useState<'all' | FindingStatus>('all');
   const [source, setSource] = useState<EvidenceReference | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState('');
+  const [anchoring, setAnchoring] = useState(false);
+  const [anchorError, setAnchorError] = useState('');
+  const anchorRequest = useRef<AbortController | null>(null);
   const report = run.report;
   const receipt = run.receipt;
+  useEffect(() => () => anchorRequest.current?.abort(), [run.id]);
   useEffect(() => {
     let mounted = true;
     if (report && receipt)
@@ -68,7 +73,25 @@ export function EvidenceReport({
     /^[a-f0-9]{64}$/.test(payment.transaction)
       ? payment.transaction
       : null;
+  const anchorUrl = ReportHelpers.reportAnchorUrl(receipt, verification === 'valid');
   const citations = ReportHelpers.reportCitations(report, patient);
+  async function anchorReport() {
+    if (!onAnchorReport || anchoring) return;
+    const controller = new AbortController();
+    anchorRequest.current = controller;
+    setAnchoring(true);
+    setAnchorError('');
+    try {
+      await onAnchorReport(controller.signal);
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setAnchorError(
+          error instanceof Error ? error.message : 'Could not check report anchoring.',
+        );
+    } finally {
+      if (!controller.signal.aborted) setAnchoring(false);
+    }
+  }
   async function download() {
     if (downloading) return;
     setDownloading(true);
@@ -135,6 +158,39 @@ export function EvidenceReport({
           <SecondaryButton onClick={onReviewRegistry}>Open registry screening</SecondaryButton>
         )}
       </div>
+      {(onAnchorReport || anchorUrl || receipt.anchoring === 'pending') && (
+        <div className="report-registry-summary">
+          <strong>Concordium Testnet report anchor</strong>
+          {anchorUrl ? (
+            <a href={anchorUrl} target="_blank" rel="noreferrer">
+              View report anchor <ExternalLink size={12} aria-hidden="true" />
+            </a>
+          ) : (
+            <>
+              <p role="status">
+                {receipt.anchoring === 'pending'
+                  ? 'The transaction is awaiting Testnet finality.'
+                  : receipt.anchoring === 'anchored'
+                    ? 'The anchor link is unavailable while the report is unverified.'
+                    : 'Publish the signed report’s SHA-256 digest.'}
+              </p>
+              {onAnchorReport && receipt.anchoring !== 'anchored' && (
+                <SecondaryButton
+                  onClick={() => void anchorReport()}
+                  disabled={anchoring || verification !== 'valid'}
+                >
+                  {anchoring
+                    ? 'Checking report anchor…'
+                    : receipt.anchoring === 'pending'
+                      ? 'Check anchor status'
+                      : 'Anchor report'}
+                </SecondaryButton>
+              )}
+            </>
+          )}
+          {anchorError && <p role="alert">{anchorError}</p>}
+        </div>
+      )}
       <div className="report-registry-summary">
         <strong>Registries in this report</strong>
         <span>

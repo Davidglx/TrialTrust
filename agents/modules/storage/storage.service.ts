@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { ENVIRONMENT, type Environment } from '../../config/environment.js';
 import type { PatientRecord } from '../../types/patient.js';
 import type { ScreeningPaymentJob } from '../../types/screening-payment.js';
-import type { AgentRun } from '../../types/run.js';
+import type { AgentRun, ReportAnchorAttempt } from '../../types/run.js';
 
 @Injectable()
 export class StorageService implements OnApplicationShutdown {
@@ -27,6 +27,7 @@ export class StorageService implements OnApplicationShutdown {
       CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS record_owners (kind TEXT NOT NULL, id TEXT NOT NULL, owner TEXT NOT NULL, PRIMARY KEY(kind, id));
       CREATE TABLE IF NOT EXISTS screening_payment_jobs (id TEXT PRIMARY KEY, owner TEXT NOT NULL, payload TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS report_anchor_attempts (run_id TEXT PRIMARY KEY, payload TEXT NOT NULL);
       CREATE INDEX IF NOT EXISTS record_owners_by_owner ON record_owners(owner, kind);
     `);
   }
@@ -103,6 +104,42 @@ export class StorageService implements OnApplicationShutdown {
           JSON.stringify(previous),
         ).changes === 1
     );
+  }
+  findReportAnchorAttempt(id: string): ReportAnchorAttempt | undefined {
+    const row = this.database
+      .prepare('SELECT payload FROM report_anchor_attempts WHERE run_id = ?')
+      .get(id);
+    return row
+      ? (JSON.parse(row.payload as string) as ReportAnchorAttempt)
+      : undefined;
+  }
+  saveReportAnchorAttempt(run: AgentRun, attempt: ReportAnchorAttempt): void {
+    this.database.exec('BEGIN IMMEDIATE');
+    try {
+      this.database
+        .prepare(
+          'INSERT INTO report_anchor_attempts (run_id, payload) VALUES (?, ?)',
+        )
+        .run(run.id, JSON.stringify(attempt));
+      this.saveRun(run);
+      this.database.exec('COMMIT');
+    } catch (error) {
+      this.database.exec('ROLLBACK');
+      throw error;
+    }
+  }
+  finishReportAnchorAttempt(run: AgentRun): void {
+    this.database.exec('BEGIN IMMEDIATE');
+    try {
+      this.saveRun(run);
+      this.database
+        .prepare('DELETE FROM report_anchor_attempts WHERE run_id = ?')
+        .run(run.id);
+      this.database.exec('COMMIT');
+    } catch (error) {
+      this.database.exec('ROLLBACK');
+      throw error;
+    }
   }
   findRun(id: string): AgentRun | undefined {
     const row = this.database

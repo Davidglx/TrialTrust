@@ -43,6 +43,21 @@ export abstract class ReportHelpers {
   private static decodeBase64(value: string): Uint8Array<ArrayBuffer> {
     return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
   }
+  public static reportAnchorUrl(
+    receipt: ReportEnvelope['receipt'],
+    verified: boolean,
+  ): string | null {
+    const anchor = receipt.anchor;
+    if (
+      !verified ||
+      receipt.anchoring !== 'anchored' ||
+      anchor?.network !== 'ccd:4221332d34e1694168c2a0c0b3fd0f27' ||
+      !/^[a-f0-9]{64}$/.test(anchor.transaction)
+    )
+      return null;
+    return `https://ccdexplorer.io/testnet/transaction/${anchor.transaction}`;
+  }
+
   public static async verifyReportSignature({ report, receipt }: ReportEnvelope): Promise<boolean> {
     try {
       if (

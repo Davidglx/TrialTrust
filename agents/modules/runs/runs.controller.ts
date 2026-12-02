@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   HttpException,
   HttpStatus,
@@ -20,12 +21,14 @@ import { ValidationHelpers } from '../../helpers/validation.js';
 import { terminalStages } from '../../types/run.js';
 import { createRunSchema } from './dto/create-run.dto.js';
 import { WalletAuthService } from '../wallet-auth/wallet-auth.service.js';
+import { ReportAnchoringService } from './report-anchoring.service.js';
 import { RunsService } from './runs.service.js';
 @Controller('runs')
 export class RunsController {
   constructor(
     private readonly runs: RunsService,
     private readonly walletAuth: WalletAuthService,
+    private readonly anchoring: ReportAnchoringService,
   ) {}
   @Post()
   create(
@@ -66,6 +69,18 @@ export class RunsController {
     request: WalletRequest,
   ) {
     return this.runs.report(id, request.walletSession?.owner);
+  }
+  @Post(':id/report/anchor')
+  @Header('Cache-Control', 'no-store')
+  anchorReport(
+    @Param('id', ParseUUIDPipe)
+    id: string,
+    @Req()
+    request: WalletRequest,
+  ) {
+    return this.anchoring.anchor(
+      this.runs.get(id, request.walletSession?.owner),
+    );
   }
   @Post(':id/cancel')
   cancel(
