@@ -24,7 +24,6 @@ const environmentSchema = z.object({
   ML_RETRIEVAL_MODE: z
     .enum(['bm25', 'semantic', 'hybrid', 'learned'])
     .default('learned'),
-  PAID_SCREENING_BUYER: z.string().default(''),
   PAID_SCREENING_RECIPIENT: z.string().default(''),
   PAID_SCREENING_SPONSOR: z.string().default(''),
   PAID_SCREENING_SPONSOR_KEY: z.string().default(''),
@@ -73,7 +72,6 @@ export function readEnvironment(input: NodeJS.ProcessEnv = process.env) {
     value.ML_SERVICE_URL = url.origin;
   }
   const paymentAccounts = [
-    value.PAID_SCREENING_BUYER,
     value.PAID_SCREENING_RECIPIENT,
     value.PAID_SCREENING_SPONSOR,
   ];
@@ -84,20 +82,16 @@ export function readEnvironment(input: NodeJS.ProcessEnv = process.env) {
         !/^[0-9a-fA-F]{64}$/.test(value.PAID_SCREENING_SPONSOR_KEY)
       )
         throw new Error();
-      const accounts = paymentAccounts.map((account) =>
-        AccountAddress.fromBase58(account),
-      );
       if (
-        accounts.some((account, index) =>
-          accounts
-            .slice(0, index)
-            .some((other) => AccountAddress.isAlias(account, other)),
+        AccountAddress.isAlias(
+          AccountAddress.fromBase58(value.PAID_SCREENING_RECIPIENT),
+          AccountAddress.fromBase58(value.PAID_SCREENING_SPONSOR),
         )
       )
         throw new Error();
     } catch {
       throw new Error(
-        'Paid screening requires wallet authentication and separate testnet buyer, recipient, and sponsor accounts with a valid sponsor key',
+        'Paid screening requires wallet authentication and separate Testnet recipient and sponsor accounts with a valid sponsor key',
       );
     }
   }

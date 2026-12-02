@@ -7,6 +7,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { AccountAddress } from '@concordium/web-sdk';
 import type { PaymentPayload } from '@x402/core/types';
 import { ENVIRONMENT, type Environment } from '../../config/environment.js';
 import { TESTNET_PAYMENT_NETWORK } from '../../config/wallet-network.js';
@@ -163,18 +164,22 @@ export class ScreeningPaymentService {
     return this.view(this.load(id, session));
   }
 
-  browserBuyer(session?: WalletSession): string | undefined {
-    return session?.network === 'testnet'
-      ? this.environment.PAID_SCREENING_BUYER || undefined
-      : undefined;
-  }
-
-  browserAvailable(session?: WalletSession): boolean {
-    return Boolean(
-      this.environment.PAID_SCREENING_BUYER &&
-      session?.network === 'testnet' &&
-      session.account === this.environment.PAID_SCREENING_BUYER,
-    );
+  browserAvailability(session?: WalletSession) {
+    if (!this.environment.PAID_SCREENING_SPONSOR)
+      return { available: false, reason: 'disabled' as const };
+    if (session?.network !== 'testnet')
+      return { available: false, reason: 'testnet_required' as const };
+    const account = AccountAddress.fromBase58(session.account);
+    if (
+      [
+        this.environment.PAID_SCREENING_SPONSOR,
+        this.environment.PAID_SCREENING_RECIPIENT,
+      ].some((address) =>
+        AccountAddress.isAlias(account, AccountAddress.fromBase58(address)),
+      )
+    )
+      return { available: false, reason: 'service_wallet' as const };
+    return { available: true };
   }
 
   async prepareBrowser(id: string, session?: WalletSession) {
@@ -315,14 +320,15 @@ export class ScreeningPaymentService {
   }
 
   private requireBuyer(session?: WalletSession): WalletSession {
-    if (!this.environment.PAID_SCREENING_BUYER)
+    const { reason } = this.browserAvailability(session);
+    if (reason === 'disabled')
       throw new ServiceUnavailableException('Paid screening is disabled');
-    if (
-      !session ||
-      session.network !== 'testnet' ||
-      session.account !== this.environment.PAID_SCREENING_BUYER
-    )
-      throw new ForbiddenException('The configured Testnet buyer must sign in');
+    if (!session || reason === 'testnet_required')
+      throw new ForbiddenException('Sign in with a Concordium Testnet wallet');
+    if (reason === 'service_wallet')
+      throw new ForbiddenException(
+        'Use a customer wallet separate from the sponsor and recipient',
+      );
     return session;
   }
 

@@ -9,6 +9,11 @@ interface PaymentOffer {
   extra: { feePayer: string; expiresAt: number };
 }
 
+export interface PaidScreeningAvailability {
+  available: boolean;
+  reason?: 'disabled' | 'testnet_required' | 'service_wallet';
+}
+
 export interface PaidScreeningJob {
   id: string;
   status: 'quoted' | 'browser' | 'pending' | 'settled' | 'rejected';
@@ -44,7 +49,7 @@ async function request<T>(path: string, body?: unknown, acceptQuote = false): Pr
 }
 
 export const paidScreeningApi = {
-  available: () => request<{ available: boolean; buyerAccount?: string }>('browser'),
+  available: () => request<PaidScreeningAvailability>('browser'),
   quote: ({ patientId, trialIds, trials }: RunInput) =>
     request<PaidScreeningJob>(
       crypto.randomUUID(),

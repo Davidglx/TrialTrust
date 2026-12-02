@@ -151,10 +151,17 @@ export class ConcordiumPaymentService implements OnModuleDestroy {
   }
 
   async prepareBrowser(job: ScreeningPaymentJob): Promise<string> {
-    await this.checkNetwork();
-    const { nonce, allFinal } = await this.client.getNextAccountNonce(
-      AccountAddress.fromBase58(job.buyer),
-    );
+    const consensus = await this.checkNetwork();
+    const buyer = AccountAddress.fromBase58(job.buyer);
+    const [{ nonce, allFinal }, account] = await Promise.all([
+      this.client.getNextAccountNonce(buyer),
+      this.client.getAccountInfo(buyer, consensus.lastFinalizedBlock),
+    ]);
+    const offer = job.quote.accepts[0];
+    if (CcdAmount.toMicroCcd(account.accountAvailableBalance).lt(offer.amount))
+      throw new BadRequestException(
+        'Your Testnet wallet does not have enough available CCD for this payment',
+      );
     const sequence = Number(nonce.toJSON());
     if (!allFinal || !Number.isSafeInteger(sequence))
       throw new ConflictException(
@@ -162,7 +169,7 @@ export class ConcordiumPaymentService implements OnModuleDestroy {
       );
     const transfer = PaymentTransactionHelpers.build(
       job.id,
-      job.quote.accepts[0],
+      offer,
       job.buyer,
       sequence,
     );

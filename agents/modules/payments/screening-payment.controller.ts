@@ -67,11 +67,7 @@ export class ScreeningPaymentController {
   @Get('browser')
   @Header('Cache-Control', 'no-store')
   browserAvailable(@Req() request: WalletRequest) {
-    const buyerAccount = this.payments.browserBuyer(request.walletSession);
-    return {
-      available: this.payments.browserAvailable(request.walletSession),
-      buyerAccount,
-    };
+    return this.payments.browserAvailability(request.walletSession);
   }
 
   @Post(':id/browser')

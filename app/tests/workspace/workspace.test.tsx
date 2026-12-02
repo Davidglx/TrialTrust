@@ -430,7 +430,7 @@ describe('connected screening workspace', () => {
       ),
     );
   });
-  it('shows the configured buyer on a free report for the sponsor wallet', async () => {
+  it('explains why the sponsor wallet cannot start a customer checkout', async () => {
     window.history.replaceState(null, '', '/workspace?run=' + runId);
     vi.mocked(client.runs.get).mockResolvedValue(completedRun());
     vi.stubGlobal(
@@ -438,7 +438,7 @@ describe('connected screening workspace', () => {
       vi.fn(async () =>
         Response.json({
           available: false,
-          buyerAccount: '3c72pVLFVLK6ts66wm5m81KYTQaozhYatQ1WmpqVRCdFnrg13L',
+          reason: 'service_wallet',
         }),
       ),
     );
@@ -448,7 +448,7 @@ describe('connected screening workspace', () => {
       />,
     );
     await screen.findByText('Free screening');
-    await screen.findByText(/reconnect with the Testnet buyer 3c72pV…g13L/);
+    await screen.findByText(/Switch to a customer wallet to pay/);
     expect(screen.queryByRole('link', { name: 'View transaction' })).toBeNull();
   });
   it('opens registry screening directly from a legacy free report for the buyer', async () => {

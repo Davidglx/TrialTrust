@@ -65,7 +65,6 @@ test('paid screening persists a sponsored transfer before submission and resumes
     .subarray(-32)
     .toString('hex');
   Object.assign(env.value, {
-    PAID_SCREENING_BUYER: buyer.address,
     PAID_SCREENING_RECIPIENT: payTo.address,
     PAID_SCREENING_SPONSOR: sponsor.address,
     PAID_SCREENING_SPONSOR_KEY: '11'.repeat(32),
@@ -155,9 +154,22 @@ test('paid screening persists a sponsored transfer before submission and resumes
   storage.assignOwner('patient', record.id, owner);
   assert.throws(
     () => payments.get(id, { ...session, account: payTo.address }),
-    /Testnet buyer/,
+    /separate from the sponsor and recipient/,
   );
   assert.throws(() => payments.get(id, session), /not found/);
+  assert.deepEqual(payments.browserAvailability(), {
+    available: false,
+    reason: 'testnet_required',
+  });
+  for (const serviceAccount of [sponsor, payTo]) {
+    assert.deepEqual(
+      payments.browserAvailability({
+        ...session,
+        account: AccountAddress.getAlias(serviceAccount, 42).address,
+      }),
+      { available: false, reason: 'service_wallet' },
+    );
+  }
   const realRecord = { ...patient(), provenance: 'real' as const };
   storage.savePatient(realRecord);
   storage.assignOwner('patient', realRecord.id, owner);
@@ -389,16 +401,25 @@ test('paid screening persists a sponsored transfer before submission and resumes
   assert.equal(runs.list(owner).length, 1);
 
   const browserId = randomUUID();
-  assert.ok(payments.browserAvailable(session));
-  assert.equal(
-    payments.browserAvailable({ ...session, account: payTo.address }),
-    false,
-  );
+  const nextBuyer = address(4);
+  const nextOwner = 'another-paid-screening-owner';
+  const nextSession = {
+    ...session,
+    account: nextBuyer.address,
+    owner: nextOwner,
+  };
+  const nextPatient = patient();
+  storage.savePatient(nextPatient);
+  storage.assignOwner('patient', nextPatient.id, nextOwner);
+  assert.deepEqual(payments.browserAvailability(session), { available: true });
+  assert.deepEqual(payments.browserAvailability(nextSession), {
+    available: true,
+  });
   const registryQuote = await payments.quoteRegistry(
     browserId,
-    record.id,
+    nextPatient.id,
     [registryTrial.id],
-    session,
+    nextSession,
   );
   assert.deepEqual(registryQuote.studies, [
     { id: registryTrial.id, title: registryTrial.title },
@@ -406,9 +427,9 @@ test('paid screening persists a sponsored transfer before submission and resumes
   assert.deepEqual(
     await payments.quoteRegistry(
       browserId,
-      record.id,
+      nextPatient.id,
       [registryTrial.id],
-      session,
+      nextSession,
     ),
     registryQuote,
   );
@@ -417,15 +438,32 @@ test('paid screening persists a sponsored transfer before submission and resumes
     nonce: SequenceNumber.create(2),
     allFinal: true,
   }));
-  const prepared = await payments.prepareBrowser(browserId, session);
+  let available = 0n;
+  t.mock.method(rpc, 'getAccountInfo', async (account: AccountAddress.Type) => {
+    assert.equal(account.address, nextBuyer.address);
+    return {
+      accountAvailableBalance: CcdAmount.fromMicroCcd(available),
+    } as AccountInfo;
+  });
+  await assert.rejects(
+    payments.prepareBrowser(browserId, nextSession),
+    /enough available CCD/,
+  );
+  assert.equal(payments.get(browserId, nextSession).status, 'quoted');
+  available = 10000n;
+  const prepared = await payments.prepareBrowser(browserId, nextSession);
   assert.equal(prepared.status, 'browser');
-  assert.equal(payments.get(browserId, session).runId, undefined);
-  assert.deepEqual(await payments.prepareBrowser(browserId, session), prepared);
+  assert.equal(payments.get(browserId, nextSession).runId, undefined);
+  assert.deepEqual(
+    await payments.prepareBrowser(browserId, nextSession),
+    prepared,
+  );
   const sponsored = Transaction.signableFromJSON(
     JSON.parse(prepared.sponsoredTransaction),
   );
   assert.equal(sponsored.version, 1);
   assert.ok(sponsored.signatures.sponsor);
+  assert.equal(sponsored.header.sender.address, nextBuyer.address);
   const signed = await Transaction.sign(
     sponsored,
     buildBasicAccountSigner(buyerKey),
@@ -434,7 +472,8 @@ test('paid screening persists a sponsored transfer before submission and resumes
     Transaction.finalize(signed),
   );
 
-  let browserStatus: 'pending' | 'wrong-memo' | 'confirmed' = 'pending';
+  let browserStatus: 'pending' | 'wrong-memo' | 'wrong-wallet' | 'confirmed' =
+    'pending';
   t.mock.method(
     rpc,
     'getBlockItemStatus',
@@ -448,13 +487,13 @@ test('paid screening persists a sponsored transfer before submission and resumes
           summary: {
             type: 'accountTransaction',
             transactionType: 'transferWithMemo',
-            sender: buyer,
+            sender: browserStatus === 'wrong-wallet' ? buyer : nextBuyer,
             sponsor: { sponsor },
             transfer: { to: payTo, amount: CcdAmount.fromMicroCcd(10000n) },
             memo: {
               memo: Buffer.from(
                 PaymentTransactionHelpers.memo(
-                  browserStatus === 'confirmed' ? browserId : id,
+                  browserStatus === 'wrong-memo' ? id : browserId,
                 ),
               ).toString('hex'),
             },
@@ -464,37 +503,51 @@ test('paid screening persists a sponsored transfer before submission and resumes
     },
   );
   assert.equal(
-    (await payments.confirmBrowser(browserId, browserHash, session)).runId,
+    (await payments.confirmBrowser(browserId, browserHash, nextSession)).runId,
     undefined,
   );
   browserStatus = 'wrong-memo';
   await assert.rejects(
-    payments.confirmBrowser(browserId, browserHash, session),
+    payments.confirmBrowser(browserId, browserHash, nextSession),
     /does not match the screening quote/,
   );
-  assert.equal(payments.get(browserId, session).runId, undefined);
+  assert.equal(payments.get(browserId, nextSession).runId, undefined);
+  await assert.rejects(
+    payments.confirmBrowser(browserId, browserHash, session),
+    /not found/,
+  );
+  browserStatus = 'wrong-wallet';
+  await assert.rejects(
+    payments.confirmBrowser(browserId, browserHash, nextSession),
+    /does not match the screening quote/,
+  );
   browserStatus = 'confirmed';
   await Promise.all([
-    payments.confirmBrowser(browserId, browserHash, session),
-    payments.confirmBrowser(browserId, browserHash, session),
+    payments.confirmBrowser(browserId, browserHash, nextSession),
+    payments.confirmBrowser(browserId, browserHash, nextSession),
   ]);
-  await waitForRun('completed', browserId);
+  await waitForRun('completed', browserId, nextOwner);
   assert.equal(
-    (await payments.confirmBrowser(browserId, browserHash, session)).runId,
+    (await payments.confirmBrowser(browserId, browserHash, nextSession)).runId,
     browserId,
   );
-  assert.equal(
-    runs.report(browserId, owner).report.payment?.transaction,
-    browserHash,
-  );
+  const browserReport = runs.report(browserId, nextOwner).report;
+  assert.equal(browserReport.payment?.transaction, browserHash);
+  assert.equal(browserReport.payment?.payer, nextBuyer.address);
+  assert.deepEqual(browserReport.trials, [registryTrial]);
   assert.equal(submissions.length, 1);
-  assert.equal(runs.list(owner).length, 2);
+  assert.equal(runs.list(owner).length, 1);
+  assert.equal(runs.list(nextOwner).length, 1);
 
-  async function waitForRun(stage: 'failed' | 'completed', runId = id) {
+  async function waitForRun(
+    stage: 'failed' | 'completed',
+    runId = id,
+    runOwner = owner,
+  ) {
     for (let attempt = 0; attempt < 100; attempt++) {
-      if (runs.get(runId, owner).stage === stage) return;
+      if (runs.get(runId, runOwner).stage === stage) return;
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    assert.equal(runs.get(runId, owner).stage, stage);
+    assert.equal(runs.get(runId, runOwner).stage, stage);
   }
 });

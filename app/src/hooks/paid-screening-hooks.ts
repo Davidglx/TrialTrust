@@ -3,13 +3,14 @@ import {
   approvePaidScreening,
   paidScreeningApi,
   paymentHashPattern,
+  type PaidScreeningAvailability,
   type PaidScreeningJob,
 } from '../helpers/paid-screening-helpers';
 import type { RunInput } from '../types/api-run';
 
 export function usePaidScreening(account?: string) {
   const [available, setAvailable] = useState(false);
-  const [buyerAccount, setBuyerAccount] = useState<string>();
+  const [unavailableReason, setUnavailableReason] = useState<PaidScreeningAvailability['reason']>();
   const [job, setJob] = useState<PaidScreeningJob>();
   const [hash, setHash] = useState('');
   const [error, setError] = useState('');
@@ -25,7 +26,7 @@ export function usePaidScreening(account?: string) {
     operation.current = controller;
     active.current = false;
     setAvailable(false);
-    setBuyerAccount(undefined);
+    setUnavailableReason(undefined);
     setJob(undefined);
     setHash('');
     setError('');
@@ -35,9 +36,9 @@ export function usePaidScreening(account?: string) {
     if (account) {
       void (async () => {
         try {
-          const { available: enabled, buyerAccount: buyer } = await paidScreeningApi.available();
+          const { available: enabled, reason } = await paidScreeningApi.available();
           if (controller.signal.aborted) return;
-          setBuyerAccount(buyer);
+          setUnavailableReason(reason);
           if (!enabled) return;
           const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
           if (!saved || typeof saved.id !== 'string' || !/^[a-f0-9-]{36}$/.test(saved.id)) {
@@ -181,7 +182,7 @@ export function usePaidScreening(account?: string) {
 
   return {
     available,
-    buyerAccount,
+    unavailableReason,
     job,
     quote,
     hash,

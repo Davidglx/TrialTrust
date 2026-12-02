@@ -265,8 +265,9 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
   const env = environment();
   env.value.WALLET_AUTH_ENABLED = 'true';
   env.value.WALLET_ALLOWED_ORIGINS += ',https://trusted.example';
-  env.value.PAID_SCREENING_BUYER = account;
-  env.value.PAID_SCREENING_RECIPIENT = other;
+  env.value.PAID_SCREENING_RECIPIENT = AccountAddress.fromBuffer(
+    new Uint8Array(32).fill(4).buffer,
+  ).address;
   env.value.PAID_SCREENING_SPONSOR = AccountAddress.fromBuffer(
     new Uint8Array(32).fill(3).buffer,
   ).address;
@@ -410,7 +411,6 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
   assert.equal(browserAvailability.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await browserAvailability.json(), {
     available: true,
-    buyerAccount: account,
   });
   assert.deepEqual(
     await (
@@ -421,7 +421,7 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
         'https://trusted.example',
       )
     ).json(),
-    { available: false, buyerAccount: account },
+    { available: true },
   );
   const paymentPath = `/screening-payments/${randomUUID()}`;
   const paymentRequest = {
@@ -438,7 +438,7 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
         'https://trusted.example',
       )
     ).status,
-    403,
+    404,
   );
   const quote = await request(paymentPath, paymentRequest, first);
   assert.equal(quote.status, 402);
@@ -446,9 +446,29 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
   const quoted = decodePaymentRequiredHeader(
     quote.headers.get('payment-required')!,
   );
-  assert.equal(quoted.accepts[0].payTo, other);
+  assert.equal(quoted.accepts[0].payTo, env.value.PAID_SCREENING_RECIPIENT);
   assert.equal(quoted.resource.url, `${origin}/api${paymentPath}/settle`);
   assert.equal((await request(paymentPath, undefined, first)).status, 200);
+  assert.equal(
+    (await request(paymentPath, undefined, second, 'https://trusted.example'))
+      .status,
+    404,
+  );
+  const customerRecord = await (
+    await request(
+      '/patients',
+      { text: 'Second synthetic sample' },
+      second,
+      'https://trusted.example',
+    )
+  ).json();
+  const customerQuote = await request(
+    `/screening-payments/${randomUUID()}`,
+    { ...paymentRequest, patientId: customerRecord.id },
+    second,
+    'https://trusted.example',
+  );
+  assert.equal(customerQuote.status, 402);
   assert.equal(
     (
       await request(

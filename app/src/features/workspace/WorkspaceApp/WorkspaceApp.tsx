@@ -8,7 +8,6 @@ import { ChevronRight, LoaderCircle, Plus } from 'lucide-react';
 import type { WorkspaceStep, SyntheticCase } from '../../../types/workspace';
 import type { PatientInput, PatientProvenance } from '../../../types/api-patient';
 import type { RunInput } from '../../../types/api-run';
-import { WalletHelpers } from '../../../helpers/wallet-helpers';
 import { AgentHelpers } from '../../../helpers/agent-helpers';
 import { useAgentConnection } from '../../../hooks/workspace-hooks';
 import { usePatientIntake } from '../../../hooks/workspace-hooks';
@@ -86,9 +85,9 @@ export default function WorkspaceApp({
         ? 'Finish the checkout shown above before starting another paid screening.'
         : payment.available
           ? 'Review the Testnet payment before screening the selected studies.'
-          : payment.buyerAccount
-            ? `Disconnect and reconnect with the Testnet buyer ${WalletHelpers.walletAccountLabel(payment.buyerAccount)}.`
-            : 'Registry screening requires a configured Testnet buyer.';
+          : payment.unavailableReason === 'service_wallet'
+            ? 'Switch to a customer wallet to pay. The sponsor and recipient wallets are reserved for settlement.'
+            : 'Testnet checkout is currently unavailable.';
   const connection = useAgentConnection(client, agent.revision);
   const initialRun = useRef(AgentHelpers.readRunId(window.location.search));
   const restore = useRef<AbortController | null>(null);
