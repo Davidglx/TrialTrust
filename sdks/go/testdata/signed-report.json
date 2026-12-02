@@ -1,0 +1,36 @@
+{
+  "report": {
+    "version": "1",
+    "payment": {
+      "asset": "CCD",
+      "amount": "10000"
+    },
+    "requiresHumanReview": true,
+    "profile": {
+      "facts": [],
+      "conditions": [
+        "Asthma <A&B> 𐀀",
+        " "
+      ],
+      "ageYears": 55.5
+    },
+    "futureFields": {
+      "": 1e-7,
+      "𐀀": 1e+21,
+      "controls": "\u0000\n\t\\\"",
+      "zero": 0
+    }
+  },
+  "receipt": {
+    "algorithm": "Ed25519",
+    "reportDigest": "7956bb5737533a66668e58126032f673ff384ae032268c767b672421c4ffab33",
+    "signature": "tg3L/oqnmkeIRx8wssn7w2XGv9J8OnLsmhVt3JNZmrmtRHWdofRADRunhQoFzbh6iwQz1LnQRun40jyujcmVCg==",
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAIVL40Zt5HSRFMkLhXy6rbLfP+ntqXtMAl5YOBpiB2xI=\n-----END PUBLIC KEY-----\n",
+    "keyId": "eafacfc8fe1a7cd83e95a451e44f346fcc9a296ca3f9ceca8a3f31d2a7e21d2a",
+    "anchoring": "not_anchored",
+    "payment": {
+      "amount": "10000",
+      "asset": "CCD"
+    }
+  }
+}

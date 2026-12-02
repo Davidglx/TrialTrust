@@ -8,7 +8,7 @@ A clinical trial prescreening workspace with accountable agents.
 - `agents/` contains the NestJS coordinator and screening backend, real trial retrieval, patient imports, signed reports, and tests. See [backend setup and API](agents/README.md).
 - `ml-service/` contains local BM25 and MedCPT retrieval, a trained relevance reranker, a FastAPI service, and a reproducible public-data benchmark. See [ML setup and evaluation](ml-service/README.md).
 - `smart-contracts/` is reserved for the Rust receipt contract.
-- `sdks/` contains the [TypeScript SDK](sdks/typescript/README.md) for registry search, runs, and signed reports.
+- `sdks/` contains the [TypeScript and Go SDKs](sdks/README.md) for registry search, runs, and signed reports.
 
 The interface uses self-hosted Geist and Inter Tight fonts, direction-aware page transitions and section entrances, and a pointer-responsive wire sculpture drawn in TypeScript. Text stays visible throughout navigation. Reduced-motion preferences disable section movement.
 
