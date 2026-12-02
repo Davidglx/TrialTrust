@@ -35,6 +35,10 @@ Registry searches retain full protocols even when they exceed 80 criterion block
 
 Paid screening is opt-in. Configure `PAID_SCREENING_BUYER`, `PAID_SCREENING_RECIPIENT`, `PAID_SCREENING_SPONSOR`, and `PAID_SCREENING_SPONSOR_KEY` in the server environment. Use three distinct Testnet accounts and a dedicated sponsor with a funded single-key account. The buyer pays the quoted CCD amount and the sponsor pays network fees. `PAID_SCREENING_MICRO_CCD` defaults to 10,000 (0.01 CCD) and accepts up to 1,000,000 (1 CCD). Enable wallet authentication and configure the screening model as for ordinary workspace runs.
 
+In the workspace, sign in with the configured Testnet buyer and save a synthetic record. Open **Find trials → Provided protocol**, enter a protocol, and choose **Start paid screening**. Review the quote, then choose **Approve in wallet**. Once the transfer finalizes, choose **Open paid screening run**. If you close the page during payment, return to the same browser and use **Check payment** with the transaction hash from the wallet activity. A failed or cancelled paid run offers **Retry paid screening** with the same payment. The completed run links to the transaction under **Report verification**.
+
+### Command-line demo
+
 Build with `npm run build --prefix agents`. For the local demo command, set `PAID_SCREENING_BUYER` and its single-key `PAID_SCREENING_BUYER_KEY` in the client environment. Set `PAID_SCREENING_API_ORIGIN` to the loopback app origin if it differs from `http://localhost:4180`. Use that same origin for the server's `CORS_ORIGIN`.
 
 1. Run `npm run paid-screening --prefix agents -- sample` to save a synthetic record under the buyer's wallet. Put the returned `patientId` and a `trial` object with `id`, `title`, `conditions`, and `eligibilityText` in a local request JSON file.

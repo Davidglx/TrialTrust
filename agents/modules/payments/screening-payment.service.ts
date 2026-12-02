@@ -103,6 +103,86 @@ export class ScreeningPaymentService {
     return this.view(this.load(id, session));
   }
 
+  browserAvailable(session?: WalletSession): boolean {
+    return Boolean(
+      this.environment.PAID_SCREENING_BUYER &&
+      session?.network === 'testnet' &&
+      session.account === this.environment.PAID_SCREENING_BUYER,
+    );
+  }
+
+  async prepareBrowser(id: string, session?: WalletSession) {
+    const job = this.load(id, session);
+    if (job.expiresAt <= Date.now())
+      throw new ConflictException('This wallet quote has expired');
+    if (job.state.status === 'browser')
+      return {
+        ...this.view(job),
+        sponsoredTransaction: job.state.sponsoredTransaction,
+      };
+    if (job.state.status !== 'quoted' || this.processing.has(id))
+      throw new ConflictException('The payment is already being processed');
+    this.processing.add(id);
+    try {
+      this.runs.checkCapacity(job.input, job.owner);
+      await this.verifySpecialist();
+      const sponsoredTransaction = await this.concordium.prepareBrowser(job);
+      const updated: ScreeningPaymentJob = {
+        ...job,
+        state: { status: 'browser', sponsoredTransaction },
+      };
+      if (!this.storage.updatePaymentJob(job, updated))
+        throw new ConflictException('The payment changed. Check its status.');
+      return { ...this.view(updated), sponsoredTransaction };
+    } finally {
+      this.processing.delete(id);
+    }
+  }
+
+  async confirmBrowser(
+    id: string,
+    transaction: string,
+    session?: WalletSession,
+  ) {
+    const job = this.load(id, session);
+    if (this.processing.has(id)) return this.view(job);
+    if (job.state.status === 'settled') {
+      if (job.state.payment.transaction !== transaction)
+        throw new ConflictException(
+          'This job was settled with a different transaction',
+        );
+      return this.settle(id, undefined, session);
+    }
+    if (job.state.status !== 'browser')
+      throw new ConflictException('This job has no prepared wallet transfer');
+
+    this.processing.add(id);
+    try {
+      const payment = await this.concordium.confirmBrowser(job, transaction);
+      if (!payment) return this.view(job);
+      const updated: ScreeningPaymentJob = {
+        ...job,
+        state: { status: 'settled', payment },
+      };
+      if (!this.storage.updatePaymentJob(job, updated))
+        return this.get(id, session);
+      this.runs.createPaid(job.input, job.owner, job.id, payment);
+      return this.view(updated);
+    } finally {
+      this.processing.delete(id);
+    }
+  }
+
+  private async verifySpecialist() {
+    try {
+      await this.registry.requireVerifiedSpecialist();
+    } catch (error) {
+      if (error instanceof AgentError)
+        throw new ServiceUnavailableException(error.message);
+      throw error;
+    }
+  }
+
   async settle(
     id: string,
     payload: PaymentPayload | undefined,
@@ -116,13 +196,7 @@ export class ScreeningPaymentService {
         if (Date.now() >= job.expiresAt)
           throw new ConflictException('This payment quote expired');
         this.runs.checkCapacity(job.input, job.owner);
-        try {
-          await this.registry.requireVerifiedSpecialist();
-        } catch (error) {
-          if (error instanceof AgentError)
-            throw new ServiceUnavailableException(error.message);
-          throw error;
-        }
+        await this.verifySpecialist();
         const state = await this.concordium.prepare(job, payload);
         const updated = { ...job, state };
         if (!this.storage.updatePaymentJob(job, updated))
@@ -180,13 +254,16 @@ export class ScreeningPaymentService {
       id: job.id,
       status: job.state.status,
       expiresAt: job.expiresAt,
-      quote: job.state.status === 'quoted' ? job.quote : undefined,
+      quote:
+        job.state.status === 'quoted' || job.state.status === 'browser'
+          ? job.quote
+          : undefined,
       transaction:
         job.state.status === 'settled'
           ? job.state.payment.transaction
-          : job.state.status === 'quoted'
-            ? undefined
-            : job.state.transaction,
+          : job.state.status === 'pending' || job.state.status === 'rejected'
+            ? job.state.transaction
+            : undefined,
       payment: job.state.status === 'settled' ? job.state.payment : undefined,
       runId: run?.id,
       runStage: run?.stage,

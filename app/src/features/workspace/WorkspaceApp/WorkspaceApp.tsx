@@ -16,6 +16,8 @@ import { useAgentRun } from '../../../hooks/workspace-hooks';
 import { RunHistory } from '../RunHistory/RunHistory';
 import { WorkspaceSidebar } from '../WorkspaceSidebar/WorkspaceSidebar';
 import { PatientIntake } from '../PatientIntake/PatientIntake';
+import { usePaidScreening } from '../../../hooks/paid-screening-hooks';
+import { PaidScreening } from '../PaidScreening/PaidScreening';
 import { TrialDiscovery } from '../TrialDiscovery/TrialDiscovery';
 import { AgentRunPanel } from '../AgentRunPanel/AgentRunPanel';
 import { EvidenceReport } from '../EvidenceReport/EvidenceReport';
@@ -75,10 +77,16 @@ export default function WorkspaceApp({
   const intake = usePatientIntake(client);
   const discovery = useTrialDiscovery(client);
   const agent = useAgentRun(client);
+  const payment = usePaidScreening(walletSession?.account);
   const connection = useAgentConnection(client, agent.revision);
   const initialRun = useRef(AgentHelpers.readRunId(window.location.search));
   const restore = useRef<AbortController | null>(null);
   const locked = Boolean(agent.run && !AgentHelpers.isTerminalRun(agent.run.stage));
+  const canRetryPaidRun = Boolean(
+    payment.available &&
+    agent.run?.payment?.payer === walletSession?.account &&
+    (agent.run?.stage === 'failed' || agent.run?.stage === 'cancelled'),
+  );
   function rememberRun(id: string | null) {
     initialRun.current = id;
     const url = new URL(window.location.href);
@@ -108,6 +116,7 @@ export default function WorkspaceApp({
           failure instanceof Error ? failure.message : 'The patient sources could not be loaded.',
         );
     }
+    return !controller.signal.aborted;
   }
   useEffect(() => {
     const id = initialRun.current;
@@ -254,6 +263,7 @@ export default function WorkspaceApp({
                 Opening saved run…
               </p>
             )}
+            <PaidScreening payment={payment} locked={locked || agent.busy} onOpen={openRun} />
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={step}
@@ -297,6 +307,12 @@ export default function WorkspaceApp({
                     busy={agent.busy}
                     locked={locked || agent.busy}
                     onStart={(input) => void start(input)}
+                    onPaidStart={
+                      payment.available && !payment.job && intake.patient.provenance === 'synthetic'
+                        ? (input) => void payment.quote(input)
+                        : undefined
+                    }
+                    paidBusy={payment.busy}
                   />
                 )}
                 {step === 'run' && agent.run && (
@@ -307,6 +323,16 @@ export default function WorkspaceApp({
                     busy={agent.busy}
                     onCancel={() => void agent.cancel()}
                     onReport={() => setStep('report')}
+                    onRetryPayment={
+                      canRetryPaidRun
+                        ? () => {
+                            const run = agent.run;
+                            if (run?.payment)
+                              void payment.retryRun(run.id, run.payment.transaction, openRun);
+                          }
+                        : undefined
+                    }
+                    retryingPayment={payment.busy}
                     onTrials={() => setStep('trials')}
                   />
                 )}

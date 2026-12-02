@@ -374,11 +374,95 @@ test('paid screening persists a sponsored transfer before submission and resumes
   assert.equal(submissions.length, 1);
   assert.equal(runs.list(owner).length, 1);
 
-  async function waitForRun(stage: 'failed' | 'completed') {
+  const browserId = randomUUID();
+  assert.ok(payments.browserAvailable(session));
+  assert.equal(
+    payments.browserAvailable({ ...session, account: payTo.address }),
+    false,
+  );
+  payments.quote(browserId, record.id, provided, session);
+  t.mock.method(rpc, 'getNextAccountNonce', async () => ({
+    nonce: SequenceNumber.create(2),
+    allFinal: true,
+  }));
+  const prepared = await payments.prepareBrowser(browserId, session);
+  assert.equal(prepared.status, 'browser');
+  assert.equal(payments.get(browserId, session).runId, undefined);
+  assert.deepEqual(await payments.prepareBrowser(browserId, session), prepared);
+  const sponsored = Transaction.signableFromJSON(
+    JSON.parse(prepared.sponsoredTransaction),
+  );
+  assert.equal(sponsored.version, 1);
+  assert.ok(sponsored.signatures.sponsor);
+  const signed = await Transaction.sign(
+    sponsored,
+    buildBasicAccountSigner(buyerKey),
+  );
+  const browserHash = PaymentTransactionHelpers.hash(
+    Transaction.finalize(signed),
+  );
+
+  let browserStatus: 'pending' | 'wrong-memo' | 'confirmed' = 'pending';
+  t.mock.method(
+    rpc,
+    'getBlockItemStatus',
+    async (hash: TransactionHash.Type) => {
+      assert.equal(TransactionHash.toHexString(hash), browserHash);
+      if (browserStatus === 'pending')
+        throw Object.assign(new Error('Not found'), { code: 'NOT_FOUND' });
+      return {
+        status: 'finalized',
+        outcome: {
+          summary: {
+            type: 'accountTransaction',
+            transactionType: 'transferWithMemo',
+            sender: buyer,
+            sponsor: { sponsor },
+            transfer: { to: payTo, amount: CcdAmount.fromMicroCcd(10000n) },
+            memo: {
+              memo: Buffer.from(
+                PaymentTransactionHelpers.memo(
+                  browserStatus === 'confirmed' ? browserId : id,
+                ),
+              ).toString('hex'),
+            },
+          },
+        },
+      };
+    },
+  );
+  assert.equal(
+    (await payments.confirmBrowser(browserId, browserHash, session)).runId,
+    undefined,
+  );
+  browserStatus = 'wrong-memo';
+  await assert.rejects(
+    payments.confirmBrowser(browserId, browserHash, session),
+    /does not match the screening quote/,
+  );
+  assert.equal(payments.get(browserId, session).runId, undefined);
+  browserStatus = 'confirmed';
+  await Promise.all([
+    payments.confirmBrowser(browserId, browserHash, session),
+    payments.confirmBrowser(browserId, browserHash, session),
+  ]);
+  await waitForRun('completed', browserId);
+  assert.equal(
+    (await payments.confirmBrowser(browserId, browserHash, session)).runId,
+    browserId,
+  );
+  assert.equal(
+    runs.report(browserId, owner).report.payment?.transaction,
+    browserHash,
+  );
+  assert.equal(submissions.length, 1);
+  assert.equal(runs.list(owner).length, 2);
+
+  async function waitForRun(stage: 'failed' | 'completed', runId = id) {
     for (let attempt = 0; attempt < 100; attempt++) {
-      if (runs.get(id, owner).stage === stage) return;
+      if (runs.get(runId, owner).stage === stage) return;
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    assert.equal(runs.get(id, owner).stage, stage);
+    assert.equal(runs.get(runId, owner).stage, stage);
   }
 });

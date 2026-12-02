@@ -18,6 +18,7 @@ export type PaymentState =
       signedTransaction: string;
       transaction: string;
     }
+  | { status: 'browser'; sponsoredTransaction: string }
   | { status: 'settled'; payment: ScreeningPayment }
   | { status: 'rejected'; transaction: string };
 

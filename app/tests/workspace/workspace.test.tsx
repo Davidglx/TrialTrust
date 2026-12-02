@@ -2,6 +2,18 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { StrictMode } from 'react';
+import {
+  AccountAddress,
+  Cbor,
+  CcdAmount,
+  DataBlob,
+  SequenceNumber,
+  Transaction,
+  TransactionExpiry,
+  buildBasicAccountSigner,
+} from '@concordium/web-sdk';
+import { WalletHelpers } from '../../src/helpers/wallet-helpers';
+import type { BrowserWallet } from '../../src/types/wallet';
 import { AgentHelpers, AgentApiError } from '../../src/helpers/agent-helpers';
 import WorkspaceApp from '../../src/features/workspace/WorkspaceApp/WorkspaceApp';
 import { fakeClient, patientId, queuedRun, runId, trial, completedRun } from './fixtures';
@@ -32,6 +44,178 @@ async function saveSample(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('heading', { name: 'Find the right trials to review' });
 }
 describe('connected screening workspace', () => {
+  it('requires wallet approval and resumes the paid run after a reload without sending twice', async () => {
+    const user = userEvent.setup();
+    const address = (byte: number) =>
+      AccountAddress.fromBuffer(new Uint8Array(32).fill(byte).buffer);
+    const buyer = address(1);
+    const payTo = address(2);
+    const sponsor = address(3);
+    const hash = 'e'.repeat(64);
+    const expiry = Math.floor(Date.now() / 1000 + 300);
+    const prepared = await Transaction.sponsor(
+      Transaction.transfer(
+        { toAddress: payTo, amount: CcdAmount.fromMicroCcd(10000n) },
+        new DataBlob(Uint8Array.from(Cbor.toBuffer(Cbor.encode(runId))).buffer),
+      )
+        .addMetadata({
+          sender: buyer,
+          nonce: SequenceNumber.create(1),
+          expiry: TransactionExpiry.fromEpochSeconds(expiry),
+        })
+        .addSponsor(sponsor)
+        .build(),
+      buildBasicAccountSigner('19'.repeat(32)),
+    );
+    const wrongMemoTransaction = Transaction.toJSONString({
+      ...prepared,
+      payload: { ...prepared.payload, memo: new DataBlob(new Uint8Array([1]).buffer) },
+    });
+    const sponsoredTransaction = Transaction.toJSONString(prepared);
+    const quote = {
+      id: runId,
+      status: 'quoted',
+      expiresAt: expiry * 1000,
+      quote: {
+        accepts: [
+          {
+            network: 'ccd:4221332d34e1694168c2a0c0b3fd0f27',
+            asset: 'CCD',
+            amount: '10000',
+            payTo: payTo.address,
+            extra: { feePayer: sponsor.address, expiresAt: expiry },
+          },
+        ],
+      },
+    };
+    const preparedJob = { ...quote, status: 'browser', sponsoredTransaction };
+    let confirmAttempts = 0;
+    let sponsoredResponse = wrongMemoTransaction;
+    let chain = '0'.repeat(64);
+    const api = vi.fn(async (url: string, request: RequestInit) => {
+      if (url.endsWith('/browser') && request.method === 'GET')
+        return Response.json({ available: true });
+      if (url.endsWith('/browser/confirm')) {
+        expect(JSON.parse(String(request.body))).toEqual({ transaction: hash });
+        confirmAttempts++;
+        if (confirmAttempts === 1)
+          return Response.json({ message: 'The connection closed' }, { status: 503 });
+        return Response.json({ id: runId, runId, status: 'settled', transaction: hash });
+      }
+      if (url.endsWith('/browser'))
+        return Response.json({ ...preparedJob, sponsoredTransaction: sponsoredResponse });
+      if (request.method === 'POST') {
+        expect(JSON.parse(String(request.body))).toMatchObject({
+          patientId,
+          trial: { title: 'Synthetic demo protocol' },
+        });
+        return Response.json(quote, { status: 402 });
+      }
+      return Response.json(preparedJob);
+    });
+    vi.stubGlobal('fetch', api);
+    const sendSponsoredTransaction = vi.fn(async () => hash);
+    const detect = vi.spyOn(WalletHelpers, 'detectBrowserWallet').mockResolvedValue({
+      getSelectedChain: async () => chain,
+      getMostRecentlySelectedAccount: async () => buyer.address,
+      sendSponsoredTransaction,
+    } as unknown as BrowserWallet);
+    const session = {
+      account: buyer.address,
+      network: 'testnet' as const,
+      expiresAt: Date.now() + 60000,
+    };
+    const storageKey = `trialtrust:screening-payment:${buyer.address}`;
+    try {
+      vi.mocked(client.runs.get)
+        .mockResolvedValueOnce({
+          ...queuedRun(),
+          stage: 'failed',
+          payment: {
+            scheme: 'exact',
+            network: 'ccd:4221332d34e1694168c2a0c0b3fd0f27',
+            asset: 'CCD',
+            amount: '10000',
+            payer: buyer.address,
+            payTo: payTo.address,
+            transaction: hash,
+          },
+        })
+        .mockResolvedValue(completedRun());
+      const view = render(<WorkspaceApp walletSession={session} />);
+      await saveSample(user);
+      await user.click(screen.getByRole('tab', { name: 'Provided protocol' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Protocol title' }), {
+        target: { value: 'Synthetic demo protocol' },
+      });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Eligibility criteria' }), {
+        target: { value: 'Inclusion criteria:\n- Adults' },
+      });
+      await user.click(await screen.findByRole('button', { name: 'Start paid screening' }));
+      expect(await screen.findByText(/0.01 CCD on Concordium Testnet/)).toBeTruthy();
+      expect(sendSponsoredTransaction).not.toHaveBeenCalled();
+      await user.click(screen.getByRole('button', { name: 'Approve in wallet' }));
+      await screen.findByText('Select the connected Testnet account in Concordium Wallet.');
+      chain = '4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796';
+      await user.click(screen.getByRole('button', { name: 'Approve in wallet' }));
+      await screen.findByText('The wallet transfer does not match the reviewed Testnet quote.');
+      expect(sendSponsoredTransaction).not.toHaveBeenCalled();
+      sponsoredResponse = sponsoredTransaction;
+      await user.click(screen.getByRole('button', { name: 'Approve in wallet' }));
+      await screen.findByText('The connection closed');
+      expect(sendSponsoredTransaction).toHaveBeenCalledTimes(1);
+      expect(localStorage.getItem(storageKey)).toContain(hash);
+      view.unmount();
+
+      render(<WorkspaceApp walletSession={session} />);
+      await user.click(await screen.findByRole('button', { name: 'Open paid screening run' }));
+      await user.click(await screen.findByRole('button', { name: 'Retry paid screening' }));
+      await screen.findByText('Report verification');
+      expect(confirmAttempts).toBe(3);
+      expect(sendSponsoredTransaction).toHaveBeenCalledTimes(1);
+      expect(client.runs.create).not.toHaveBeenCalled();
+      await waitFor(() => expect(localStorage.getItem(storageKey)).toBeNull());
+    } finally {
+      detect.mockRestore();
+      localStorage.removeItem(storageKey);
+    }
+  }, 10000);
+  it('recovers an expired quote from wallet activity when the wallet did not return a hash', async () => {
+    const user = userEvent.setup();
+    const account = 'recovery-wallet';
+    const session = { account, network: 'testnet' as const, expiresAt: Date.now() + 60000 };
+    const storageKey = `trialtrust:screening-payment:${account}`;
+    const hash = 'f'.repeat(64);
+    const expiresAt = Date.now() - 1000;
+    localStorage.setItem(storageKey, JSON.stringify({ id: runId }));
+    const api = vi.fn(async (url: string, request: RequestInit) => {
+      if (url.endsWith('/browser')) return Response.json({ available: true });
+      if (url.endsWith('/confirm')) {
+        expect(JSON.parse(String(request.body))).toEqual({ transaction: hash });
+        return Response.json({ id: runId, expiresAt, runId, status: 'settled', transaction: hash });
+      }
+      return Response.json({ id: runId, expiresAt, status: 'browser' });
+    });
+    vi.stubGlobal('fetch', api);
+    const detect = vi.spyOn(WalletHelpers, 'detectBrowserWallet');
+    try {
+      render(<WorkspaceApp walletSession={session} />);
+      expect(await screen.findByText(/This quote has expired/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Approve in wallet' })).toBeNull();
+      const check = screen.getByRole<HTMLButtonElement>('button', { name: 'Check payment' });
+      expect(check.disabled).toBe(true);
+      fireEvent.change(screen.getByRole('textbox', { name: 'Testnet transaction hash' }), {
+        target: { value: hash.toUpperCase() },
+      });
+      await user.click(check);
+      expect(await screen.findByText(/Testnet payment verified/)).toBeTruthy();
+      expect(detect).not.toHaveBeenCalled();
+      expect(localStorage.getItem(storageKey)).toContain(hash);
+    } finally {
+      detect.mockRestore();
+      localStorage.removeItem(storageKey);
+    }
+  });
   it('completes patient intake, real-trial selection, live run and cited report review', async () => {
     const user = userEvent.setup();
     render(<WorkspaceApp />);

@@ -18,15 +18,17 @@ export abstract class PaymentTransactionHelpers {
       .digest('hex');
   }
 
+  public static memo(jobId: string) {
+    return Uint8Array.from(Cbor.toBuffer(Cbor.encode(jobId)));
+  }
+
   public static build(
     jobId: string,
     requirements: PaymentRequirements,
     buyer: string,
     nonce: number,
   ) {
-    const memo = new DataBlob(
-      Uint8Array.from(Cbor.toBuffer(Cbor.encode(jobId))).buffer,
-    );
+    const memo = new DataBlob(this.memo(jobId).buffer);
     return Transaction.transfer(
       {
         toAddress: AccountAddress.fromBase58(requirements.payTo),

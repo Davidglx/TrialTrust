@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   OnModuleDestroy,
@@ -28,6 +29,7 @@ import { CanonicalJsonHelpers } from '../../helpers/canonical-json.js';
 import { PaymentTransactionHelpers } from '../../helpers/payment-transaction.js';
 import type {
   PaymentState,
+  ScreeningPayment,
   ScreeningPaymentJob,
 } from '../../types/screening-payment.js';
 
@@ -148,10 +150,61 @@ export class ConcordiumPaymentService implements OnModuleDestroy {
     };
   }
 
+  async prepareBrowser(job: ScreeningPaymentJob): Promise<string> {
+    await this.checkNetwork();
+    const { nonce, allFinal } = await this.client.getNextAccountNonce(
+      AccountAddress.fromBase58(job.buyer),
+    );
+    const sequence = Number(nonce.toJSON());
+    if (!allFinal || !Number.isSafeInteger(sequence))
+      throw new ConflictException(
+        'Wait for the buyer’s previous Testnet transaction to finalize',
+      );
+    const transfer = PaymentTransactionHelpers.build(
+      job.id,
+      job.quote.accepts[0],
+      job.buyer,
+      sequence,
+    );
+    const sponsored = await Transaction.sponsor(
+      transfer,
+      buildBasicAccountSigner(this.environment.PAID_SCREENING_SPONSOR_KEY),
+    );
+    return Transaction.toJSONString(sponsored);
+  }
+
+  async confirmBrowser(job: ScreeningPaymentJob, transaction: string) {
+    await this.checkNetwork();
+    const status = await this.client
+      .getBlockItemStatus(TransactionHash.fromHexString(transaction))
+      .catch((error) => {
+        if (error?.code === 'NOT_FOUND') return undefined;
+        throw error;
+      });
+    if (status?.status !== 'finalized') return undefined;
+    const summary = status.outcome.summary;
+    const offer = job.quote.accepts[0];
+    if (
+      summary?.type !== 'accountTransaction' ||
+      summary.transactionType !== 'transferWithMemo' ||
+      summary.sender.address !== job.buyer ||
+      summary.sponsor?.sponsor.address !== offer.extra.feePayer ||
+      summary.transfer.to.address !== offer.payTo ||
+      CcdAmount.toMicroCcd(summary.transfer.amount).toString() !==
+        offer.amount ||
+      summary.memo.memo !==
+        Buffer.from(PaymentTransactionHelpers.memo(job.id)).toString('hex')
+    )
+      throw new BadRequestException(
+        'This finalized transaction does not match the screening quote',
+      );
+    return this.payment(job, transaction);
+  }
+
   async confirm(
     job: ScreeningPaymentJob,
     state: Extract<PaymentState, { status: 'pending' }>,
-  ): Promise<Exclude<PaymentState, { status: 'quoted' }>> {
+  ): Promise<Exclude<PaymentState, { status: 'quoted' | 'browser' }>> {
     const signed = Transaction.finalize(
       Transaction.signableFromJSON(JSON.parse(state.signedTransaction)),
     );
@@ -208,17 +261,22 @@ export class ConcordiumPaymentService implements OnModuleDestroy {
         'Finalized payment could not be verified',
       );
     }
+    return { status: 'settled', payment: this.payment(job, transaction) };
+  }
+
+  private payment(
+    job: ScreeningPaymentJob,
+    transaction: string,
+  ): ScreeningPayment {
+    const offer = job.quote.accepts[0];
     return {
-      status: 'settled',
-      payment: {
-        scheme: 'exact',
-        network: TESTNET_PAYMENT_NETWORK,
-        asset: 'CCD',
-        amount: offer.amount,
-        payer: job.buyer,
-        payTo: offer.payTo,
-        transaction,
-      },
+      scheme: 'exact',
+      network: TESTNET_PAYMENT_NETWORK,
+      asset: 'CCD',
+      amount: offer.amount,
+      payer: job.buyer,
+      payTo: offer.payTo,
+      transaction,
     };
   }
 

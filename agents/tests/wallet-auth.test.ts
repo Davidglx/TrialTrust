@@ -402,6 +402,24 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
   );
   assert.equal(created.status, 201);
   const saved = await created.json();
+  const browserAvailability = await request(
+    '/screening-payments/browser',
+    undefined,
+    first,
+  );
+  assert.equal(browserAvailability.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await browserAvailability.json(), { available: true });
+  assert.deepEqual(
+    await (
+      await request(
+        '/screening-payments/browser',
+        undefined,
+        second,
+        'https://trusted.example',
+      )
+    ).json(),
+    { available: false },
+  );
   const paymentPath = `/screening-payments/${randomUUID()}`;
   const paymentRequest = {
     patientId: saved.id,
@@ -428,6 +446,26 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
   assert.equal(quoted.accepts[0].payTo, other);
   assert.equal(quoted.resource.url, `${origin}/api${paymentPath}/settle`);
   assert.equal((await request(paymentPath, undefined, first)).status, 200);
+  assert.equal(
+    (
+      await request(
+        paymentPath + '/browser/confirm',
+        { transaction: 'invalid' },
+        first,
+      )
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await request(
+        paymentPath + '/browser/confirm',
+        { transaction: 'a'.repeat(64) },
+        first,
+      )
+    ).status,
+    409,
+  );
   const invalidProof = await fetch(base + paymentPath + '/settle', {
     method: 'POST',
     headers: {

@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   Param,
   ParseUUIDPipe,
@@ -46,6 +47,41 @@ export class ScreeningPaymentController {
     return this.respond(job, response);
   }
 
+  @Get('browser')
+  @Header('Cache-Control', 'no-store')
+  browserAvailable(@Req() request: WalletRequest) {
+    return { available: this.payments.browserAvailable(request.walletSession) };
+  }
+
+  @Post(':id/browser')
+  prepareBrowser(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: WalletRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    return this.payments.prepareBrowser(id, request.walletSession);
+  }
+
+  @Post(':id/browser/confirm')
+  confirmBrowser(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+    @Req() request: WalletRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const input = ValidationHelpers.parseInput(
+      z.object({ transaction: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
+      body,
+    );
+    response.setHeader('Cache-Control', 'no-store');
+    return this.payments.confirmBrowser(
+      id,
+      input.transaction,
+      request.walletSession,
+    );
+  }
+
   @Get(':id')
   get(
     @Param('id', ParseUUIDPipe) id: string,
@@ -85,7 +121,7 @@ export class ScreeningPaymentController {
     response: Response,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    if (job.quote) {
+    if (job.status === 'quoted' && job.quote) {
       response.setHeader(
         'PAYMENT-REQUIRED',
         encodePaymentRequiredHeader(job.quote),
@@ -93,6 +129,7 @@ export class ScreeningPaymentController {
       response.status(402);
     } else if (
       job.status === 'pending' ||
+      job.status === 'browser' ||
       (job.status === 'settled' && !job.runId)
     ) {
       response.status(202);

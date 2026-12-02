@@ -1,5 +1,5 @@
 import { SelectField } from '../../../components/SelectField/SelectField';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import {
   Search,
   MapPin,
@@ -36,20 +36,23 @@ export function TrialDiscovery({
   busy,
   locked,
   onStart,
+  onPaidStart,
+  paidBusy = false,
 }: {
   patient: PatientRecord;
   discovery: ReturnType<typeof useTrialDiscovery>;
   busy: boolean;
   locked: boolean;
   onStart: (input: RunInput) => void;
+  onPaidStart?: (input: RunInput) => void;
+  paidBusy?: boolean;
 }) {
   const [mode, setMode] = useState<'registry' | 'protocol'>('registry');
   const [title, setTitle] = useState('');
   const [protocol, setProtocol] = useState('');
   const [problem, setProblem] = useState('');
   const [limit, setLimit] = useState(3);
-  function submitProtocol(event: FormEvent) {
-    event.preventDefault();
+  function submitProtocol(start: (input: RunInput) => void) {
     setProblem('');
     if (!title.trim() || !protocol.trim()) {
       setProblem('Add a protocol title and eligibility criteria.');
@@ -59,7 +62,7 @@ export function TrialDiscovery({
       setProblem('Protocol text must be under 30,000 characters.');
       return;
     }
-    onStart({
+    start({
       patientId: patient.id,
       maxTrials: 1,
       trials: [
@@ -322,7 +325,12 @@ export function TrialDiscovery({
               </SelectionBar>
             </>
           ) : (
-            <form onSubmit={submitProtocol}>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                submitProtocol(onStart);
+              }}
+            >
               <div className="protocol-fields">
                 <Field>
                   Protocol title
@@ -354,10 +362,25 @@ export function TrialDiscovery({
               {problem && <ErrorMessage role="alert">{problem}</ErrorMessage>}
               <BottomBar>
                 <small>This protocol will be labeled as provided.</small>
-                <PrimaryButton type="submit" disabled={busy || locked}>
-                  {busy ? <LoaderCircle size={15} className="spin" /> : <ClipboardList size={15} />}
-                  Screen this protocol
-                </PrimaryButton>
+                <Row>
+                  {onPaidStart && (
+                    <SecondaryButton
+                      type="button"
+                      disabled={paidBusy || busy || locked}
+                      onClick={() => submitProtocol(onPaidStart)}
+                    >
+                      Start paid screening
+                    </SecondaryButton>
+                  )}
+                  <PrimaryButton type="submit" disabled={paidBusy || busy || locked}>
+                    {busy ? (
+                      <LoaderCircle size={15} className="spin" />
+                    ) : (
+                      <ClipboardList size={15} />
+                    )}
+                    Screen this protocol
+                  </PrimaryButton>
+                </Row>
               </BottomBar>
             </form>
           )}

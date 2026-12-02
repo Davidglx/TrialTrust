@@ -9,7 +9,8 @@ export type BrowserWallet = Pick<
   | 'signMessage'
   | 'on'
   | 'removeListener'
->;
+> &
+  Partial<Pick<WalletApi, 'sendSponsoredTransaction'>>;
 export interface WalletSession {
   account: string;
   network: 'testnet';
