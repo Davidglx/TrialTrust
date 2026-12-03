@@ -1,8 +1,8 @@
-// Package trialtrust reads trial records, screening runs, and signed reports
-// from a TrialTrust HTTP API.
+// Package trialtrust connects to the TrialTrust HTTP API and verifies signed screening reports.
 package trialtrust
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +10,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"strconv"
 	"strings"
@@ -23,9 +24,10 @@ type Options struct {
 	HTTPClient *http.Client
 }
 
-// Client is a read-only TrialTrust API client and is safe for concurrent use.
+// Client is safe for concurrent requests. Use one client per wallet session.
 type Client struct {
 	baseURL string
+	origin  string
 	token   string
 	http    *http.Client
 }
@@ -53,11 +55,18 @@ func NewClient(options Options) (*Client, error) {
 	if options.HTTPClient != nil {
 		transport = *options.HTTPClient
 	}
+	if transport.Jar == nil {
+		transport.Jar, err = cookiejar.New(nil)
+		if err != nil {
+			return nil, err
+		}
+	}
 	transport.CheckRedirect = func(_ *http.Request, _ []*http.Request) error {
 		return http.ErrUseLastResponse
 	}
 	return &Client{
 		baseURL: strings.TrimRight(base.String(), "/"),
+		origin:  base.Scheme + "://" + base.Host,
 		token:   strings.TrimSpace(options.Token),
 		http:    &transport,
 	}, nil
@@ -133,16 +142,49 @@ func resourcePath(prefix, id string) (string, error) {
 	return prefix + url.PathEscape(id), nil
 }
 
+type requestOptions struct {
+	post         bool
+	body         any
+	wallet       bool
+	paymentJobID string
+	proof        string
+}
+
 func (c *Client) get(ctx context.Context, path string, result any) error {
+	return c.request(ctx, path, requestOptions{}, result)
+}
+
+func (c *Client) request(ctx context.Context, path string, options requestOptions, result any) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
+	method := http.MethodGet
+	var body io.Reader
+	if options.post || options.body != nil {
+		method = http.MethodPost
+	}
+	if options.body != nil {
+		data, err := json.Marshal(options.body)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(data)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, body)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Accept", "application/json")
-	if c.token != "" {
+	if method == http.MethodPost {
+		req.Header.Set("Origin", c.origin)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if options.proof != "" {
+		req.Header.Set("Payment-Signature", options.proof)
+	}
+	if c.token != "" && !options.wallet {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}
 
@@ -159,7 +201,11 @@ func (c *Client) get(ctx context.Context, path string, result any) error {
 			Message string `json:"message"`
 		}
 		if isJSON {
-			_ = json.NewDecoder(io.LimitReader(res.Body, 16<<10)).Decode(&body)
+			data, _ := io.ReadAll(io.LimitReader(res.Body, 16<<10))
+			if options.paymentJobID != "" && isPaymentJobResponse(data, res.StatusCode, options.paymentJobID) {
+				return json.Unmarshal(data, result)
+			}
+			_ = json.Unmarshal(data, &body)
 		}
 		if body.Message == "" {
 			body.Message = "request failed"

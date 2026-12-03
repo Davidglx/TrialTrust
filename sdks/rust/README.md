@@ -50,6 +50,10 @@ Use `get_trial` for an individual study and `get_run` to poll run status. For pa
 
 The envelope preserves the signed JSON, including fields added by the server. Verification checks the report digest, Ed25519 signature, key ID, and receipt payment fields. Obtain `TRIALTRUST_SIGNING_KEY_ID` from a trusted source to authenticate the signer. The receipt also exposes the recorded anchor status and transaction. Use `decode_report` to read the typed report after verification.
 
+## Paid screening
+
+See the [paid screening guide](https://github.com/Davidglx/TrialTrust/blob/main/sdks/paid-screening.md) to sign in with a Testnet wallet, quote and pay for selected studies, and get the run ID.
+
 ## Tests
 
 Run from the repository root.

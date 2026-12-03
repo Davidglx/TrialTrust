@@ -53,4 +53,6 @@ Use `getTrial(id)` for an individual registry record and `getRun(id)` to poll an
 
 `verifyReportSignature` checks the report digest, Ed25519 signature, key ID, and the receipt's payment fields against the report. Supply a trusted `expectedKeyId` to verify who signed it. Without a pinned key, a successful check only confirms integrity against the key in the receipt. Read the returned receipt for its recorded anchor status and transaction.
 
-This release works with runs created in the TrialTrust workspace. Wallet approval and paid screening are handled by the workspace.
+## Paid screening
+
+See the [paid screening guide](https://github.com/Davidglx/TrialTrust/blob/main/sdks/paid-screening.md) to sign in with a Testnet wallet, quote and pay for selected studies, and get the run ID.
