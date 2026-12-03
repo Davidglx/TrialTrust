@@ -1,10 +1,11 @@
 [package]
 name = "trialtrust-sdk"
 version = "0.1.0"
+license = "MIT"
 edition = "2021"
 description = "Rust client for TrialTrust search, screening runs, and signed reports"
 repository = "https://github.com/Davidglx/TrialTrust"
-include = ["src/**", "README.md", "Cargo.toml"]
+include = ["src/**", "README.md", "Cargo.toml", "LICENSE"]
 
 [dependencies]
 base64 = "0.22"

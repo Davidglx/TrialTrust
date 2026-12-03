@@ -1,6 +1,7 @@
 {
   "name": "@trialtrust/sdk",
   "version": "0.1.0",
+  "license": "MIT",
   "description": "TypeScript client for TrialTrust search, screening runs, and signed reports",
   "type": "module",
   "exports": {
