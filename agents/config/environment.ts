@@ -24,6 +24,11 @@ const environmentSchema = z.object({
   SPECIALIST_CIS8004_OWNER: z.string().default(''),
   SPECIALIST_CIS8004_CARD: z.string().default(''),
   ML_SERVICE_URL: z.string().default(''),
+  ML_SERVICE_INTERNAL_HOST: z
+    .string()
+    .regex(/^(?:[a-z][a-z0-9]*(?:-[a-z0-9]+)+)?$/)
+    .max(63)
+    .default(''),
   ML_SERVICE_TOKEN: z.string().default(''),
   ML_RETRIEVAL_MODE: z
     .enum(['auto', 'bm25', 'semantic', 'hybrid', 'learned'])
@@ -81,6 +86,11 @@ export function readEnvironment(input: NodeJS.ProcessEnv = process.env) {
       );
     }
     value.ML_SERVICE_URL = url.origin;
+  } else if (
+    value.ML_SERVICE_INTERNAL_HOST &&
+    input.ML_SERVICE_URL === undefined
+  ) {
+    value.ML_SERVICE_URL = `http://${value.ML_SERVICE_INTERNAL_HOST}:3200`;
   }
   const paymentAccounts = [
     value.PAID_SCREENING_RECIPIENT,

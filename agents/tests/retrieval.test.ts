@@ -225,6 +225,26 @@ test('retrieval service configuration permits loopback and the Compose ML origin
   );
   assert.throws(() => readEnvironment({ ML_RETRIEVAL_MODE: 'invented' }));
 });
+test('a deployment can supply a private ML hostname while preserving explicit URL configuration', () => {
+  const host = 'trialtrust-testnet-ml-8jq3';
+  assert.equal(
+    readEnvironment({ ML_SERVICE_INTERNAL_HOST: host }).ML_SERVICE_URL,
+    `http://${host}:3200`,
+  );
+  assert.equal(
+    readEnvironment({ ML_SERVICE_INTERNAL_HOST: host, ML_SERVICE_URL: '' })
+      .ML_SERVICE_URL,
+    '',
+  );
+  for (const invalid of [
+    'example.com',
+    '169.254.169.254',
+    'ml-8jq3:3200',
+    'https://ml-8jq3',
+  ]) {
+    assert.throws(() => readEnvironment({ ML_SERVICE_INTERNAL_HOST: invalid }));
+  }
+});
 test('both registry search paths call retrieval after normalizing snapshots', async (t) => {
   const { service, result } = setup();
   const rank = t.mock.method(

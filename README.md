@@ -37,6 +37,14 @@ docker compose -f docker-compose.yaml -f docker-compose.dev.yaml up --build
 
 Stop the containers with `docker compose down`.
 
+## Render Testnet demo
+
+Create a Render Blueprint from `render.yaml`. The public web service serves the workspace and proxies `/api` to the private agents backend. The backend uses the private Python ranking service in BM25 mode. Its persistent disk at `/var/data` holds SQLite and the report-signing identity.
+
+Enter the Claude API key and the Testnet payment and anchor settings requested by the Blueprint. See [the backend setup](agents/README.md) for the wallet requirements. Use funded Testnet sponsor and publisher accounts. The Blueprint generates the backend API token and shares a separate ranking token between the backend and ML service.
+
+Once Render reports a healthy deployment, open `/workspace` at the public service URL. Connect a Testnet wallet, select a synthetic sample, and search both registries. Check that results are relevance-ranked, then complete one paid screening and open its report, transaction and anchor.
+
 ## Local development
 
 ```sh

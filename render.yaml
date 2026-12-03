@@ -1,0 +1,89 @@
+services:
+  - type: web
+    name: trialtrust-testnet
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./app/Dockerfile
+    dockerContext: ./app
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: AGENT_UPSTREAM_HOST
+        fromService:
+          type: pserv
+          name: trialtrust-testnet-agents
+          property: host
+
+  - type: pserv
+    name: trialtrust-testnet-agents
+    runtime: node
+    region: frankfurt
+    plan: starter
+    buildCommand: npm ci --include=dev --prefix agents && npm run build --prefix agents && npm prune --omit=dev --prefix agents
+    startCommand: cd agents && sh ./scripts/docker-entrypoint.sh
+    disk:
+      name: trialtrust-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 24.12.0
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "3100"
+      - key: DATA_DIRECTORY
+        value: /var/data
+      - key: CORS_ORIGIN
+        fromService:
+          type: web
+          name: trialtrust-testnet
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: WALLET_ALLOWED_ORIGINS
+        fromService:
+          type: web
+          name: trialtrust-testnet
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: API_ACCESS_TOKEN
+        generateValue: true
+      - key: ML_SERVICE_INTERNAL_HOST
+        fromService:
+          type: pserv
+          name: trialtrust-testnet-ml
+          property: host
+      - key: ML_SERVICE_TOKEN
+        fromService:
+          type: pserv
+          name: trialtrust-testnet-ml
+          envVarKey: ML_SERVICE_TOKEN
+      - key: ML_RETRIEVAL_MODE
+        value: bm25
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: PAID_SCREENING_RECIPIENT
+        sync: false
+      - key: PAID_SCREENING_SPONSOR
+        sync: false
+      - key: PAID_SCREENING_SPONSOR_KEY
+        sync: false
+      - key: REPORT_ANCHOR_ACCOUNT
+        sync: false
+      - key: REPORT_ANCHOR_KEY
+        sync: false
+
+  - type: pserv
+    name: trialtrust-testnet-ml
+    runtime: docker
+    region: frankfurt
+    plan: starter
+    dockerfilePath: ./ml-service/Dockerfile
+    dockerContext: ./ml-service
+    envVars:
+      - key: PORT
+        value: "3200"
+      - key: ML_ENABLE_DENSE
+        value: "0"
+      - key: ML_SERVICE_TOKEN
+        generateValue: true
