@@ -2,6 +2,8 @@
 
 A clinical trial prescreening workspace with accountable agents.
 
+[Open the live Testnet workspace](https://www.trialtrust.org/workspace) · [TrialTrust SDKs](sdks/README.md)
+
 ## Structure
 
 - `app/` contains the React, TypeScript, Vite, and styled-components website.
@@ -45,7 +47,7 @@ In the Heroku app's Config Vars, set the following.
 
 | Config var | Value |
 | --- | --- |
-| `CORS_ORIGIN` | Canonical public HTTPS URL, such as `https://www.trialtrust.org` |
+| `CORS_ORIGIN` | `https://www.trialtrust.org`. Wallet sign-in and new checkout URLs use this public origin. |
 | `WALLET_ALLOWED_ORIGINS` | Comma-separated additional exact HTTPS origins that may sign in, if any |
 | `API_ACCESS_TOKEN` | A random administrative token of at least 32 characters |
 | `REPORT_SIGNING_KEY_BASE64` | Base64 of an Ed25519 private key in PEM format. Keep the same key across releases |
@@ -57,7 +59,7 @@ The Postgres add-on supplies `DATABASE_URL`. The container verifies the database
 
 For deployments from Git, set the Heroku stack to `container` and push the deployment commit to `main` on the Heroku Git remote. Heroku builds the root `Dockerfile.heroku` through `heroku.yml`. For registry deployments, build a `linux/amd64` image and release it as `web`.
 
-Check `/api/health` on the Heroku URL before changing DNS. Add the custom domain in Heroku, enable Automatic Certificate Management, and point the registrar's `www` CNAME at the DNS target Heroku assigns. Use an apex alias record if the DNS provider supports it, or forward the apex to the `www` HTTPS URL. Verify certificate issuance before testing wallet sign-in and a paid screening with a synthetic record.
+The live frontend and API share `https://www.trialtrust.org`. WhoGoHost forwards `trialtrust.org` to `www.trialtrust.org` and points the `www` CNAME at Heroku's assigned DNS target. Heroku manages the `www` certificate. Use the [public health endpoint](https://www.trialtrust.org/api/health) to verify the deployment before testing wallet sign-in and a paid screening with a synthetic record.
 
 ## Local development
 
