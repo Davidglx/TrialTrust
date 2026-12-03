@@ -145,18 +145,21 @@ test('paid screening persists a sponsored transfer before submission and resumes
   );
   t.after(async () => {
     await runs.onModuleDestroy();
-    storage.onApplicationShutdown();
+    await storage.onApplicationShutdown();
     chain.onModuleDestroy();
     registry.onModuleDestroy();
     env.cleanup();
   });
-  storage.savePatient(record);
-  storage.assignOwner('patient', record.id, owner);
-  assert.throws(
-    () => payments.get(id, { ...session, account: payTo.address }),
+  await storage.savePatient(record);
+  await storage.assignOwner('patient', record.id, owner);
+  await assert.rejects(
+    async () => await payments.get(id, { ...session, account: payTo.address }),
     /separate from the sponsor and recipient/,
   );
-  assert.throws(() => payments.get(id, session), /not found/);
+  await assert.rejects(
+    async () => await payments.get(id, session),
+    /not found/,
+  );
   assert.deepEqual(payments.browserAvailability(), {
     available: false,
     reason: 'testnet_required',
@@ -171,18 +174,22 @@ test('paid screening persists a sponsored transfer before submission and resumes
     );
   }
   const realRecord = { ...patient(), provenance: 'real' as const };
-  storage.savePatient(realRecord);
-  storage.assignOwner('patient', realRecord.id, owner);
-  assert.throws(
-    () => payments.quote(randomUUID(), realRecord.id, provided, session),
+  await storage.savePatient(realRecord);
+  await storage.assignOwner('patient', realRecord.id, owner);
+  await assert.rejects(
+    async () =>
+      await payments.quote(randomUUID(), realRecord.id, provided, session),
     /synthetic cases only/,
   );
-  const created = payments.quote(id, record.id, provided, session);
+  const created = await payments.quote(id, record.id, provided, session);
   assert.equal(created.status, 'quoted');
-  assert.deepEqual(payments.quote(id, record.id, provided, session), created);
-  assert.throws(
-    () =>
-      payments.quote(
+  assert.deepEqual(
+    await payments.quote(id, record.id, provided, session),
+    created,
+  );
+  await assert.rejects(
+    async () =>
+      await payments.quote(
         id,
         record.id,
         { ...provided, title: 'Another protocol' },
@@ -190,8 +197,9 @@ test('paid screening persists a sponsored transfer before submission and resumes
       ),
     /different screening request/,
   );
-  assert.throws(
-    () => payments.get(id, { ...session, owner: 'different owner' }),
+  await assert.rejects(
+    async () =>
+      await payments.get(id, { ...session, owner: 'different owner' }),
     /not found/,
   );
   const quote = created.quote!;
@@ -251,7 +259,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
     rpc,
     'getBlockItemStatus',
     async (hash: TransactionHash.Type) => {
-      const pending = storage.findPaymentJob(id)?.state;
+      const pending = (await storage.findPaymentJob(id))?.state;
       assert.equal(pending?.status, 'pending');
       const transaction = Transaction.finalize(
         Transaction.signableFromJSON(JSON.parse(pending.signedTransaction)),
@@ -292,13 +300,13 @@ test('paid screening persists a sponsored transfer before submission and resumes
     async (
       transaction: Parameters<ConcordiumGRPCClient['sendTransaction']>[0],
     ) => {
-      const saved = storage.findPaymentJob(id)?.state;
+      const saved = (await storage.findPaymentJob(id))?.state;
       submissions.push({
         savedHash: saved?.status === 'pending' ? saved.transaction : undefined,
         hash: createHash('sha256')
           .update(Transaction.serializeBlockItem(transaction))
           .digest('hex'),
-        runExists: Boolean(storage.findRun(id)),
+        runExists: Boolean(await storage.findRun(id)),
       });
       throw new Error('Response lost');
     },
@@ -314,7 +322,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
     payments.settle(id, await proof(id), session),
     /Specialist registry rejected this key/,
   );
-  assert.equal(payments.get(id, session).status, 'quoted');
+  assert.equal((await payments.get(id, session)).status, 'quoted');
   assert.equal(submissions.length, 0);
 
   await assert.rejects(
@@ -340,7 +348,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
   assert.equal(modelCalls, 0);
 
   // Reconcile a queued payment saved before the V1 block item hash fix.
-  const saved = storage.findPaymentJob(id)!;
+  const saved = (await storage.findPaymentJob(id))!;
   assert.equal(saved.state.status, 'pending');
   const transaction = Transaction.finalize(
     Transaction.signableFromJSON(JSON.parse(saved.state.signedTransaction)),
@@ -350,14 +358,14 @@ test('paid screening persists a sponsored transfer before submission and resumes
   ).toString('hex');
   assert.notEqual(legacyHash, pending.transaction);
   assert.ok(
-    storage.updatePaymentJob(saved, {
+    await storage.updatePaymentJob(saved, {
       ...saved,
       state: { ...saved.state, transaction: legacyHash },
     }),
   );
 
   await runs.onModuleDestroy();
-  storage.onApplicationShutdown();
+  await storage.onApplicationShutdown();
   storage = new StorageService(env.value);
   runs = runsFor(storage);
   payments = new ScreeningPaymentService(
@@ -368,7 +376,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
     env.value,
     trials,
   );
-  assert.deepEqual(payments.get(id, session), {
+  assert.deepEqual(await payments.get(id, session), {
     ...pending,
     transaction: legacyHash,
   });
@@ -381,7 +389,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
   failModel = false;
   await payments.settle(id, undefined, session);
   await waitForRun('completed');
-  const { report, receipt } = runs.report(id, owner);
+  const { report, receipt } = await runs.report(id, owner);
   assert.equal(report.runId, id);
   assert.deepEqual(report.payment, settled.payment);
   assert.deepEqual(receipt.payment, settled.payment);
@@ -398,7 +406,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
   await payments.settle(id, undefined, session);
   assert.equal(modelCalls, calls);
   assert.equal(submissions.length, 1);
-  assert.equal(runs.list(owner).length, 1);
+  assert.equal((await runs.list(owner)).length, 1);
 
   const browserId = randomUUID();
   const nextBuyer = address(4);
@@ -409,8 +417,8 @@ test('paid screening persists a sponsored transfer before submission and resumes
     owner: nextOwner,
   };
   const nextPatient = patient();
-  storage.savePatient(nextPatient);
-  storage.assignOwner('patient', nextPatient.id, nextOwner);
+  await storage.savePatient(nextPatient);
+  await storage.assignOwner('patient', nextPatient.id, nextOwner);
   assert.deepEqual(payments.browserAvailability(session), { available: true });
   assert.deepEqual(payments.browserAvailability(nextSession), {
     available: true,
@@ -449,21 +457,24 @@ test('paid screening persists a sponsored transfer before submission and resumes
     payments.prepareBrowser(browserId, nextSession),
     /enough available CCD/,
   );
-  assert.equal(payments.get(browserId, nextSession).status, 'quoted');
+  assert.equal((await payments.get(browserId, nextSession)).status, 'quoted');
   available = 10000n;
-  assert.throws(
-    () => payments.refreshQuote(browserId, nextSession),
+  await assert.rejects(
+    async () => await payments.refreshQuote(browserId, nextSession),
     /Only expired quotes/,
   );
-  const original = storage.findPaymentJob(browserId)!;
+  const original = (await storage.findPaymentJob(browserId))!;
   assert.ok(
-    storage.updatePaymentJob(original, {
+    await storage.updatePaymentJob(original, {
       ...original,
       expiresAt: Date.now() - 1,
     }),
   );
-  assert.throws(() => payments.refreshQuote(browserId, session), /not found/);
-  const renewed = payments.refreshQuote(browserId, nextSession);
+  await assert.rejects(
+    async () => await payments.refreshQuote(browserId, session),
+    /not found/,
+  );
+  const renewed = await payments.refreshQuote(browserId, nextSession);
   assert.notEqual(renewed.id, browserId);
   assert.ok(renewed.expiresAt > Date.now());
   assert.deepEqual(renewed.studies, registryQuote.studies);
@@ -473,15 +484,18 @@ test('paid screening persists a sponsored transfer before submission and resumes
     /expired/,
   );
   assert.ok(
-    storage.updatePaymentJob(storage.findPaymentJob(browserId)!, original),
+    await storage.updatePaymentJob(
+      (await storage.findPaymentJob(browserId))!,
+      original,
+    ),
   );
   const prepared = await payments.prepareBrowser(browserId, nextSession);
   assert.equal(prepared.status, 'browser');
-  assert.throws(
-    () => payments.refreshQuote(browserId, nextSession),
+  await assert.rejects(
+    async () => await payments.refreshQuote(browserId, nextSession),
     /not reached the wallet/,
   );
-  assert.equal(payments.get(browserId, nextSession).runId, undefined);
+  assert.equal((await payments.get(browserId, nextSession)).runId, undefined);
   assert.deepEqual(
     await payments.prepareBrowser(browserId, nextSession),
     prepared,
@@ -496,7 +510,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
     payments.prepareBrowser(browserId, nextSession),
     /badge was revoked/,
   );
-  assert.equal(payments.get(browserId, nextSession).status, 'browser');
+  assert.equal((await payments.get(browserId, nextSession)).status, 'browser');
   const sponsored = Transaction.signableFromJSON(
     JSON.parse(prepared.sponsoredTransaction),
   );
@@ -550,7 +564,7 @@ test('paid screening persists a sponsored transfer before submission and resumes
     payments.confirmBrowser(browserId, browserHash, nextSession),
     /does not match the screening quote/,
   );
-  assert.equal(payments.get(browserId, nextSession).runId, undefined);
+  assert.equal((await payments.get(browserId, nextSession)).runId, undefined);
   await assert.rejects(
     payments.confirmBrowser(browserId, browserHash, session),
     /not found/,
@@ -570,13 +584,13 @@ test('paid screening persists a sponsored transfer before submission and resumes
     (await payments.confirmBrowser(browserId, browserHash, nextSession)).runId,
     browserId,
   );
-  const browserReport = runs.report(browserId, nextOwner).report;
+  const browserReport = (await runs.report(browserId, nextOwner)).report;
   assert.equal(browserReport.payment?.transaction, browserHash);
   assert.equal(browserReport.payment?.payer, nextBuyer.address);
   assert.deepEqual(browserReport.trials, [registryTrial]);
   assert.equal(submissions.length, 1);
-  assert.equal(runs.list(owner).length, 1);
-  assert.equal(runs.list(nextOwner).length, 1);
+  assert.equal((await runs.list(owner)).length, 1);
+  assert.equal((await runs.list(nextOwner)).length, 1);
 
   async function waitForRun(
     stage: 'failed' | 'completed',
@@ -584,9 +598,9 @@ test('paid screening persists a sponsored transfer before submission and resumes
     runOwner = owner,
   ) {
     for (let attempt = 0; attempt < 100; attempt++) {
-      if (runs.get(runId, runOwner).stage === stage) return;
+      if ((await runs.get(runId, runOwner)).stage === stage) return;
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
-    assert.equal(runs.get(runId, runOwner).stage, stage);
+    assert.equal((await runs.get(runId, runOwner)).stage, stage);
   }
 });

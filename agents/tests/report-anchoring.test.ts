@@ -28,11 +28,11 @@ test('report anchoring keeps one exact Testnet transaction across failures and v
     report: signedReport,
     receipt,
   };
-  storage.saveNewRun(completed);
+  await storage.saveNewRun(completed);
   const service = new ReportAnchoringService(storage, env.value);
   t.after(async () => {
     await service.onModuleDestroy();
-    storage.onApplicationShutdown();
+    await storage.onApplicationShutdown();
     env.cleanup();
   });
   await assert.rejects(() => service.anchor(run()), /Only completed/);
@@ -59,7 +59,7 @@ test('report anchoring keeps one exact Testnet transaction across failures and v
     lastFinalizedBlock: testnet,
   }));
   await assert.rejects(
-    () => service.anchor(storage.getRun(completed.id)),
+    async () => service.anchor(await storage.getRun(completed.id)),
     /Testnet network/,
   );
   await assert.rejects(
@@ -86,11 +86,11 @@ test('report anchoring keeps one exact Testnet transaction across failures and v
     nonce: SequenceNumber.create(2),
     allFinal: false,
   }));
-  const queued = service.queue(storage.getRun(completed.id));
+  const queued = await service.queue(await storage.getRun(completed.id));
   assert.equal(queued.anchoring, 'queued');
-  assert.equal(storage.nextReportAnchor()?.id, completed.id);
+  assert.equal((await storage.nextReportAnchor())?.id, completed.id);
   assert.equal(
-    (await service.anchor(storage.getRun(completed.id))).anchoring,
+    (await service.anchor(await storage.getRun(completed.id))).anchoring,
     'queued',
   );
   const sent: string[] = [];
@@ -100,7 +100,7 @@ test('report anchoring keeps one exact Testnet transaction across failures and v
     async (
       transaction: import('@concordium/web-sdk').Transaction.Finalized,
     ) => {
-      const attempt = storage.findReportAnchorAttempt(completed.id);
+      const attempt = await storage.findReportAnchorAttempt(completed.id);
       assert(attempt);
       assert(transaction.payload.type === AccountTransactionType.RegisterData);
       assert.equal(
@@ -116,10 +116,13 @@ test('report anchoring keeps one exact Testnet transaction across failures and v
     },
   );
   await assert.rejects(
-    () => service.anchor(storage.getRun(completed.id)),
+    async () => service.anchor(await storage.getRun(completed.id)),
     /Could not reach/,
   );
-  assert.equal(storage.getRun(completed.id).receipt?.anchoring, 'pending');
+  assert.equal(
+    (await storage.getRun(completed.id)).receipt?.anchoring,
+    'pending',
+  );
 
   let finalized: unknown;
   t.mock.method(chain, 'getBlockItemStatus', async () => {
@@ -127,7 +130,7 @@ test('report anchoring keeps one exact Testnet transaction across failures and v
       throw Object.assign(new Error('Not visible yet'), { code: 'NOT_FOUND' });
     return finalized;
   });
-  const pending = await service.anchor(storage.getRun(completed.id));
+  const pending = await service.anchor(await storage.getRun(completed.id));
   assert.equal(pending.anchoring, 'pending');
   assert.deepEqual(sent, Array(2).fill(pending.anchor?.transaction));
   const result = {
@@ -143,19 +146,19 @@ test('report anchoring keeps one exact Testnet transaction across failures and v
   };
   finalized = result;
   await assert.rejects(
-    () => service.anchor(storage.getRun(completed.id)),
+    async () => service.anchor(await storage.getRun(completed.id)),
     /does not match this report/,
   );
   result.outcome.summary.dataRegistered.data = receipt.reportDigest;
   service.onModuleInit();
   await service['work'];
-  const anchored = storage.getRun(completed.id).receipt!;
+  const anchored = (await storage.getRun(completed.id)).receipt!;
   assert.equal(anchored.anchoring, 'anchored');
   assert.equal(anchored.anchor?.transaction, sent[0]);
   assert.equal(anchored.signature, receipt.signature);
-  assert.equal(storage.findReportAnchorAttempt(completed.id), undefined);
+  assert.equal(await storage.findReportAnchorAttempt(completed.id), undefined);
   assert.deepEqual(
-    await service.anchor(storage.getRun(completed.id)),
+    await service.anchor(await storage.getRun(completed.id)),
     anchored,
   );
   assert.equal(sent.length, 2);

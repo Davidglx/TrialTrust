@@ -2,6 +2,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   OnModuleDestroy,
   OnModuleInit,
   ServiceUnavailableException,
@@ -33,6 +34,8 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
     }
   >();
   private stopping = false;
+  private pendingMutation: Promise<unknown> = Promise.resolve();
+  private readonly logger = new Logger(RunsService.name);
   constructor(
     private readonly storage: StorageService,
     private readonly patients: PatientsService,
@@ -42,19 +45,24 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
     @Inject(ENVIRONMENT)
     private readonly environment: Environment,
   ) {}
-  onModuleInit(): void {
-    for (const run of this.storage.unfinishedRuns()) {
+  async onModuleInit(): Promise<void> {
+    for (const run of await this.storage.unfinishedRuns()) {
       run.error = {
         code: 'SERVER_RESTARTED',
         message: run.payment
           ? 'Server restarted during this run. Resume the paid screening job to continue.'
           : 'Server restarted during this run. Start a new run to continue.',
       };
-      this.event(run, 'failed', 'Run interrupted by server restart');
+      await this.event(run, 'failed', 'Run interrupted by server restart');
     }
   }
-  create(input: CreateRun, owner?: string): AgentRun {
-    return this.enqueue(input, owner, randomUUID());
+  create(input: CreateRun, owner?: string): Promise<AgentRun> {
+    return this.mutate(() => this.enqueue(input, owner, randomUUID()));
+  }
+  private mutate<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.pendingMutation.then(work);
+    this.pendingMutation = result.catch(() => {});
+    return result;
   }
   createPaid(
     input: CreateRun,
@@ -62,33 +70,35 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
     id: string,
     payment: ScreeningPayment,
     registrySnapshots?: TrialSnapshot[],
-  ): AgentRun {
-    const saved = this.storage.findRun(id);
-    if (!saved)
-      return this.enqueue(input, owner, id, payment, registrySnapshots);
-    this.storage.requireOwner('run', id, owner);
-    if (saved.payment?.transaction !== payment.transaction)
-      throw new ConflictException('Payment does not match this run');
-    if (saved.stage !== 'failed' && saved.stage !== 'cancelled') return saved;
-    if (this.active.has(id)) return saved;
-    this.checkCapacity(input, owner);
-    saved.error = null;
-    saved.report = null;
-    saved.receipt = null;
-    this.event(saved, 'queued', 'Paid run resumed');
-    this.queue.push(id);
-    queueMicrotask(() => this.drain());
-    return saved;
+  ): Promise<AgentRun> {
+    return this.mutate(async () => {
+      const saved = await this.storage.findRun(id);
+      if (!saved)
+        return this.enqueue(input, owner, id, payment, registrySnapshots);
+      await this.storage.requireOwner('run', id, owner);
+      if (saved.payment?.transaction !== payment.transaction)
+        throw new ConflictException('Payment does not match this run');
+      if (saved.stage !== 'failed' && saved.stage !== 'cancelled') return saved;
+      if (this.active.has(id)) return saved;
+      await this.checkCapacity(input, owner);
+      saved.error = null;
+      saved.report = null;
+      saved.receipt = null;
+      await this.event(saved, 'queued', 'Paid run resumed');
+      this.queue.push(id);
+      queueMicrotask(() => this.drain());
+      return saved;
+    });
   }
-  checkCapacity(input: CreateRun, owner?: string): void {
-    this.storage.requireOwner('patient', input.patientId, owner);
+  async checkCapacity(input: CreateRun, owner?: string): Promise<void> {
+    await this.storage.requireOwner('patient', input.patientId, owner);
     if (this.stopping)
       throw new ServiceUnavailableException('Server is shutting down');
     if (!this.intelligence.isConfigured())
       throw new ServiceUnavailableException(
         'Screening is currently unavailable; contact your workspace administrator',
       );
-    this.patients.get(input.patientId);
+    await this.patients.get(input.patientId);
     if (
       this.queue.length + this.active.size >=
       this.environment.MAX_QUEUED_RUNS + this.environment.MAX_CONCURRENT_RUNS
@@ -96,14 +106,14 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
       throw new ServiceUnavailableException('Agent run queue is full');
     }
   }
-  private enqueue(
+  private async enqueue(
     input: CreateRun,
     owner: string | undefined,
     id: string,
     payment?: ScreeningPayment,
     registrySnapshots?: TrialSnapshot[],
-  ): AgentRun {
-    this.checkCapacity(input, owner);
+  ): Promise<AgentRun> {
+    await this.checkCapacity(input, owner);
     const now = new Date().toISOString();
     const run: AgentRun = {
       id,
@@ -120,44 +130,46 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
       ...(payment ? { payment } : {}),
       ...(registrySnapshots ? { registrySnapshots } : {}),
     };
-    this.storage.saveNewRun(run, owner);
+    await this.storage.saveNewRun(run, owner);
     this.queue.push(run.id);
     queueMicrotask(() => this.drain());
     return run;
   }
-  get(id: string, owner?: string): AgentRun {
-    this.storage.requireOwner('run', id, owner);
+  async get(id: string, owner?: string): Promise<AgentRun> {
+    await this.storage.requireOwner('run', id, owner);
     return this.storage.getRun(id);
   }
-  list(owner?: string) {
-    return this.storage
-      .listRuns(owner)
-      .map(({ id, stage, createdAt, updatedAt, error }) => ({
+  async list(owner?: string) {
+    return (await this.storage.listRuns(owner)).map(
+      ({ id, stage, createdAt, updatedAt, error }) => ({
         id,
         stage,
         createdAt,
         updatedAt,
         error,
-      }));
+      }),
+    );
   }
-  report(id: string, owner?: string) {
-    const run = this.get(id, owner);
+  async report(id: string, owner?: string) {
+    const run = await this.get(id, owner);
     if (run.stage !== 'completed' || !run.report || !run.receipt)
       throw new ConflictException('Report is not ready');
     return { report: run.report, receipt: run.receipt };
   }
-  cancel(id: string, owner?: string): AgentRun {
-    const run = this.get(id, owner);
-    if (terminalStages.has(run.stage)) return run;
-    this.active.get(id)?.controller.abort();
-    const index = this.queue.indexOf(id);
-    if (index >= 0) this.queue.splice(index, 1);
-    this.event(run, 'cancelled', 'Run cancelled');
-    return run;
+  cancel(id: string, owner?: string): Promise<AgentRun> {
+    return this.mutate(async () => {
+      const run = await this.get(id, owner);
+      if (terminalStages.has(run.stage)) return run;
+      this.active.get(id)?.controller.abort();
+      const index = this.queue.indexOf(id);
+      if (index >= 0) this.queue.splice(index, 1);
+      await this.event(run, 'cancelled', 'Run cancelled');
+      return run;
+    });
   }
   async onModuleDestroy(): Promise<void> {
     this.stopping = true;
-    for (const id of this.queue.splice(0)) this.cancel(id);
+    await Promise.allSettled(this.queue.splice(0).map((id) => this.cancel(id)));
     const tasks = [...this.active.values()];
     for (const item of tasks) item.controller.abort();
     await Promise.allSettled(tasks.map((item) => item.task));
@@ -169,43 +181,56 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
       this.queue.length
     ) {
       const id = this.queue.shift()!;
-      if (this.get(id).stage === 'cancelled') continue;
       const controller = new AbortController();
-      const task = this.execute(id, controller.signal).finally(() => {
-        this.active.delete(id);
-        this.drain();
-      });
+      const task = this.execute(id, controller.signal)
+        .catch(() => {
+          this.logger.error('Could not persist screening run state');
+        })
+        .finally(() => {
+          this.active.delete(id);
+          this.drain();
+        });
       this.active.set(id, { controller, task });
     }
   }
   private async execute(id: string, signal: AbortSignal): Promise<void> {
-    const run = this.get(id);
+    const run = await this.get(id);
+    if (run.stage === 'cancelled') return;
     try {
       const report = await this.coordinator.execute(
         run,
         signal,
-        (stage, message) => {
-          signal.throwIfAborted();
-          this.event(run, stage, message);
-        },
+        (stage, message) =>
+          this.mutate(async () => {
+            signal.throwIfAborted();
+            await this.event(run, stage, message);
+          }),
       );
-      signal.throwIfAborted();
-      run.report = run.payment ? { ...report, payment: run.payment } : report;
-      run.receipt = this.identity.receipt(run.report);
-      if (this.environment.REPORT_ANCHOR_ACCOUNT)
-        run.receipt.anchoring = 'queued';
-      this.event(run, 'completed', 'Report ready for human review');
+      await this.mutate(async () => {
+        signal.throwIfAborted();
+        run.report = run.payment ? { ...report, payment: run.payment } : report;
+        run.receipt = this.identity.receipt(run.report);
+        if (this.environment.REPORT_ANCHOR_ACCOUNT)
+          run.receipt.anchoring = 'queued';
+        await this.event(run, 'completed', 'Report ready for human review');
+      });
     } catch (error) {
-      if (signal.aborted) {
-        if (this.get(id).stage !== 'cancelled')
-          this.event(run, 'cancelled', 'Run cancelled');
-      } else {
-        run.error = RunErrorHelpers.publicRunError(error);
-        this.event(run, 'failed', 'Run failed');
-      }
+      await this.mutate(async () => {
+        if (signal.aborted) {
+          if ((await this.get(id)).stage !== 'cancelled')
+            await this.event(run, 'cancelled', 'Run cancelled');
+        } else {
+          run.error = RunErrorHelpers.publicRunError(error);
+          await this.event(run, 'failed', 'Run failed');
+        }
+      });
     }
   }
-  private event(run: AgentRun, stage: RunStage, message: string): void {
+  private async event(
+    run: AgentRun,
+    stage: RunStage,
+    message: string,
+  ): Promise<void> {
     run.stage = stage;
     run.updatedAt = new Date().toISOString();
     run.events.push({
@@ -214,6 +239,6 @@ export class RunsService implements OnModuleInit, OnModuleDestroy {
       message,
       at: run.updatedAt,
     });
-    this.storage.saveRun(run);
+    await this.storage.saveRun(run);
   }
 }

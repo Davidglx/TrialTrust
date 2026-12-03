@@ -55,7 +55,7 @@ export class ScreeningPaymentController {
             input.trialIds,
             request.walletSession,
           )
-        : this.payments.quote(
+        : await this.payments.quote(
             id,
             input.patientId,
             input.trial,
@@ -143,7 +143,7 @@ export class ScreeningPaymentController {
   }
 
   private respond(
-    job: ReturnType<ScreeningPaymentService['get']>,
+    job: Awaited<ReturnType<ScreeningPaymentService['get']>>,
     response: Response,
   ) {
     response.setHeader('Cache-Control', 'no-store');

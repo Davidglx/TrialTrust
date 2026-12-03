@@ -25,15 +25,15 @@ export class CoordinatorService {
   async execute(
     run: AgentRun,
     signal: AbortSignal,
-    progress: (stage: RunStage, message: string) => void,
+    progress: (stage: RunStage, message: string) => void | Promise<void>,
   ): Promise<ScreeningReport> {
-    const patient = this.patients.get(run.input.patientId);
+    const patient = await this.patients.get(run.input.patientId);
     signal.throwIfAborted();
-    progress('intake', 'Extracting documented patient facts');
+    await progress('intake', 'Extracting documented patient facts');
     const intake = await this.intelligence.intake(patient, signal);
     const usage: ModelUsage = { ...intake.usage };
     signal.throwIfAborted();
-    progress('discovery', 'Collecting trial eligibility snapshots');
+    await progress('discovery', 'Collecting trial eligibility snapshots');
     const snapshots = new Map<string, TrialSnapshot>();
     let oversizedCandidates = false;
     if (run.registrySnapshots) {
@@ -102,7 +102,7 @@ export class CoordinatorService {
     const results: ScreeningResult[] = [];
     for (const trial of snapshots.values()) {
       signal.throwIfAborted();
-      progress(
+      await progress(
         'verification',
         this.registry.configured
           ? 'Checking the specialist registry and handoff signature'
@@ -125,7 +125,7 @@ export class CoordinatorService {
           'HANDOFF_INVALID',
           'Specialist handoff verification failed',
         );
-      progress(
+      await progress(
         'screening',
         `Screening trial ${results.length + 1} of ${snapshots.size}`,
       );
@@ -136,7 +136,7 @@ export class CoordinatorService {
       results.push(result.data);
     }
     signal.throwIfAborted();
-    progress('report', 'Signing the evidence report for human review');
+    await progress('report', 'Signing the evidence report for human review');
     return {
       version: '1',
       runId: run.id,

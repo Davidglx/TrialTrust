@@ -37,6 +37,28 @@ docker compose -f docker-compose.yaml -f docker-compose.dev.yaml up --build
 
 Stop the containers with `docker compose down`.
 
+## Heroku Testnet demo
+
+Use a Cedar app with the container stack and one web dyno. The Heroku image serves the frontend and API on the same origin and runs the BM25 ranker on loopback. Attach Heroku Postgres Essential-0 to persist screening records, payment jobs, and report anchors. Local development still uses SQLite when `DATABASE_URL` is absent.
+
+In the Heroku app's Config Vars, set the following.
+
+| Config var | Value |
+| --- | --- |
+| `CORS_ORIGIN` | Canonical public HTTPS URL, such as `https://www.trialtrust.org` |
+| `WALLET_ALLOWED_ORIGINS` | Comma-separated additional exact HTTPS origins that may sign in, if any |
+| `API_ACCESS_TOKEN` | A random administrative token of at least 32 characters |
+| `REPORT_SIGNING_KEY_BASE64` | Base64 of an Ed25519 private key in PEM format. Keep the same key across releases |
+| `ANTHROPIC_API_KEY` | The screening model API key |
+| `PAID_SCREENING_RECIPIENT`, `PAID_SCREENING_SPONSOR`, `PAID_SCREENING_SPONSOR_KEY` | Separate Concordium Testnet recipient and funded sponsor, as described in the backend setup |
+| `REPORT_ANCHOR_ACCOUNT`, `REPORT_ANCHOR_KEY` | A funded Testnet report anchor publisher and its signing key |
+
+The Postgres add-on supplies `DATABASE_URL`. The container verifies the database certificate against the AWS RDS CA bundle. The Heroku filesystem is temporary, so keep the report-signing key in Config Vars and run a single web dyno for the screening queue.
+
+For deployments from Git, set the Heroku stack to `container` and push the deployment commit to `main` on the Heroku Git remote. Heroku builds the root `Dockerfile.heroku` through `heroku.yml`. For registry deployments, build a `linux/amd64` image and release it as `web`.
+
+Check `/api/health` on the Heroku URL before changing DNS. Add the custom domain in Heroku, enable Automatic Certificate Management, and point the registrar's `www` CNAME at the DNS target Heroku assigns. Use an apex alias record if the DNS provider supports it, or forward the apex to the `www` HTTPS URL. Verify certificate issuance before testing wallet sign-in and a paid screening with a synthetic record.
+
 ## Local development
 
 ```sh

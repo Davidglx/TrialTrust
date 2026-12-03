@@ -46,11 +46,11 @@ export class RunsController {
     return this.runs.create(input, request.walletSession?.owner);
   }
   @Get()
-  list(
+  async list(
     @Req()
     request: WalletRequest,
   ) {
-    return { runs: this.runs.list(request.walletSession?.owner) };
+    return { runs: await this.runs.list(request.walletSession?.owner) };
   }
   @Get(':id')
   get(
@@ -72,24 +72,24 @@ export class RunsController {
   }
   @Get(':id/report/anchor')
   @Header('Cache-Control', 'no-store')
-  reportAnchor(
+  async reportAnchor(
     @Param('id', ParseUUIDPipe)
     id: string,
     @Req()
     request: WalletRequest,
   ) {
-    return this.runs.report(id, request.walletSession?.owner).receipt;
+    return (await this.runs.report(id, request.walletSession?.owner)).receipt;
   }
   @Post(':id/report/anchor')
   @Header('Cache-Control', 'no-store')
-  anchorReport(
+  async anchorReport(
     @Param('id', ParseUUIDPipe)
     id: string,
     @Req()
     request: WalletRequest,
   ) {
     return this.anchoring.queue(
-      this.runs.get(id, request.walletSession?.owner),
+      await this.runs.get(id, request.walletSession?.owner),
     );
   }
   @Post(':id/cancel')
@@ -102,7 +102,7 @@ export class RunsController {
     return this.runs.cancel(id, request.walletSession?.owner);
   }
   @Sse(':id/events')
-  events(
+  async events(
     @Param('id', ParseUUIDPipe)
     id: string,
     @Headers('last-event-id')
@@ -111,15 +111,18 @@ export class RunsController {
     after: string | undefined,
     @Req()
     request: WalletRequest,
-  ): Observable<MessageEvent> {
-    this.runs.get(id, request.walletSession?.owner);
+  ): Promise<Observable<MessageEvent>> {
+    await this.runs.get(id, request.walletSession?.owner);
     const cursor = ValidationHelpers.parseInput(
       z.coerce.number().int().nonnegative().default(0),
       lastId ?? after,
     );
     return new Observable((subscriber) => {
       let sequence = cursor;
-      const poll = () => {
+      let polling = false;
+      const poll = async () => {
+        if (polling || subscriber.closed) return;
+        polling = true;
         try {
           if (
             request.walletSession &&
@@ -129,7 +132,7 @@ export class RunsController {
             subscriber.complete();
             return;
           }
-          const run = this.runs.get(id, request.walletSession?.owner);
+          const run = await this.runs.get(id, request.walletSession?.owner);
           for (const event of run.events.filter(
             (item) => item.sequence > sequence,
           )) {
@@ -143,9 +146,11 @@ export class RunsController {
           if (terminalStages.has(run.stage)) subscriber.complete();
         } catch (error) {
           subscriber.error(error);
+        } finally {
+          polling = false;
         }
       };
-      poll();
+      void poll();
       const timer = setInterval(poll, 250);
       return () => clearInterval(timer);
     });

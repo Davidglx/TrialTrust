@@ -61,11 +61,17 @@ export class ReportAnchoringService implements OnModuleInit, OnModuleDestroy {
 
   private drain(): void {
     if (this.work) return;
-    const run = this.storage.nextReportAnchor();
-    if (!run) return;
-    this.work = this.process(run).finally(() => {
-      this.work = undefined;
-    });
+    this.work = this.storage
+      .nextReportAnchor()
+      .then((run) => {
+        if (run) return this.process(run);
+      })
+      .catch(() => {
+        this.logger.warn('Could not persist report anchor state');
+      })
+      .finally(() => {
+        this.work = undefined;
+      });
   }
 
   private async process(run: AgentRun): Promise<void> {
@@ -81,12 +87,12 @@ export class ReportAnchoringService implements OnModuleInit, OnModuleDestroy {
         run.receipt.anchoring !== 'failed'
       ) {
         run.receipt.anchoring = 'failed';
-        this.storage.saveRun(run);
+        await this.storage.saveRun(run);
       }
     }
   }
 
-  queue(run: AgentRun): SignedReceipt {
+  async queue(run: AgentRun): Promise<SignedReceipt> {
     const receipt = this.signedReceipt(run);
     if (
       receipt.anchoring === 'anchored' ||
@@ -95,9 +101,10 @@ export class ReportAnchoringService implements OnModuleInit, OnModuleDestroy {
     )
       return receipt;
     this.requirePublisher();
-    receipt.anchoring = 'queued';
-    this.storage.saveRun(run);
-    return receipt;
+    const queued = { ...receipt, anchoring: 'queued' as const };
+    return (await this.storage.updateRun(run, { ...run, receipt: queued }))
+      ? queued
+      : this.signedReceipt(await this.storage.getRun(run.id));
   }
 
   async anchor(run: AgentRun): Promise<SignedReceipt> {
@@ -114,7 +121,7 @@ export class ReportAnchoringService implements OnModuleInit, OnModuleDestroy {
           'Could not verify the Concordium Testnet network',
         );
 
-      const saved = this.storage.findReportAnchorAttempt(run.id);
+      const saved = await this.storage.findReportAnchorAttempt(run.id);
       if (saved) {
         if (saved.digest !== digest)
           throw new ConflictException(
@@ -141,10 +148,10 @@ export class ReportAnchoringService implements OnModuleInit, OnModuleDestroy {
                 'The finalized transaction does not match this report',
               );
             receipt.anchoring = 'anchored';
-            this.storage.finishReportAnchorAttempt(run);
+            await this.storage.finishReportAnchorAttempt(run);
             return receipt;
           }
-          this.resetAttempt(run, receipt);
+          await this.resetAttempt(run, receipt);
           throw new ConflictException(
             'Testnet rejected the anchoring transaction. Try again to create a new anchor.',
           );
@@ -156,7 +163,7 @@ export class ReportAnchoringService implements OnModuleInit, OnModuleDestroy {
               consensus.lastFinalizedBlock,
             );
             if (block.blockSlotTime.getTime() >= saved.expiresAt) {
-              this.resetAttempt(run, receipt);
+              await this.resetAttempt(run, receipt);
               throw new ConflictException(
                 'The pending anchor expired. Try again to create a new anchor.',
               );
@@ -201,7 +208,7 @@ export class ReportAnchoringService implements OnModuleInit, OnModuleDestroy {
       };
       receipt.anchoring = 'pending';
       receipt.anchor = anchor;
-      this.storage.saveReportAnchorAttempt(run, attempt);
+      await this.storage.saveReportAnchorAttempt(run, attempt);
       await this.submit(attempt);
       return receipt;
     } catch (error) {
@@ -260,10 +267,10 @@ export class ReportAnchoringService implements OnModuleInit, OnModuleDestroy {
       );
   }
 
-  private resetAttempt(run: AgentRun, receipt: SignedReceipt) {
+  private async resetAttempt(run: AgentRun, receipt: SignedReceipt) {
     receipt.anchoring = 'failed';
     delete receipt.anchor;
-    this.storage.finishReportAnchorAttempt(run);
+    await this.storage.finishReportAnchorAttempt(run);
   }
 
   async onModuleDestroy(): Promise<void> {

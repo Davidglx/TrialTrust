@@ -13,10 +13,18 @@ import { StorageService } from '../storage/storage.service.js';
 @Injectable()
 export class PatientsService {
   constructor(private readonly storage: StorageService) {}
-  create(input: PatientInput): PatientRecord {
-    return this.save(input, PatientSourceHelpers.buildPatientSources(input));
+  create(input: PatientInput, owner?: string): Promise<PatientRecord> {
+    return this.save(
+      input,
+      PatientSourceHelpers.buildPatientSources(input),
+      owner,
+    );
   }
-  private save(input: PatientInput, sources: PatientSource[]): PatientRecord {
+  private async save(
+    input: PatientInput,
+    sources: PatientSource[],
+    owner?: string,
+  ): Promise<PatientRecord> {
     const patient: PatientRecord = {
       id: randomUUID(),
       externalId: input.externalId,
@@ -24,15 +32,16 @@ export class PatientsService {
       createdAt: new Date().toISOString(),
       sources,
     };
-    this.storage.savePatient(patient);
+    await this.storage.savePatient(patient, owner);
     return patient;
   }
-  get(id: string): PatientRecord {
+  get(id: string): Promise<PatientRecord> {
     return this.storage.getPatient(id);
   }
   async upload(
     file: Express.Multer.File | undefined,
     metadata: unknown,
+    owner?: string,
   ): Promise<PatientRecord> {
     if (!file || !file.buffer.length)
       throw new BadRequestException('A non-empty file is required');
@@ -46,7 +55,7 @@ export class PatientsService {
     if (name.endsWith('.pdf')) {
       if (file.buffer.subarray(0, 5).toString() !== '%PDF-')
         throw new BadRequestException('Invalid PDF signature');
-      return this.uploadPdf(file.buffer, options);
+      return this.uploadPdf(file.buffer, options, owner);
     }
     const text = new TextDecoder('utf-8', { fatal: true });
     let content: string;
@@ -68,6 +77,7 @@ export class PatientsService {
           text: undefined,
           structured,
         }),
+        owner,
       );
     }
     if (!name.endsWith('.txt'))
@@ -77,11 +87,13 @@ export class PatientsService {
         ...options,
         text: content,
       }),
+      owner,
     );
   }
   private async uploadPdf(
     buffer: Buffer,
     options: PatientInput,
+    owner?: string,
   ): Promise<PatientRecord> {
     const parser = new PDFParse({
       data: new Uint8Array(buffer),
@@ -109,7 +121,7 @@ export class PatientsService {
         }));
       if (!sources.length)
         throw new BadRequestException('PDF has no extractable page text');
-      return this.save(input, sources);
+      return this.save(input, sources, owner);
     } catch (error) {
       if (error instanceof BadRequestException) throw error;
       throw new BadRequestException(
