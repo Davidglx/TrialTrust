@@ -38,7 +38,7 @@ export class ScreeningPaymentService {
     private readonly trials: TrialsService,
   ) {}
 
-  quote(
+  async quote(
     id: string,
     patientId: string,
     trial: ProvidedTrial,
@@ -46,9 +46,9 @@ export class ScreeningPaymentService {
   ) {
     const buyer = this.requireBuyer(session);
     const input = { patientId, trials: [trial], maxTrials: 1 };
-    const existing = this.existingQuote(id, input, buyer);
+    const existing = await this.existingQuote(id, input, buyer);
     if (existing) return this.view(existing);
-    this.checkQuoteInput(input, buyer);
+    await this.checkQuoteInput(input, buyer);
     TrialCriteriaHelpers.providedTrial(trial);
     return this.createQuote(id, input, buyer);
   }
@@ -66,9 +66,9 @@ export class ScreeningPaymentService {
       trialIds: uniqueIds,
       maxTrials: uniqueIds.length,
     };
-    const existing = this.existingQuote(id, input, buyer);
+    const existing = await this.existingQuote(id, input, buyer);
     if (existing) return this.view(existing);
-    this.checkQuoteInput(input, buyer);
+    await this.checkQuoteInput(input, buyer);
     const snapshots = await Promise.all(
       uniqueIds.map(async (trialId) => {
         try {
@@ -83,14 +83,18 @@ export class ScreeningPaymentService {
       }),
     );
     // Avoid replacing an existing quote when registry lookups overlap.
-    const latest = this.existingQuote(id, input, buyer);
+    const latest = await this.existingQuote(id, input, buyer);
     return latest
       ? this.view(latest)
       : this.createQuote(id, input, buyer, snapshots);
   }
 
-  private existingQuote(id: string, input: CreateRun, buyer: WalletSession) {
-    const saved = this.storage.findPaymentJob(id);
+  private async existingQuote(
+    id: string,
+    input: CreateRun,
+    buyer: WalletSession,
+  ) {
+    const saved = await this.storage.findPaymentJob(id);
     if (saved) {
       this.requireOwner(saved, buyer);
       if (
@@ -102,20 +106,23 @@ export class ScreeningPaymentService {
         );
       return saved;
     }
-    if (this.storage.findRun(id))
+    if (await this.storage.findRun(id))
       throw new ConflictException('Choose a new payment job identifier');
     return undefined;
   }
 
-  private checkQuoteInput(input: CreateRun, buyer: WalletSession) {
-    this.runs.checkCapacity(input, buyer.owner);
-    if (this.storage.getPatient(input.patientId).provenance !== 'synthetic')
+  private async checkQuoteInput(input: CreateRun, buyer: WalletSession) {
+    await this.runs.checkCapacity(input, buyer.owner);
+    if (
+      (await this.storage.getPatient(input.patientId)).provenance !==
+      'synthetic'
+    )
       throw new BadRequestException(
         'Paid screening accepts synthetic cases only',
       );
   }
 
-  private createQuote(
+  private async createQuote(
     id: string,
     input: CreateRun,
     buyer: WalletSession,
@@ -157,22 +164,25 @@ export class ScreeningPaymentService {
       },
       state: { status: 'quoted' },
     };
-    this.storage.createPaymentJob(job);
-    return this.view(job);
+    if (await this.storage.createPaymentJob(job)) return this.view(job);
+    const existing = await this.existingQuote(id, input, buyer);
+    if (!existing)
+      throw new ConflictException('Could not save the payment quote');
+    return this.view(existing);
   }
 
-  get(id: string, session?: WalletSession) {
-    return this.view(this.load(id, session));
+  async get(id: string, session?: WalletSession) {
+    return this.view(await this.load(id, session));
   }
 
-  refreshQuote(id: string, session?: WalletSession) {
+  async refreshQuote(id: string, session?: WalletSession) {
     const buyer = this.requireBuyer(session);
-    const previous = this.load(id, buyer);
+    const previous = await this.load(id, buyer);
     if (previous.state.status !== 'quoted' || previous.expiresAt > Date.now())
       throw new ConflictException(
         'Only expired quotes that have not reached the wallet can be refreshed',
       );
-    this.checkQuoteInput(previous.input, buyer);
+    await this.checkQuoteInput(previous.input, buyer);
     return this.createQuote(
       randomUUID(),
       previous.input,
@@ -200,13 +210,13 @@ export class ScreeningPaymentService {
   }
 
   async prepareBrowser(id: string, session?: WalletSession) {
-    const job = this.load(id, session);
+    const job = await this.load(id, session);
     if (job.expiresAt <= Date.now())
       throw new ConflictException('This wallet quote has expired');
     if (job.state.status === 'browser') {
       await this.verifySpecialist();
       return {
-        ...this.view(job),
+        ...(await this.view(job)),
         sponsoredTransaction: job.state.sponsoredTransaction,
       };
     }
@@ -214,16 +224,16 @@ export class ScreeningPaymentService {
       throw new ConflictException('The payment is already being processed');
     this.processing.add(id);
     try {
-      this.runs.checkCapacity(job.input, job.owner);
+      await this.runs.checkCapacity(job.input, job.owner);
       await this.verifySpecialist();
       const sponsoredTransaction = await this.concordium.prepareBrowser(job);
       const updated: ScreeningPaymentJob = {
         ...job,
         state: { status: 'browser', sponsoredTransaction },
       };
-      if (!this.storage.updatePaymentJob(job, updated))
+      if (!(await this.storage.updatePaymentJob(job, updated)))
         throw new ConflictException('The payment changed. Check its status.');
-      return { ...this.view(updated), sponsoredTransaction };
+      return { ...(await this.view(updated)), sponsoredTransaction };
     } finally {
       this.processing.delete(id);
     }
@@ -234,7 +244,7 @@ export class ScreeningPaymentService {
     transaction: string,
     session?: WalletSession,
   ) {
-    const job = this.load(id, session);
+    const job = await this.load(id, session);
     if (this.processing.has(id)) return this.view(job);
     if (job.state.status === 'settled') {
       if (job.state.payment.transaction !== transaction)
@@ -254,9 +264,9 @@ export class ScreeningPaymentService {
         ...job,
         state: { status: 'settled', payment },
       };
-      if (!this.storage.updatePaymentJob(job, updated))
+      if (!(await this.storage.updatePaymentJob(job, updated)))
         return this.get(id, session);
-      this.runs.createPaid(
+      await this.runs.createPaid(
         job.input,
         job.owner,
         job.id,
@@ -284,18 +294,18 @@ export class ScreeningPaymentService {
     payload: PaymentPayload | undefined,
     session?: WalletSession,
   ) {
-    let job = this.load(id, session);
+    let job = await this.load(id, session);
     if (this.processing.has(id)) return this.view(job);
     this.processing.add(id);
     try {
       if (job.state.status === 'quoted' && payload) {
         if (Date.now() >= job.expiresAt)
           throw new ConflictException('This payment quote expired');
-        this.runs.checkCapacity(job.input, job.owner);
+        await this.runs.checkCapacity(job.input, job.owner);
         await this.verifySpecialist();
         const state = await this.concordium.prepare(job, payload);
         const updated = { ...job, state };
-        if (!this.storage.updatePaymentJob(job, updated))
+        if (!(await this.storage.updatePaymentJob(job, updated)))
           return this.get(id, session);
         job = updated;
       }
@@ -306,13 +316,13 @@ export class ScreeningPaymentService {
           state.transaction !== job.state.transaction
         ) {
           const updated = { ...job, state };
-          if (!this.storage.updatePaymentJob(job, updated))
+          if (!(await this.storage.updatePaymentJob(job, updated)))
             return this.get(id, session);
           job = updated;
         }
       }
       if (job.state.status === 'settled')
-        this.runs.createPaid(
+        await this.runs.createPaid(
           job.input,
           job.owner,
           job.id,
@@ -325,9 +335,12 @@ export class ScreeningPaymentService {
     }
   }
 
-  private load(id: string, session?: WalletSession): ScreeningPaymentJob {
+  private async load(
+    id: string,
+    session?: WalletSession,
+  ): Promise<ScreeningPaymentJob> {
     const buyer = this.requireBuyer(session);
-    const job = this.storage.findPaymentJob(id);
+    const job = await this.storage.findPaymentJob(id);
     if (!job) throw new NotFoundException('Payment job not found');
     this.requireOwner(job, buyer);
     return job;
@@ -351,8 +364,8 @@ export class ScreeningPaymentService {
     return session;
   }
 
-  private view(job: ScreeningPaymentJob) {
-    const run = this.storage.findRun(job.id);
+  private async view(job: ScreeningPaymentJob) {
+    const run = await this.storage.findRun(job.id);
     return {
       id: job.id,
       status: job.state.status,

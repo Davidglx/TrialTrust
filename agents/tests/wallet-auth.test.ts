@@ -554,14 +554,14 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
   );
   const storage = app.get(StorageService);
   const legacy = patient();
-  storage.savePatient(legacy);
+  await storage.savePatient(legacy);
   const legacyRun = run(legacy.id);
-  storage.saveRun(legacyRun);
+  await storage.saveRun(legacyRun);
   assert.equal(
     (await request(`/patients/${legacy.id}`, undefined, first)).status,
     404,
   );
-  assert.equal(storage.getPatient(legacy.id).id, legacy.id);
+  assert.equal((await storage.getPatient(legacy.id)).id, legacy.id);
   assert.equal(
     (await request('/runs', { patientId: saved.id }, first)).status,
     402,
@@ -646,11 +646,11 @@ test('authenticates HTTP sessions and isolates patients, uploads, runs, reports,
     (await request(`/runs/${createdRun.id}/cancel`, {}, reconnect)).status,
     201,
   );
-  const finished = storage.getRun(createdRun.id);
+  const finished = await storage.getRun(createdRun.id);
   finished.stage = 'completed';
   finished.report = report();
   finished.receipt = app.get(IdentityService).receipt(finished.report);
-  storage.saveRun(finished);
+  await storage.saveRun(finished);
   assert.equal(
     (await request(`/runs/${createdRun.id}/report`, undefined, reconnect))
       .status,

@@ -32,7 +32,7 @@ import {
   modelResponse,
 } from './fixtures.js';
 
-function rig(
+async function rig(
   t: TestContext,
   options: {
     maxQueued?: number;
@@ -99,11 +99,11 @@ function rig(
     env.value,
   );
   const p = patient();
-  storage.savePatient(p);
+  await storage.savePatient(p);
   t.after(async () => {
     await runs.onModuleDestroy();
     specialistRegistry.onModuleDestroy();
-    storage.onApplicationShutdown();
+    await storage.onApplicationShutdown();
     env.cleanup();
   });
   return {
@@ -119,9 +119,9 @@ function rig(
     calls: () => calls,
   };
 }
-async function until(condition: () => boolean) {
+async function until(condition: () => boolean | Promise<boolean>) {
   const deadline = Date.now() + 3_000;
-  while (!condition()) {
+  while (!(await condition())) {
     if (Date.now() > deadline)
       throw new Error('Run did not reach expected state');
     await new Promise((resolve) => setTimeout(resolve, 5));
@@ -130,7 +130,7 @@ async function until(condition: () => boolean) {
 
 test('checks the finalized registry binding before sending anything to the specialist', async (t) => {
   const owner = AccountAddress.fromBuffer(new Uint8Array(32).fill(1).buffer);
-  const r = rig(t, { registryOwner: owner.address });
+  const r = await rig(t, { registryOwner: owner.address });
   const finalized = BlockHash.fromHexString('a'.repeat(64));
   const consensus = {
     genesisBlock: BlockHash.fromHexString(TESTNET_GENESIS_HASH),
@@ -167,20 +167,27 @@ test('checks the finalized registry binding before sending anything to the speci
       };
     },
   );
-  const first = r.runs.create(run(r.patient.id).input);
-  await until(() => terminalStages.has(r.runs.get(first.id).stage));
-  assert.equal(r.runs.get(first.id).stage, 'completed');
+  const first = await r.runs.create(run(r.patient.id).input);
+  await until(async () =>
+    terminalStages.has((await r.runs.get(first.id)).stage),
+  );
+  assert.equal((await r.runs.get(first.id)).stage, 'completed');
   assert.equal(r.calls(), 2);
 
   for (const returned of ['00', '0100']) {
     verification = returned;
-    const blocked = r.runs.create(run(r.patient.id).input);
-    await until(() => terminalStages.has(r.runs.get(blocked.id).stage));
-    assert.equal(r.runs.get(blocked.id).error?.code, 'SPECIALIST_UNVERIFIED');
+    const blocked = await r.runs.create(run(r.patient.id).input);
+    await until(async () =>
+      terminalStages.has((await r.runs.get(blocked.id)).stage),
+    );
+    assert.equal(
+      (await r.runs.get(blocked.id)).error?.code,
+      'SPECIALIST_UNVERIFIED',
+    );
     assert.ok(
-      !r.runs
-        .get(blocked.id)
-        .events.some((event) => event.stage === 'screening'),
+      !(await r.runs.get(blocked.id)).events.some(
+        (event) => event.stage === 'screening',
+      ),
     );
   }
   assert.equal(r.calls(), 4);
@@ -188,10 +195,12 @@ test('checks the finalized registry binding before sending anything to the speci
     ...consensus,
     genesisBlock: finalized,
   }));
-  const wrongNetwork = r.runs.create(run(r.patient.id).input);
-  await until(() => terminalStages.has(r.runs.get(wrongNetwork.id).stage));
+  const wrongNetwork = await r.runs.create(run(r.patient.id).input);
+  await until(async () =>
+    terminalStages.has((await r.runs.get(wrongNetwork.id)).stage),
+  );
   assert.equal(
-    r.runs.get(wrongNetwork.id).error?.code,
+    (await r.runs.get(wrongNetwork.id)).error?.code,
     'SPECIALIST_REGISTRY_UNAVAILABLE',
   );
   assert.equal(invoke.mock.callCount(), 3);
@@ -199,12 +208,17 @@ test('checks the finalized registry binding before sending anything to the speci
 });
 
 test('coordinator completes a provided protocol with signed report, ordered progress, and honest missing labs', async (t) => {
-  const r = rig(t);
-  const started = r.runs.create(run(r.patient.id).input);
+  const r = await rig(t);
+  const started = await r.runs.create(run(r.patient.id).input);
   assert.equal(started.stage, 'queued');
-  assert.throws(() => r.runs.report(started.id), /not ready/);
-  await until(() => terminalStages.has(r.runs.get(started.id).stage));
-  const completed = r.runs.get(started.id);
+  await assert.rejects(
+    async () => await r.runs.report(started.id),
+    /not ready/,
+  );
+  await until(async () =>
+    terminalStages.has((await r.runs.get(started.id)).stage),
+  );
+  const completed = await r.runs.get(started.id);
   assert.equal(completed.stage, 'completed');
   assert.deepEqual(
     completed.events.map((item) => item.stage),
@@ -222,7 +236,7 @@ test('coordinator completes a provided protocol with signed report, ordered prog
     completed.events.map((item) => item.sequence),
     [1, 2, 3, 4, 5, 6, 7],
   );
-  const output = r.runs.report(started.id);
+  const output = await r.runs.report(started.id);
   assert.equal(
     output.report.results[0].reviewStatus,
     'more_information_needed',
@@ -231,35 +245,39 @@ test('coordinator completes a provided protocol with signed report, ordered prog
   assert.equal(output.report.usage.inputTokens, 200);
   assert.equal(output.receipt.anchoring, 'not_anchored');
   assert.equal(output.receipt.payment, null);
-  assert.equal(r.runs.list()[0].stage, 'completed');
-  assert.ok(!('input' in r.runs.list()[0]));
-  assert.equal(r.runs.cancel(started.id).stage, 'completed');
+  assert.equal((await r.runs.list())[0].stage, 'completed');
+  assert.ok(!('input' in (await r.runs.list())[0]));
+  assert.equal((await r.runs.cancel(started.id)).stage, 'completed');
 });
 test('a newly signed report is saved with a durable anchor queue entry when a publisher is configured', async (t) => {
-  const r = rig(t);
+  const r = await rig(t);
   r.environment.REPORT_ANCHOR_ACCOUNT = 'test-publisher';
-  const started = r.runs.create(run(r.patient.id).input);
-  await until(() => terminalStages.has(r.runs.get(started.id).stage));
-  const completed = r.runs.report(started.id);
+  const started = await r.runs.create(run(r.patient.id).input);
+  await until(async () =>
+    terminalStages.has((await r.runs.get(started.id)).stage),
+  );
+  const completed = await r.runs.report(started.id);
   assert.equal(completed.receipt.anchoring, 'queued');
   assert.ok(completed.receipt.signature);
-  assert.equal(r.storage.nextReportAnchor()?.id, started.id);
-  assert.equal(r.storage.findReportAnchorAttempt(started.id), undefined);
+  assert.equal((await r.storage.nextReportAnchor())?.id, started.id);
+  assert.equal(await r.storage.findReportAnchorAttempt(started.id), undefined);
 });
 test('coordinator accepts trial identifiers, deduplicates, and honors maxTrials', async (t) => {
-  const r = rig(t);
+  const r = await rig(t);
   const input = {
     patientId: r.patient.id,
     trialIds: ['NCT12345678', 'NCT12345678', 'NCT87654321'],
     maxTrials: 1,
   };
-  const started = r.runs.create(input);
-  await until(() => terminalStages.has(r.runs.get(started.id).stage));
-  assert.equal(r.runs.report(started.id).report.trials.length, 1);
+  const started = await r.runs.create(input);
+  await until(async () =>
+    terminalStages.has((await r.runs.get(started.id)).stage),
+  );
+  assert.equal((await r.runs.report(started.id)).report.trials.length, 1);
   assert.equal(r.calls(), 2);
 });
 test('discovery supports multiple arbitrary conditions and deduplicates registry trials', async (t) => {
-  const r = rig(t);
+  const r = await rig(t);
   const conditions: string[] = [];
   t.mock.method(r.registry, 'search', async (input: { condition: string }) => {
     conditions.push(input.condition);
@@ -268,20 +286,27 @@ test('discovery supports multiple arbitrary conditions and deduplicates registry
       nextPageToken: null,
     };
   });
-  const started = r.runs.create({
+  const started = await r.runs.create({
     patientId: r.patient.id,
     search: { conditions: ['Asthma', 'Breast cancer'], location: 'Lagos' },
     maxTrials: 2,
   });
-  await until(() => terminalStages.has(r.runs.get(started.id).stage));
+  await until(async () =>
+    terminalStages.has((await r.runs.get(started.id)).stage),
+  );
   assert.deepEqual(conditions, ['Asthma', 'Breast cancer']);
-  assert.equal(r.runs.report(started.id).report.trials.length, 2);
+  assert.equal((await r.runs.report(started.id)).report.trials.length, 2);
 });
 test('discovery uses extracted conditions when search conditions are absent', async (t) => {
-  const r = rig(t);
-  const started = r.runs.create({ patientId: r.patient.id, maxTrials: 1 });
-  await until(() => terminalStages.has(r.runs.get(started.id).stage));
-  assert.equal(r.runs.get(started.id).stage, 'completed');
+  const r = await rig(t);
+  const started = await r.runs.create({
+    patientId: r.patient.id,
+    maxTrials: 1,
+  });
+  await until(async () =>
+    terminalStages.has((await r.runs.get(started.id)).stage),
+  );
+  assert.equal((await r.runs.get(started.id)).stage, 'completed');
 });
 test('missing conditions, no registry matches, duplicate protocols, and invalid handoffs fail explicitly', async (t) => {
   for (const scenario of [
@@ -291,7 +316,7 @@ test('missing conditions, no registry matches, duplicate protocols, and invalid 
     'signature',
   ] as const) {
     await t.test(scenario, async (t) => {
-      const r = rig(t, {
+      const r = await rig(t, {
         intakeData:
           scenario === 'condition'
             ? { ...profile(), conditions: [] }
@@ -308,9 +333,11 @@ test('missing conditions, no registry matches, duplicate protocols, and invalid 
       if (scenario === 'condition' || scenario === 'no-trials')
         delete input.trials;
       if (scenario === 'duplicate') input.trials!.push(input.trials![0]);
-      const started = r.runs.create(input);
-      await until(() => terminalStages.has(r.runs.get(started.id).stage));
-      const failed = r.runs.get(started.id);
+      const started = await r.runs.create(input);
+      await until(async () =>
+        terminalStages.has((await r.runs.get(started.id)).stage),
+      );
+      const failed = await r.runs.get(started.id);
       assert.equal(failed.stage, 'failed');
       assert.equal(failed.report, null);
       assert.equal(
@@ -326,60 +353,76 @@ test('missing conditions, no registry matches, duplicate protocols, and invalid 
   }
 });
 test('queue limits concurrent work; queued/active cancellation prevents later completion', async (t) => {
-  const r = rig(t, { hold: true, maxQueued: 1 });
-  const first = r.runs.create(run(r.patient.id).input);
-  await until(() => r.runs.get(first.id).stage === 'intake');
-  const second = r.runs.create(run(r.patient.id).input);
-  assert.throws(() => r.runs.create(run(r.patient.id).input), /queue is full/);
+  const r = await rig(t, { hold: true, maxQueued: 1 });
+  const first = await r.runs.create(run(r.patient.id).input);
+  await until(async () => (await r.runs.get(first.id)).stage === 'intake');
+  const second = await r.runs.create(run(r.patient.id).input);
+  await assert.rejects(
+    async () => await r.runs.create(run(r.patient.id).input),
+    /queue is full/,
+  );
   assert.equal(r.calls(), 1);
-  assert.equal(r.runs.cancel(second.id).stage, 'cancelled');
-  assert.equal(r.runs.cancel(first.id).stage, 'cancelled');
+  assert.equal((await r.runs.cancel(second.id)).stage, 'cancelled');
+  assert.equal((await r.runs.cancel(first.id)).stage, 'cancelled');
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert.equal(r.runs.get(first.id).stage, 'cancelled');
+  assert.equal((await r.runs.get(first.id)).stage, 'cancelled');
   assert.equal(r.calls(), 1);
-  assert.equal(r.runs.cancel(second.id).stage, 'cancelled');
+  assert.equal((await r.runs.cancel(second.id)).stage, 'cancelled');
 });
-test('startup marks interrupted work failed instead of replaying paid requests', (t) => {
-  const r = rig(t);
+test('startup marks interrupted work failed instead of replaying paid requests', async (t) => {
+  const r = await rig(t);
   const interrupted = run(r.patient.id);
-  r.storage.saveRun(interrupted);
-  r.runs.onModuleInit();
-  assert.equal(r.runs.get(interrupted.id).error?.code, 'SERVER_RESTARTED');
+  await r.storage.saveRun(interrupted);
+  await r.runs.onModuleInit();
+  assert.equal(
+    (await r.runs.get(interrupted.id)).error?.code,
+    'SERVER_RESTARTED',
+  );
   assert.equal(r.calls(), 0);
 });
-test('runs reject missing patients and unconfigured credentials before starting work', (t) => {
-  const r = rig(t);
-  assert.throws(() => r.runs.create(run().input), /not found/);
+test('runs reject missing patients and unconfigured credentials before starting work', async (t) => {
+  const r = await rig(t);
+  await assert.rejects(
+    async () => await r.runs.create(run().input),
+    /not found/,
+  );
   r.environment.ANTHROPIC_API_KEY = '';
-  assert.throws(
-    () => r.runs.create(run(r.patient.id).input),
+  await assert.rejects(
+    async () => await r.runs.create(run(r.patient.id).input),
     /Screening is currently unavailable/,
   );
   assert.equal(r.calls(), 0);
 });
 test('shutdown aborts active work and rejects new requests', async (t) => {
-  const r = rig(t, { hold: true });
-  const started = r.runs.create(run(r.patient.id).input);
-  await until(() => r.runs.get(started.id).stage === 'intake');
-  const queued = r.runs.create(run(r.patient.id).input);
+  const r = await rig(t, { hold: true });
+  const started = await r.runs.create(run(r.patient.id).input);
+  await until(async () => (await r.runs.get(started.id)).stage === 'intake');
+  const queued = await r.runs.create(run(r.patient.id).input);
   await r.runs.onModuleDestroy();
-  assert.equal(r.runs.get(started.id).stage, 'cancelled');
-  assert.equal(r.runs.get(queued.id).stage, 'cancelled');
-  assert.throws(() => r.runs.create(run(r.patient.id).input), /shutting down/);
+  assert.equal((await r.runs.get(started.id)).stage, 'cancelled');
+  assert.equal((await r.runs.get(queued.id)).stage, 'cancelled');
+  await assert.rejects(
+    async () => await r.runs.create(run(r.patient.id).input),
+    /shutting down/,
+  );
 });
 test('unexpected provider errors are sanitized in saved runs', async (t) => {
-  const r = rig(t);
+  const r = await rig(t);
   t.mock.method(r.coordinator, 'execute', async () => {
     throw new Error('patient secret');
   });
-  const started = r.runs.create(run(r.patient.id).input);
-  await until(() => terminalStages.has(r.runs.get(started.id).stage));
-  assert.equal(r.runs.get(started.id).error?.code, 'RUN_FAILED');
-  assert.ok(!JSON.stringify(r.runs.get(started.id)).includes('patient secret'));
+  const started = await r.runs.create(run(r.patient.id).input);
+  await until(async () =>
+    terminalStages.has((await r.runs.get(started.id)).stage),
+  );
+  assert.equal((await r.runs.get(started.id)).error?.code, 'RUN_FAILED');
+  assert.ok(
+    !JSON.stringify(await r.runs.get(started.id)).includes('patient secret'),
+  );
 });
 
 test('automatic discovery skips oversized candidates and screens a complete supported protocol', async (t) => {
-  const r = rig(t);
+  const r = await rig(t);
   r.registry.search = async (input) => {
     assert.equal(input.pageSize, 20);
     return {
@@ -398,16 +441,21 @@ test('automatic discovery skips oversized candidates and screens a complete supp
       nextPageToken: null,
     };
   };
-  const started = r.runs.create({ patientId: r.patient.id, maxTrials: 1 });
-  await until(() => terminalStages.has(r.runs.get(started.id).stage));
-  const finished = r.runs.get(started.id);
+  const started = await r.runs.create({
+    patientId: r.patient.id,
+    maxTrials: 1,
+  });
+  await until(async () =>
+    terminalStages.has((await r.runs.get(started.id)).stage),
+  );
+  const finished = await r.runs.get(started.id);
   assert.equal(finished.stage, 'completed');
   assert.equal(finished.report?.trials.length, 1);
   assert.equal(finished.report?.trials[0].id, trial().id);
   assert.equal(r.calls(), 2);
 });
 test('automatic discovery reports when all matching protocols exceed the screening limit', async (t) => {
-  const r = rig(t);
+  const r = await rig(t);
   r.registry.search = async () => ({
     trials: [
       {
@@ -421,9 +469,17 @@ test('automatic discovery reports when all matching protocols exceed the screeni
     ],
     nextPageToken: null,
   });
-  const started = r.runs.create({ patientId: r.patient.id, maxTrials: 1 });
-  await until(() => terminalStages.has(r.runs.get(started.id).stage));
-  assert.equal(r.runs.get(started.id).stage, 'failed');
-  assert.equal(r.runs.get(started.id).error?.code, 'NO_SCREENABLE_TRIALS');
+  const started = await r.runs.create({
+    patientId: r.patient.id,
+    maxTrials: 1,
+  });
+  await until(async () =>
+    terminalStages.has((await r.runs.get(started.id)).stage),
+  );
+  assert.equal((await r.runs.get(started.id)).stage, 'failed');
+  assert.equal(
+    (await r.runs.get(started.id)).error?.code,
+    'NO_SCREENABLE_TRIALS',
+  );
   assert.equal(r.calls(), 1);
 });

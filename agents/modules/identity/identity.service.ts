@@ -31,18 +31,11 @@ export class IdentityService {
     @Inject(ENVIRONMENT)
     private readonly environment: Environment,
   ) {
-    mkdirSync(environment.DATA_DIRECTORY, { recursive: true, mode: 0o700 });
-    const path = join(environment.DATA_DIRECTORY, 'agent-signing-key.pem');
-    if (!existsSync(path)) {
-      const pair = generateKeyPairSync('ed25519');
-      writeFileSync(
-        path,
-        pair.privateKey.export({ type: 'pkcs8', format: 'pem' }),
-        { mode: 0o600, flag: 'wx' },
-      );
-    }
-    chmodSync(path, 0o600);
-    this.privateKey = createPrivateKey(readFileSync(path));
+    this.privateKey = createPrivateKey(
+      environment.REPORT_SIGNING_KEY_BASE64
+        ? Buffer.from(environment.REPORT_SIGNING_KEY_BASE64, 'base64')
+        : this.localSigningKey(environment.DATA_DIRECTORY),
+    );
     const publicKey = createPublicKey(this.privateKey);
     const raw = publicKey.export({ format: 'jwk' });
     if (raw.crv !== 'Ed25519' || !raw.x)
@@ -52,6 +45,20 @@ export class IdentityService {
       .export({ type: 'spki', format: 'pem' })
       .toString();
     this.keyId = CanonicalJsonHelpers.digest(this.publicKey);
+  }
+  private localSigningKey(directory: string): Buffer {
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const path = join(directory, 'agent-signing-key.pem');
+    if (!existsSync(path)) {
+      const pair = generateKeyPairSync('ed25519');
+      writeFileSync(
+        path,
+        pair.privateKey.export({ type: 'pkcs8', format: 'pem' }),
+        { mode: 0o600, flag: 'wx' },
+      );
+    }
+    chmodSync(path, 0o600);
+    return readFileSync(path);
   }
   cards(): AgentCard[] {
     return [

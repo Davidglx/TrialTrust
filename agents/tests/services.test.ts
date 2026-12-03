@@ -25,33 +25,36 @@ import {
   pdfBuffer,
   upload,
 } from './fixtures.js';
-test('SQLite retains patients and runs across restarts, rejects missing records, and protects files', (t) => {
+test('SQLite retains patients and runs across restarts, rejects missing records, and protects files', async (t) => {
   const env = environment();
   t.after(env.cleanup);
   let store = new StorageService(env.value);
   const p = patient();
   const r = run(p.id);
-  store.savePatient(p);
-  store.saveRun(r);
-  assert.throws(() => store.getPatient('missing'), /not found/);
-  assert.throws(() => store.getRun('missing'), /not found/);
+  await store.savePatient(p);
+  await store.saveRun(r);
+  await assert.rejects(
+    async () => await store.getPatient('missing'),
+    /not found/,
+  );
+  await assert.rejects(async () => await store.getRun('missing'), /not found/);
   r.stage = 'intake';
-  store.saveRun(r);
-  assert.equal(store.listRuns().length, 1);
-  assert.equal(store.unfinishedRuns().length, 1);
-  store.onApplicationShutdown();
+  await store.saveRun(r);
+  assert.equal((await store.listRuns()).length, 1);
+  assert.equal((await store.unfinishedRuns()).length, 1);
+  await store.onApplicationShutdown();
   store = new StorageService(env.value);
-  assert.deepEqual(store.getPatient(p.id), p);
-  assert.equal(store.getRun(r.id).stage, 'intake');
+  assert.deepEqual(await store.getPatient(p.id), p);
+  assert.equal((await store.getRun(r.id)).stage, 'intake');
   r.stage = 'completed';
-  store.saveRun(r);
-  assert.equal(store.unfinishedRuns().length, 0);
+  await store.saveRun(r);
+  assert.equal((await store.unfinishedRuns()).length, 0);
   assert.equal(
     statSync(join(env.value.DATA_DIRECTORY, 'trialtrust.sqlite')).mode & 0o777,
     0o600,
   );
   assert.equal(statSync(env.value.DATA_DIRECTORY).mode & 0o777, 0o700);
-  store.onApplicationShutdown();
+  await store.onApplicationShutdown();
 });
 test('agent signatures survive restart and detect tampering, expiration, and replay', (t) => {
   const env = environment();
@@ -113,15 +116,15 @@ test('patient service accepts text, real/synthetic structured FHIR JSON, and tex
   const env = environment();
   const store = new StorageService(env.value);
   const service = new PatientsService(store);
-  t.after(() => {
-    store.onApplicationShutdown();
+  t.after(async () => {
+    await store.onApplicationShutdown();
     env.cleanup();
   });
   const text = await service.upload(
     upload('patient.txt', Buffer.from('Asthma\nAge 31')),
     { provenance: 'synthetic' },
   );
-  assert.equal(service.get(text.id).sources.length, 2);
+  assert.equal((await service.get(text.id)).sources.length, 2);
   const json = await service.upload(
     upload('record.json', Buffer.from('{"resourceType":"Bundle","entry":[]}')),
     { provenance: 'real', externalId: 'case-a' },
@@ -393,8 +396,8 @@ test('PDF limits reject excessive pages before extraction and reject scanned/emp
   const env = environment();
   const store = new StorageService(env.value);
   const service = new PatientsService(store);
-  t.after(() => {
-    store.onApplicationShutdown();
+  t.after(async () => {
+    await store.onApplicationShutdown();
     env.cleanup();
   });
   const info = t.mock.method(

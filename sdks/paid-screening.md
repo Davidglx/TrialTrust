@@ -2,6 +2,8 @@
 
 All three SDKs use the same Concordium Testnet checkout API as the TrialTrust workspace. A caller supplies the wallet integration and explicitly approves each payment. The Testnet backend accepts synthetic patient records for paid screening.
 
+For the hosted workspace, use `https://www.trialtrust.org/api` as the SDK base URL and `https://www.trialtrust.org` as the wallet sign-in origin.
+
 ## Sign in and get a quote
 
 Use one SDK client per wallet session, configured without an administrative token so subsequent run and report reads stay scoped to that wallet. Start a browser client on the TrialTrust origin or configure an allowed origin and credentials. Node.js, Go, and Rust clients keep the session cookie in memory. Use a customer wallet separate from the Testnet sponsor and recipient. An administrative API token does not authorize payment.

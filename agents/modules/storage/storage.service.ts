@@ -4,195 +4,266 @@ import {
   NotFoundException,
   OnApplicationShutdown,
 } from '@nestjs/common';
-import { chmodSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { ENVIRONMENT, type Environment } from '../../config/environment.js';
 import type { PatientRecord } from '../../types/patient.js';
 import type { ScreeningPaymentJob } from '../../types/screening-payment.js';
 import type { AgentRun, ReportAnchorAttempt } from '../../types/run.js';
+import { openDatabase, type DatabaseConnection } from './database.js';
 
 @Injectable()
 export class StorageService implements OnApplicationShutdown {
-  private readonly database: DatabaseSync;
+  private readonly database;
+  private readonly initialized: Promise<void>;
+
   constructor(@Inject(ENVIRONMENT) environment: Environment) {
-    mkdirSync(environment.DATA_DIRECTORY, { recursive: true, mode: 0o700 });
-    chmodSync(environment.DATA_DIRECTORY, 0o700);
-    const path = join(environment.DATA_DIRECTORY, 'trialtrust.sqlite');
-    this.database = new DatabaseSync(path);
-    chmodSync(path, 0o600);
-    this.database.exec(`
-      PRAGMA journal_mode = WAL;
-      CREATE TABLE IF NOT EXISTS patients (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS record_owners (kind TEXT NOT NULL, id TEXT NOT NULL, owner TEXT NOT NULL, PRIMARY KEY(kind, id));
-      CREATE TABLE IF NOT EXISTS screening_payment_jobs (id TEXT PRIMARY KEY, owner TEXT NOT NULL, payload TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS report_anchor_attempts (run_id TEXT PRIMARY KEY, payload TEXT NOT NULL);
-      CREATE INDEX IF NOT EXISTS record_owners_by_owner ON record_owners(owner, kind);
-    `);
+    this.database = openDatabase(environment);
+    this.initialized = this.createSchema();
   }
-  assignOwner(kind: 'patient' | 'run', id: string, owner?: string): void {
+
+  private async createSchema(): Promise<void> {
+    await this.database.transaction(async (db) => {
+      await db.query(
+        'CREATE TABLE IF NOT EXISTS patients (id TEXT PRIMARY KEY, payload TEXT NOT NULL)',
+      );
+      await db.query(
+        `CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, payload TEXT NOT NULL${this.database.runOrderColumn})`,
+      );
+      await db.query(
+        'CREATE TABLE IF NOT EXISTS record_owners (kind TEXT NOT NULL, id TEXT NOT NULL, owner TEXT NOT NULL, PRIMARY KEY(kind, id))',
+      );
+      await db.query(
+        'CREATE TABLE IF NOT EXISTS screening_payment_jobs (id TEXT PRIMARY KEY, owner TEXT NOT NULL, payload TEXT NOT NULL)',
+      );
+      await db.query(
+        'CREATE TABLE IF NOT EXISTS report_anchor_attempts (run_id TEXT PRIMARY KEY, payload TEXT NOT NULL)',
+      );
+      await db.query(
+        'CREATE INDEX IF NOT EXISTS record_owners_by_owner ON record_owners(owner, kind)',
+      );
+    });
+  }
+
+  private async query(sql: string, ...params: string[]) {
+    await this.initialized;
+    return this.database.query(sql, ...params);
+  }
+
+  private async records<T>(sql: string, ...params: string[]): Promise<T[]> {
+    const { rows } = await this.query(sql, ...params);
+    return rows.map((row) => JSON.parse(row.payload) as T);
+  }
+
+  async assignOwner(
+    kind: 'patient' | 'run',
+    id: string,
+    owner?: string,
+  ): Promise<void> {
+    await this.initialized;
+    await this.insertOwner(this.database, kind, id, owner);
+  }
+
+  private async insertOwner(
+    db: DatabaseConnection,
+    kind: 'patient' | 'run',
+    id: string,
+    owner?: string,
+  ): Promise<void> {
     if (owner)
-      this.database
-        .prepare('INSERT INTO record_owners (kind, id, owner) VALUES (?, ?, ?)')
-        .run(kind, id, owner);
+      await db.query(
+        'INSERT INTO record_owners (kind, id, owner) VALUES ($1, $2, $3)',
+        kind,
+        id,
+        owner,
+      );
   }
-  requireOwner(kind: 'patient' | 'run', id: string, owner?: string): void {
-    if (
-      owner &&
-      !this.database
-        .prepare(
-          'SELECT 1 FROM record_owners WHERE kind = ? AND id = ? AND owner = ?',
-        )
-        .get(kind, id, owner)
-    )
-      throw new NotFoundException('Record not found');
+
+  async requireOwner(
+    kind: 'patient' | 'run',
+    id: string,
+    owner?: string,
+  ): Promise<void> {
+    if (!owner) return;
+    const { rows } = await this.query(
+      'SELECT 1 FROM record_owners WHERE kind = $1 AND id = $2 AND owner = $3',
+      kind,
+      id,
+      owner,
+    );
+    if (!rows.length) throw new NotFoundException('Record not found');
   }
-  savePatient(patient: PatientRecord): void {
-    this.database
-      .prepare('INSERT INTO patients (id, payload) VALUES (?, ?)')
-      .run(patient.id, JSON.stringify(patient));
+
+  async savePatient(patient: PatientRecord, owner?: string): Promise<void> {
+    await this.initialized;
+    await this.database.transaction(async (db) => {
+      await db.query(
+        'INSERT INTO patients (id, payload) VALUES ($1, $2)',
+        patient.id,
+        JSON.stringify(patient),
+      );
+      await this.insertOwner(db, 'patient', patient.id, owner);
+    });
   }
-  getPatient(id: string): PatientRecord {
-    const row = this.database
-      .prepare('SELECT payload FROM patients WHERE id = ?')
-      .get(id);
-    if (!row) throw new NotFoundException('Patient record not found');
-    return JSON.parse(row.payload as string) as PatientRecord;
+
+  async getPatient(id: string): Promise<PatientRecord> {
+    const [patient] = await this.records<PatientRecord>(
+      'SELECT payload FROM patients WHERE id = $1',
+      id,
+    );
+    if (!patient) throw new NotFoundException('Patient record not found');
+    return patient;
   }
-  saveNewRun(run: AgentRun, owner?: string): void {
-    this.database.exec('BEGIN IMMEDIATE');
-    try {
-      this.database
-        .prepare('INSERT INTO runs (id, payload) VALUES (?, ?)')
-        .run(run.id, JSON.stringify(run));
-      this.assignOwner('run', run.id, owner);
-      this.database.exec('COMMIT');
-    } catch (error) {
-      this.database.exec('ROLLBACK');
-      throw error;
-    }
+
+  async saveNewRun(run: AgentRun, owner?: string): Promise<void> {
+    await this.initialized;
+    await this.database.transaction(async (db) => {
+      await db.query(
+        'INSERT INTO runs (id, payload) VALUES ($1, $2)',
+        run.id,
+        JSON.stringify(run),
+      );
+      await this.insertOwner(db, 'run', run.id, owner);
+    });
   }
-  findPaymentJob(id: string): ScreeningPaymentJob | undefined {
-    const row = this.database
-      .prepare('SELECT payload FROM screening_payment_jobs WHERE id = ?')
-      .get(id);
-    return row
-      ? (JSON.parse(row.payload as string) as ScreeningPaymentJob)
-      : undefined;
+
+  async findPaymentJob(id: string): Promise<ScreeningPaymentJob | undefined> {
+    const [job] = await this.records<ScreeningPaymentJob>(
+      'SELECT payload FROM screening_payment_jobs WHERE id = $1',
+      id,
+    );
+    return job;
   }
-  createPaymentJob(job: ScreeningPaymentJob): void {
-    this.database
-      .prepare(
-        'INSERT INTO screening_payment_jobs (id, owner, payload) VALUES (?, ?, ?)',
-      )
-      .run(job.id, job.owner, JSON.stringify(job));
+
+  async createPaymentJob(job: ScreeningPaymentJob): Promise<boolean> {
+    const { changes } = await this.query(
+      'INSERT INTO screening_payment_jobs (id, owner, payload) VALUES ($1, $2, $3) ON CONFLICT(id) DO NOTHING',
+      job.id,
+      job.owner,
+      JSON.stringify(job),
+    );
+    return changes === 1;
   }
-  updatePaymentJob(
+
+  async updatePaymentJob(
     previous: ScreeningPaymentJob,
     updated: ScreeningPaymentJob,
-  ): boolean {
-    return (
-      this.database
-        .prepare(
-          'UPDATE screening_payment_jobs SET payload = ? WHERE id = ? AND owner = ? AND payload = ?',
-        )
-        .run(
-          JSON.stringify(updated),
-          previous.id,
-          previous.owner,
-          JSON.stringify(previous),
-        ).changes === 1
+  ): Promise<boolean> {
+    const { changes } = await this.query(
+      'UPDATE screening_payment_jobs SET payload = $1 WHERE id = $2 AND owner = $3 AND payload = $4',
+      JSON.stringify(updated),
+      previous.id,
+      previous.owner,
+      JSON.stringify(previous),
+    );
+    return changes === 1;
+  }
+
+  async nextReportAnchor(): Promise<AgentRun | undefined> {
+    const anchoring = this.database.json('receipt.anchoring');
+    const [run] = await this.records<AgentRun>(
+      `SELECT payload FROM runs
+       WHERE ${this.database.json('stage')} = 'completed' AND ${anchoring} IN ('queued', 'pending')
+       ORDER BY CASE WHEN ${anchoring} = 'pending' THEN 0 ELSE 1 END, ${this.database.runOrder}
+       LIMIT 1`,
+    );
+    return run;
+  }
+
+  async findReportAnchorAttempt(
+    id: string,
+  ): Promise<ReportAnchorAttempt | undefined> {
+    const [attempt] = await this.records<ReportAnchorAttempt>(
+      'SELECT payload FROM report_anchor_attempts WHERE run_id = $1',
+      id,
+    );
+    return attempt;
+  }
+
+  async saveReportAnchorAttempt(
+    run: AgentRun,
+    attempt: ReportAnchorAttempt,
+  ): Promise<void> {
+    await this.initialized;
+    await this.database.transaction(async (db) => {
+      await db.query(
+        'INSERT INTO report_anchor_attempts (run_id, payload) VALUES ($1, $2)',
+        run.id,
+        JSON.stringify(attempt),
+      );
+      await this.upsertRun(db, run);
+    });
+  }
+
+  async finishReportAnchorAttempt(run: AgentRun): Promise<void> {
+    await this.initialized;
+    await this.database.transaction(async (db) => {
+      await this.upsertRun(db, run);
+      await db.query(
+        'DELETE FROM report_anchor_attempts WHERE run_id = $1',
+        run.id,
+      );
+    });
+  }
+
+  async findRun(id: string): Promise<AgentRun | undefined> {
+    const [run] = await this.records<AgentRun>(
+      'SELECT payload FROM runs WHERE id = $1',
+      id,
+    );
+    return run;
+  }
+
+  private async upsertRun(
+    db: DatabaseConnection,
+    run: AgentRun,
+  ): Promise<void> {
+    await db.query(
+      'INSERT INTO runs (id, payload) VALUES ($1, $2) ON CONFLICT(id) DO UPDATE SET payload = excluded.payload',
+      run.id,
+      JSON.stringify(run),
     );
   }
-  nextReportAnchor(): AgentRun | undefined {
-    const row = this.database
-      .prepare(
-        `SELECT payload FROM runs
-         WHERE json_extract(payload, '$.stage') = 'completed'
-           AND json_extract(payload, '$.receipt.anchoring') IN ('queued', 'pending')
-         ORDER BY CASE WHEN json_extract(payload, '$.receipt.anchoring') = 'pending' THEN 0 ELSE 1 END, rowid
-         LIMIT 1`,
-      )
-      .get();
-    return row ? (JSON.parse(row.payload as string) as AgentRun) : undefined;
+
+  async saveRun(run: AgentRun): Promise<void> {
+    await this.initialized;
+    await this.upsertRun(this.database, run);
   }
-  findReportAnchorAttempt(id: string): ReportAnchorAttempt | undefined {
-    const row = this.database
-      .prepare('SELECT payload FROM report_anchor_attempts WHERE run_id = ?')
-      .get(id);
-    return row
-      ? (JSON.parse(row.payload as string) as ReportAnchorAttempt)
-      : undefined;
+
+  async updateRun(previous: AgentRun, updated: AgentRun): Promise<boolean> {
+    const { changes } = await this.query(
+      'UPDATE runs SET payload = $1 WHERE id = $2 AND payload = $3',
+      JSON.stringify(updated),
+      previous.id,
+      JSON.stringify(previous),
+    );
+    return changes === 1;
   }
-  saveReportAnchorAttempt(run: AgentRun, attempt: ReportAnchorAttempt): void {
-    this.database.exec('BEGIN IMMEDIATE');
-    try {
-      this.database
-        .prepare(
-          'INSERT INTO report_anchor_attempts (run_id, payload) VALUES (?, ?)',
-        )
-        .run(run.id, JSON.stringify(attempt));
-      this.saveRun(run);
-      this.database.exec('COMMIT');
-    } catch (error) {
-      this.database.exec('ROLLBACK');
-      throw error;
-    }
-  }
-  finishReportAnchorAttempt(run: AgentRun): void {
-    this.database.exec('BEGIN IMMEDIATE');
-    try {
-      this.saveRun(run);
-      this.database
-        .prepare('DELETE FROM report_anchor_attempts WHERE run_id = ?')
-        .run(run.id);
-      this.database.exec('COMMIT');
-    } catch (error) {
-      this.database.exec('ROLLBACK');
-      throw error;
-    }
-  }
-  findRun(id: string): AgentRun | undefined {
-    const row = this.database
-      .prepare('SELECT payload FROM runs WHERE id = ?')
-      .get(id);
-    return row ? (JSON.parse(row.payload as string) as AgentRun) : undefined;
-  }
-  saveRun(run: AgentRun): void {
-    this.database
-      .prepare(
-        'INSERT INTO runs (id, payload) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET payload = excluded.payload',
-      )
-      .run(run.id, JSON.stringify(run));
-  }
-  getRun(id: string): AgentRun {
-    const run = this.findRun(id);
+
+  async getRun(id: string): Promise<AgentRun> {
+    const run = await this.findRun(id);
     if (!run) throw new NotFoundException('Agent run not found');
     return run;
   }
-  listRuns(owner?: string): AgentRun[] {
-    if (owner)
-      return this.database
-        .prepare(
-          "SELECT runs.payload FROM runs JOIN record_owners ON record_owners.id = runs.id AND record_owners.kind = 'run' WHERE record_owners.owner = ? ORDER BY runs.rowid DESC LIMIT 100",
+
+  listRuns(owner?: string): Promise<AgentRun[]> {
+    const order = this.database.runOrder;
+    return owner
+      ? this.records<AgentRun>(
+          `SELECT runs.payload FROM runs JOIN record_owners ON record_owners.id = runs.id AND record_owners.kind = 'run' WHERE record_owners.owner = $1 ORDER BY runs.${order} DESC LIMIT 100`,
+          owner,
         )
-        .all(owner)
-        .map((row) => JSON.parse(row.payload as string) as AgentRun);
-    return this.database
-      .prepare('SELECT payload FROM runs ORDER BY rowid DESC LIMIT 100')
-      .all()
-      .map((row) => JSON.parse(row.payload as string) as AgentRun);
+      : this.records<AgentRun>(
+          `SELECT payload FROM runs ORDER BY ${order} DESC LIMIT 100`,
+        );
   }
-  unfinishedRuns(): AgentRun[] {
-    return this.database
-      .prepare(
-        "SELECT payload FROM runs WHERE json_extract(payload, '$.stage') NOT IN ('completed', 'failed', 'cancelled')",
-      )
-      .all()
-      .map((row) => JSON.parse(row.payload as string) as AgentRun);
+
+  unfinishedRuns(): Promise<AgentRun[]> {
+    return this.records<AgentRun>(
+      `SELECT payload FROM runs WHERE ${this.database.json('stage')} NOT IN ('completed', 'failed', 'cancelled')`,
+    );
   }
-  onApplicationShutdown(): void {
-    this.database.close();
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.initialized.catch(() => {});
+    await this.database.close();
   }
 }

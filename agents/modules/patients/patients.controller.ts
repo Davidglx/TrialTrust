@@ -28,24 +28,23 @@ export class PatientsController {
     @Req()
     request: WalletRequest,
   ) {
-    const patient = this.patients.create(
+    return this.patients.create(
       ValidationHelpers.parseInput(patientInputSchema, body),
-    );
-    this.storage.assignOwner(
-      'patient',
-      patient.id,
       request.walletSession?.owner,
     );
-    return patient;
   }
   @Get(':id')
-  get(
+  async get(
     @Param('id', ParseUUIDPipe)
     id: string,
     @Req()
     request: WalletRequest,
   ) {
-    this.storage.requireOwner('patient', id, request.walletSession?.owner);
+    await this.storage.requireOwner(
+      'patient',
+      id,
+      request.walletSession?.owner,
+    );
     return this.patients.get(id);
   }
   @Post('upload')
@@ -67,12 +66,6 @@ export class PatientsController {
     @Req()
     request: WalletRequest,
   ) {
-    const patient = await this.patients.upload(file, body);
-    this.storage.assignOwner(
-      'patient',
-      patient.id,
-      request.walletSession?.owner,
-    );
-    return patient;
+    return this.patients.upload(file, body, request.walletSession?.owner);
   }
 }
