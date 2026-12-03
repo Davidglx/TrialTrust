@@ -36,7 +36,7 @@ TrialTrust can verify its specialist through Concordium’s hosted badge resolve
 
 ### When the TrialTrust website goes live
 
-Add the public homepage to `provider.url` in the specialist’s Agent Card and link to the badge verification page from the website. Keep `agent_uri` pointing to the card JSON. Publish the updated card at a versioned HTTPS URL, then use the specialist owner’s wallet to commit that URL and the SHA-256 of the exact served bytes with `setAgentURI`. Verify that the badge resolver reports a valid badge and matching hash. Update the local copy at `SPECIALIST_CIS8004_CARD` to those exact bytes and restart the backend so checkout uses the updated card.
+The hosted Testnet deployment publishes its [versioned Agent Card](https://www.trialtrust.org/agent-cards/screening-specialist-v2.json) with the public homepage in `provider.url` and links to the Concordium registration from the website footer. When updating the card, publish a new versioned file so the resolver can keep verifying any previously registered version. Keep `agent_uri` pointing to the card JSON. Use the specialist owner’s wallet to commit the new URL and the SHA-256 of the exact served bytes with `setAgentURI`. Verify that the badge resolver reports a valid badge and matching hash. After finalization, configure `SPECIALIST_CIS8004_BADGE`, `SPECIALIST_CIS8004_OWNER` and `SPECIALIST_CIS8004_CARD` on the hosted backend. For v2, the card path in the Heroku container is `/app/public/agent-cards/screening-specialist-v2.json`. Confirm checkout verifies the updated card before accepting payment.
 
 ## TrialTrust specialist signing key registry
 
