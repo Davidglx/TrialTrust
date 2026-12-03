@@ -3,7 +3,7 @@ services:
     name: trialtrust-testnet
     runtime: docker
     region: frankfurt
-    plan: starter
+    plan: 0.5c-512mb
     dockerfilePath: ./app/Dockerfile
     dockerContext: ./app
     healthCheckPath: /api/health
@@ -20,7 +20,7 @@ services:
     name: trialtrust-testnet-agents
     runtime: node
     region: frankfurt
-    plan: starter
+    plan: 0.5c-512mb
     buildCommand: npm ci --include=dev --prefix agents && npm run build --prefix agents && npm prune --omit=dev --prefix agents
     startCommand: cd agents && sh ./scripts/docker-entrypoint.sh
     disk:
@@ -77,7 +77,7 @@ services:
     name: trialtrust-testnet-ml
     runtime: docker
     region: frankfurt
-    plan: starter
+    plan: 0.5c-512mb
     dockerfilePath: ./ml-service/Dockerfile
     dockerContext: ./ml-service
     envVars:
