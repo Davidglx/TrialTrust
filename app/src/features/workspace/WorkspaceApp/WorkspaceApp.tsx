@@ -168,7 +168,7 @@ export default function WorkspaceApp({
   }, [hasCheckout, step]);
   useEffect(() => {
     const previous = document.title;
-    document.title = 'TrialTrust | Screening workspace';
+    document.title = 'TrialTrust - Screening workspace';
     return () => {
       document.title = previous;
     };
