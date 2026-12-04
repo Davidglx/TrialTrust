@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { writeFile } from 'node:fs/promises';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { ReportHelpers } from '../../src/helpers/report-helpers';
@@ -67,7 +66,6 @@ describe('branded PDF report', () => {
     expect(blob.type).toBe('application/pdf');
     const pdf = await readPdf(blob);
     expect(new TextDecoder().decode(pdf.bytes.slice(0, 8))).toMatch(/^%PDF-/);
-    await writeFile('/private/tmp/trialtrust-report-preview.pdf', pdf.bytes);
     expect(pdf.pages.length).toBeGreaterThanOrEqual(3);
     for (const page of pdf.pages) {
       expect(page).toContain('TrialTrust');
@@ -125,7 +123,6 @@ describe('branded PDF report', () => {
         { ...patient, id: 'different' },
       ),
     );
-    await writeFile('/private/tmp/trialtrust-report-long-preview.pdf', pdf.bytes);
     expect(pdf.pages.length).toBeGreaterThan(6);
     expect(pdf.text).toContain('FINAL EVIDENCE PRESERVED');
     expect(pdf.text).toContain('Not documented');
@@ -158,7 +155,6 @@ describe('branded PDF report', () => {
     const pdf = await readPdf(
       await ReportHelpers.renderAgentReport({ report, receipt: run.receipt! }, patient),
     );
-    await writeFile('/private/tmp/trialtrust-linked-registries-preview.pdf', pdf.bytes);
     for (const url of [original.sourceUrl, extra.sourceUrl])
       expect(pdf.links.filter((link) => link.url === url).length).toBeGreaterThanOrEqual(3);
     expect(pdf.text).toContain('ISRCTN');
