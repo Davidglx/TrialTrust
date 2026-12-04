@@ -6,9 +6,9 @@ on:
       - 'app/**'
       - 'agents/**'
       - 'ml-service/**'
-      - 'deploy/heroku/**'
+      - 'start.prod.sh'
       - '.dockerignore'
-      - 'Dockerfile.heroku'
+      - 'Dockerfile.prod'
       - 'heroku.yml'
       - '.github/workflows/agents.yml'
       - '.github/workflows/frontend.yml'
@@ -40,7 +40,8 @@ jobs:
         id: target
         run: |
           git fetch --no-tags --depth=1 origin main
-          if git diff --quiet HEAD FETCH_HEAD -- app agents ml-service deploy/heroku             .dockerignore Dockerfile.heroku heroku.yml .github/workflows; then
+          if git diff --quiet HEAD FETCH_HEAD -- app agents ml-service start.prod.sh \
+            .dockerignore Dockerfile.prod heroku.yml .github/workflows; then
             echo 'current=true' >> "$GITHUB_OUTPUT"
           else
             echo 'A newer deployable commit is on main. Skipping this release.'
