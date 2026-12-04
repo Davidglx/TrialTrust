@@ -61,7 +61,7 @@ For deployments from Git, set the Heroku stack to `container` and push the deplo
 
 ### Automatic deployments
 
-The [Heroku Testnet workflow](.github/workflows/heroku-testnet.yml) runs the frontend, backend and ML checks when deployment files change on `main`. If the checks pass, GitHub Actions sends the tested commit to the Heroku Build API. Heroku builds `Dockerfile` for `trialtrust-testnet`, and the workflow checks that the release is running and the hosted API is healthy. You can also dispatch the workflow from `main` to redeploy it.
+The [Heroku Testnet workflow](.github/workflows/heroku-testnet.yml) runs the frontend, backend and ML checks when deployment files change on `main`. If the checks pass, GitHub Actions pushes the tested source tree to the Heroku Git deployment branch. Heroku builds `Dockerfile` for `trialtrust-testnet`, and the workflow checks that the release is running and the hosted API is healthy. You can also dispatch the workflow from `main` to redeploy it.
 
 Set the repository Actions secret `HEROKU_DEPLOY_TOKEN` to a dedicated Heroku credential authorized to build and release that app. Keep runtime settings in Heroku Config Vars.
 
