@@ -6,7 +6,7 @@ import {
   TrialTrustApiError,
   TrialTrustClient,
   type TrialSearch,
-} from "@trialtrust/sdk";
+} from "@samuellyworld/trialtrust-sdk";
 
 test("uses the actual API paths, preserves query values, and returns typed resources", async (t) => {
   const trial = { id: "ISRCTN12345678", title: "A study" };
