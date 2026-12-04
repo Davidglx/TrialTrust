@@ -51,49 +51,55 @@ jobs:
         id: release
         env:
           HEROKU_DEPLOY_TOKEN: ${{ secrets.HEROKU_DEPLOY_TOKEN }}
+          GIT_TERMINAL_PROMPT: '0'
         run: |
           set -o pipefail
           if [[ -z "$HEROKU_DEPLOY_TOKEN" ]]; then
             echo 'Set the HEROKU_DEPLOY_TOKEN repository secret to enable Heroku releases.' >&2
             exit 1
           fi
-          heroku_api() {
-            curl --fail-with-body --silent --show-error --max-time 30               --header "Authorization: Bearer $HEROKU_DEPLOY_TOKEN"               --header 'Accept: application/vnd.heroku+json; version=3' "$@"
-          }
-          builds="https://api.heroku.com/apps/$HEROKU_APP/builds"
-          source_url="https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA"
-          build_id=$(jq -nc --arg url "$source_url" --arg sha "$GITHUB_SHA"             '{source_blob:{url:$url,version:$sha}}'             | heroku_api --request POST --header 'Content-Type: application/json'               --data-binary @- "$builds"             | jq -er '.id | select(test("^[a-f0-9-]{36}$"))')
-          echo "Heroku build $build_id for $GITHUB_SHA."
-          for attempt in {1..60}; do
-            build=$(heroku_api "$builds/$build_id")
-            case "$(jq -er '.status' <<< "$build")" in
-              succeeded)
-                release_id=$(jq -er '.release.id | select(test("^[a-f0-9-]{36}$"))' <<< "$build")
-                echo "id=$release_id" >> "$GITHUB_OUTPUT"
-                echo "Heroku release $release_id."
-                exit 0
-                ;;
-              failed)
-                echo "Heroku build $build_id failed. See the app Activity page." >&2
-                exit 1
-                ;;
-            esac
-            sleep 8
-          done
-          echo "Heroku build $build_id did not finish within 8 minutes." >&2
-          exit 1
+
+          basic_auth=$(printf ':%s' "$HEROKU_DEPLOY_TOKEN" | base64 -w 0)
+          echo "::add-mask::$basic_auth"
+          export GIT_CONFIG_COUNT=2
+          export GIT_CONFIG_KEY_0=http.https://git.heroku.com/.extraHeader
+          export GIT_CONFIG_VALUE_0="Authorization: Basic $basic_auth"
+          export GIT_CONFIG_KEY_1=http.followRedirects
+          export GIT_CONFIG_VALUE_1=false
+
+          remote="https://git.heroku.com/$HEROKU_APP.git"
+          git fetch --no-tags "$remote" refs/heads/main
+          # Deploy the tested tree as a fast-forward on Heroku's deployment branch.
+          deploy_commit=$(git -c user.name="TrialTrust Deployment" \
+            -c user.email="trialtrust-deploy@users.noreply.github.com" \
+            commit-tree "$GITHUB_SHA^{tree}" -p FETCH_HEAD -m "Deploy TrialTrust source $GITHUB_SHA")
+          git push "$remote" "$deploy_commit:refs/heads/main" 2>&1 | tee "$RUNNER_TEMP/heroku-push.log"
+          version=$(sed -nE 's/^remote:[[:space:]]+Released v([0-9]+)[[:space:]]*$/\1/p' \
+            "$RUNNER_TEMP/heroku-push.log" | tail -n 1)
+          if [[ -z "$version" ]]; then
+            echo 'Heroku Git did not report a release version.' >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Check the deployed API
         if: steps.target.outputs.current == 'true'
         env:
           HEROKU_DEPLOY_TOKEN: ${{ secrets.HEROKU_DEPLOY_TOKEN }}
-          RELEASE_ID: ${{ steps.release.outputs.id }}
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -o pipefail
           for attempt in {1..15}; do
-            if curl -fsS --max-time 10                 --header "Authorization: Bearer $HEROKU_DEPLOY_TOKEN"                 --header 'Accept: application/vnd.heroku+json; version=3'                 "https://api.heroku.com/apps/$HEROKU_APP/dynos"                 | jq -e --arg release "$RELEASE_ID"                     'any(.[]; .type == "web" and .state == "up" and .release.id == $release)'               && curl -fsS --max-time 10 'https://www.trialtrust.org/api/health'                 | jq -e '.status == "ok" and .payments == "testnet" and .reportAnchoring == true'; then
+            if curl -fsS --max-time 10 \
+                --header "Authorization: Bearer $HEROKU_DEPLOY_TOKEN" \
+                --header 'Accept: application/vnd.heroku+json; version=3' \
+                "https://api.heroku.com/apps/$HEROKU_APP/dynos" \
+                | jq -e --argjson version "$RELEASE_VERSION" \
+                    'any(.[]; .type == "web" and .state == "up" and .release.version == $version)' \
+              && curl -fsS --max-time 10 'https://www.trialtrust.org/api/health' \
+                | jq -e '.status == "ok" and .payments == "testnet" and .reportAnchoring == true'; then
               exit 0
             fi
             sleep 5
           done
-          echo "Heroku release $RELEASE_ID did not report a healthy Testnet web dyno." >&2
+          echo "Heroku release v$RELEASE_VERSION did not report a healthy Testnet web dyno." >&2
           exit 1
