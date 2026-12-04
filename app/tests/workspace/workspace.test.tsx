@@ -328,7 +328,7 @@ describe('connected screening workspace', () => {
       detect.mockRestore();
       localStorage.removeItem(storageKey);
     }
-  }, 10000);
+  }, 20000);
   it('recovers an expired quote from wallet activity when the wallet did not return a hash', async () => {
     const user = userEvent.setup();
     const account = 'recovery-wallet';

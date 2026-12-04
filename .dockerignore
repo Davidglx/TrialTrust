@@ -8,10 +8,8 @@
 !ml-service/uv.lock
 !ml-service/trialtrust_ml/
 !ml-service/trialtrust_ml/**
-!deploy/
-!deploy/heroku/
-!deploy/heroku/start.sh
-!Dockerfile.heroku
+!start.prod.sh
+!Dockerfile.prod
 **/.env*
 **/node_modules/
 **/dist/

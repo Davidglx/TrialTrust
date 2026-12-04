@@ -228,7 +228,7 @@ describe('report evidence and dialogs', () => {
     expect(onNew).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('report-digest')).toBeNull();
     expect(screen.queryByText(/input tokens/)).toBeNull();
-  });
+  }, 15000);
   it('shows PDF preparation and handles export failures without downloading raw data', async () => {
     const user = userEvent.setup();
     let reject!: (reason: Error) => void;

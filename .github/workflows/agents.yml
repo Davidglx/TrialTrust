@@ -1,6 +1,8 @@
 name: agents
 on:
+  workflow_call:
   push:
+    branches-ignore: [main]
     paths: ['agents/**', '.github/workflows/agents.yml']
   pull_request:
     paths: ['agents/**', '.github/workflows/agents.yml']

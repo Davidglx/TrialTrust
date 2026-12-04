@@ -1,6 +1,8 @@
 name: ml
 on:
+  workflow_call:
   push:
+    branches-ignore: [main]
     paths: ['ml-service/**', 'agents/modules/retrieval/**', '.github/workflows/ml.yml']
   pull_request:
     paths: ['ml-service/**', 'agents/modules/retrieval/**', '.github/workflows/ml.yml']

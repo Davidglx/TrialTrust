@@ -57,7 +57,13 @@ In the Heroku app's Config Vars, set the following.
 
 The Postgres add-on supplies `DATABASE_URL`. The container verifies the database certificate against the AWS RDS CA bundle. The Heroku filesystem is temporary, so keep the report-signing key in Config Vars and run a single web dyno for the screening queue.
 
-For deployments from Git, set the Heroku stack to `container` and push the deployment commit to `main` on the Heroku Git remote. Heroku builds the root `Dockerfile.heroku` through `heroku.yml`. For registry deployments, build a `linux/amd64` image and release it as `web`.
+For deployments from Git, set the Heroku stack to `container` and push the deployment commit to `main` on the Heroku Git remote. Heroku builds the root `Dockerfile.prod` through `heroku.yml`. For registry deployments, build a `linux/amd64` image and release it as `web`.
+
+### Automatic deployments
+
+The [Heroku Testnet workflow](.github/workflows/heroku-testnet.yml) runs the frontend, backend and ML checks when deployment files change on `main`. If the checks pass, GitHub Actions sends the tested commit to the Heroku Build API. Heroku builds `Dockerfile.prod` for `trialtrust-testnet`, and the workflow checks that the release is running and the hosted API is healthy. You can also dispatch the workflow from `main` to redeploy it.
+
+Set the repository Actions secret `HEROKU_DEPLOY_TOKEN` to a dedicated Heroku credential authorized to build and release that app. Keep runtime settings in Heroku Config Vars.
 
 The live frontend and API share `https://www.trialtrust.org`. WhoGoHost forwards `trialtrust.org` to `www.trialtrust.org` and points the `www` CNAME at Heroku's assigned DNS target. Heroku manages the `www` certificate. Use the [public health endpoint](https://www.trialtrust.org/api/health) to verify the deployment before testing wallet sign-in and a paid screening with a synthetic record.
 

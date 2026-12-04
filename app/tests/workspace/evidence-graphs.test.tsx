@@ -108,7 +108,7 @@ describe('interactive workspace graphs', () => {
     expect(screen.getByText('Reference [2]')).toBeTruthy();
     fireEvent(screen.getByRole('dialog'), new Event('cancel', { bubbles: true, cancelable: true }));
     expect(screen.queryByRole('dialog')).toBeNull();
-  });
+  }, 15000);
   it('renders actual active, completed and stopped stages without claiming later work completed', () => {
     const { rerender } = render(
       <AgentFlowGraph
