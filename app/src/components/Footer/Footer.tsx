@@ -167,9 +167,7 @@ export function Footer() {
         </div>
         <div className="footer-bottom">
           <Brand inverse />
-          <a href="https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9VvdgwCM9dfy6jNrE3?network=testnet" target="_blank" rel="noreferrer">
-            Concordium registration
-          </a>
+          <span>Built for the Concordium agent ecosystem</span>
           <a href="#faq">Questions</a>
           <a href="https://github.com/Davidglx/TrialTrust" target="_blank" rel="noreferrer">
             View source on GitHub
