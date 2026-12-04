@@ -1,6 +1,6 @@
 # TrialTrust TypeScript SDK
 
-Use `@trialtrust/sdk` to search ClinicalTrials.gov and ISRCTN, look up trials, read screening run status, and verify signed reports. The client uses the existing TrialTrust HTTP API and runs on Node.js 22+ and browsers with Web Crypto Ed25519 support.
+Use `@samuellyworld/trialtrust-sdk` to search ClinicalTrials.gov and ISRCTN, look up trials, read screening run status, and verify signed reports. The client uses the existing TrialTrust HTTP API and runs on Node.js 22+ and browsers with Web Crypto Ed25519 support.
 
 ## Install from the repository
 
@@ -13,7 +13,7 @@ npm pack
 ```
 
 ```sh
-npm install /path/to/trialtrust-sdk-0.1.0.tgz
+npm install /path/to/samuellyworld-trialtrust-sdk-0.1.0.tgz
 ```
 
 ## Search and verify a report
@@ -21,7 +21,7 @@ npm install /path/to/trialtrust-sdk-0.1.0.tgz
 In Node.js, point `baseUrl` at your server's API, including the `/api` prefix. If your local Compose instance is on port 4180, use the example URL below. Use your own instance's administrative API token in trusted server-side code.
 
 ```ts
-import { TrialTrustClient, verifyReportSignature } from '@trialtrust/sdk';
+import { TrialTrustClient, verifyReportSignature } from '@samuellyworld/trialtrust-sdk';
 
 const trialtrust = new TrialTrustClient({
   baseUrl: 'http://localhost:4180/api',

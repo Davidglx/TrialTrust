@@ -6,7 +6,7 @@ import {
   type AgentReport,
   type ReportEnvelope,
   type ScreeningPayment,
-} from "@trialtrust/sdk";
+} from "@samuellyworld/trialtrust-sdk";
 
 test("verifies the backend signing format and detects report, payment, and key tampering", async () => {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");

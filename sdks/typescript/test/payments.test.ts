@@ -5,7 +5,7 @@ import {
   TrialTrustApiError,
   TrialTrustClient,
   type WalletSignature,
-} from "@trialtrust/sdk";
+} from "@samuellyworld/trialtrust-sdk";
 
 interface Step {
   path: string;
