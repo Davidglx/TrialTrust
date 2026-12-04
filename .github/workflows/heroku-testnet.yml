@@ -73,19 +73,28 @@ jobs:
           deploy_commit=$(git -c user.name="TrialTrust Deployment" \
             -c user.email="trialtrust-deploy@users.noreply.github.com" \
             commit-tree "$GITHUB_SHA^{tree}" -p FETCH_HEAD -m "Deploy TrialTrust source $GITHUB_SHA")
-          git push "$remote" "$deploy_commit:refs/heads/main" 2>&1 | tee "$RUNNER_TEMP/heroku-push.log"
-          version=$(sed -nE 's/^remote:[[:space:]]+Released v([0-9]+)[[:space:]]*$/\1/p' \
-            "$RUNNER_TEMP/heroku-push.log" | tail -n 1)
-          if [[ -z "$version" ]]; then
-            echo 'Heroku Git did not report a release version.' >&2
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          git push "$remote" "$deploy_commit:refs/heads/main"
+          for attempt in {1..8}; do
+            if release_id=$(curl -fsS --max-time 10 \
+                --header "Authorization: Bearer $HEROKU_DEPLOY_TOKEN" \
+                --header 'Accept: application/vnd.heroku+json; version=3' \
+                --header 'Range: created_at ..; max=10, order=desc' \
+                "https://api.heroku.com/apps/$HEROKU_APP/builds" \
+                | jq -er --arg commit "$deploy_commit" \
+                    'first(.[] | select(.source_blob.version == $commit and .status == "succeeded") | .release.id | strings)'); then
+              echo "Heroku release $release_id for tested source $GITHUB_SHA."
+              echo "id=$release_id" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "Heroku did not report a successful release for $deploy_commit." >&2
+          exit 1
       - name: Check the deployed API
         if: steps.target.outputs.current == 'true'
         env:
           HEROKU_DEPLOY_TOKEN: ${{ secrets.HEROKU_DEPLOY_TOKEN }}
-          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
         run: |
           set -o pipefail
           for attempt in {1..15}; do
@@ -93,13 +102,13 @@ jobs:
                 --header "Authorization: Bearer $HEROKU_DEPLOY_TOKEN" \
                 --header 'Accept: application/vnd.heroku+json; version=3' \
                 "https://api.heroku.com/apps/$HEROKU_APP/dynos" \
-                | jq -e --argjson version "$RELEASE_VERSION" \
-                    'any(.[]; .type == "web" and .state == "up" and .release.version == $version)' \
+                | jq -e --arg release "$RELEASE_ID" \
+                    'any(.[]; .type == "web" and .state == "up" and .release.id == $release)' \
               && curl -fsS --max-time 10 'https://www.trialtrust.org/api/health' \
                 | jq -e '.status == "ok" and .payments == "testnet" and .reportAnchoring == true'; then
               exit 0
             fi
             sleep 5
           done
-          echo "Heroku release v$RELEASE_VERSION did not report a healthy Testnet web dyno." >&2
+          echo "Heroku release $RELEASE_ID did not report a healthy Testnet web dyno." >&2
           exit 1
