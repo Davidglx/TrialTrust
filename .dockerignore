@@ -8,8 +8,9 @@
 !ml-service/uv.lock
 !ml-service/trialtrust_ml/
 !ml-service/trialtrust_ml/**
-!start.prod.sh
-!Dockerfile.prod
+!scripts/
+!scripts/start.prod.sh
+!Dockerfile
 **/.env*
 **/node_modules/
 **/dist/

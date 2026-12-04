@@ -29,7 +29,7 @@ COPY --from=backend /build/agents/node_modules ./agents/node_modules
 COPY --from=backend /build/agents/package.json ./agents/
 ADD https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /app/rds-ca.pem
 RUN chmod 644 /app/rds-ca.pem
-COPY start.prod.sh ./start.sh
+COPY scripts/start.prod.sh ./start.sh
 ENV HOST=0.0.0.0 \
     FRONTEND_DIRECTORY=/app/public \
     DATABASE_SSL_CA_FILE=/app/rds-ca.pem \
