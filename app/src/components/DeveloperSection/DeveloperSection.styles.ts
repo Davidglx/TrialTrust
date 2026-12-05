@@ -58,13 +58,12 @@ export const DeveloperContent = styled.section`
     grid-template-columns: minmax(0, 1fr) minmax(0, 2.35fr);
     align-items: start;
     gap: clamp(24px, 6vw, 90px);
-    padding-block: 40px 48px;
+    padding-top: 40px;
     margin-top: clamp(36px, 6vw, 72px);
     border-top: 1px solid var(--line);
   }
 
-  .quickstart-intro > p,
-  .hosted-api p {
+  .quickstart-intro > p {
     margin-top: 14px;
   }
 
@@ -212,20 +211,6 @@ export const DeveloperContent = styled.section`
   .sdk-guide {
     margin-top: 17px;
     font-size: 14px;
-  }
-
-  .hosted-api {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 20px;
-    padding-top: 28px;
-    border-top: 1px solid var(--line);
-  }
-
-  .hosted-api p {
-    max-width: 610px;
   }
 
   @media (max-width: 790px) {

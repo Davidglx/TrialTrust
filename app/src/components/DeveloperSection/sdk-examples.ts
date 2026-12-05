@@ -1,7 +1,5 @@
 const docsRoot = 'https://github.com/Davidglx/TrialTrust/blob/main/sdks';
 
-export const paidScreeningGuide = `${docsRoot}/paid-screening.md`;
-
 export const sdkExamples = [
   {
     language: 'TypeScript',

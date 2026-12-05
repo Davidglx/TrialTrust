@@ -4,7 +4,7 @@ import { ArrowUpRight, Check, Copy } from 'lucide-react';
 import { Reveal } from '../motion/Reveal/Reveal';
 import { NavigationHelpers } from '../../helpers/navigation-helpers';
 import { DeveloperContent } from './DeveloperSection.styles';
-import { paidScreeningGuide, sdkExamples } from './sdk-examples';
+import { sdkExamples } from './sdk-examples';
 
 function CodeBlock({ label, code, dark = false }: { label: string; code: string; dark?: boolean }) {
   const [copyStatus, setCopyStatus] = useState<'ready' | 'copied' | 'failed'>('ready');
@@ -121,19 +121,6 @@ export function DeveloperSection() {
           </motion.div>
         </Reveal>
       </div>
-      <Reveal className="hosted-api">
-        <div>
-          <h3>Connect to the hosted Testnet</h3>
-          <p>
-            Use <code>https://www.trialtrust.org/api</code> as the base URL. The guide walks through
-            signing in with a Concordium wallet, getting a quote, submitting a sponsored payment,
-            and retrieving the report.
-          </p>
-        </div>
-        <a href={paidScreeningGuide}>
-          Paid screening guide <ArrowUpRight size={16} aria-hidden="true" />
-        </a>
-      </Reveal>
     </DeveloperContent>
   );
 }
