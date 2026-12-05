@@ -150,7 +150,7 @@ export const ApproachRoot = styled.section`
   }
   @media (max-width: 600px) {
     & .approach-heading h2 {
-      font-size: 65px;
+      font-size: clamp(48px, 11vw, 65px);
     }
   }
   @media (max-width: 600px) {
