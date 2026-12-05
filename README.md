@@ -53,7 +53,7 @@ Open the [local workspace](http://localhost:4180/workspace). Hosted sign-in uses
 
 ## Project links
 
-[Website](https://www.trialtrust.org/) · [TrialTrust Agent Card](app/public/agent-cards/screening-specialist-v2.json) · [Issues](https://github.com/Davidglx/TrialTrust/issues)
+[Website](https://www.trialtrust.org/) · [TrialTrust Agent Card](app/public/agent-cards/screening-specialist-v2.json) · [Testnet agent on CCDExplorer](https://ccdexplorer.io/testnet/token/12802/0/6c06000000000000) · [Issues](https://github.com/Davidglx/TrialTrust/issues)
 
 ## License
 
