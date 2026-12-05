@@ -2,6 +2,10 @@
 
 Use `@samuellyworld/trialtrust-sdk` to search ClinicalTrials.gov and ISRCTN, look up trials, read screening run status, and verify signed reports. The client uses the existing TrialTrust HTTP API and runs on Node.js 22+ and browsers with Web Crypto Ed25519 support.
 
+[TrialTrust overview](../../README.md) · [All SDKs](../README.md)
+
+![SDK sketch. The client calls the shared TrialTrust HTTP API for studies, runs, and signed reports.](../../docs/assets/sdk-sketch.svg)
+
 ## Install from the repository
 
 From this directory, build and pack the SDK. Then install the tarball in your application.
@@ -56,3 +60,7 @@ Use `getTrial(id)` for an individual registry record and `getRun(id)` to poll an
 ## Paid screening
 
 See the [paid screening guide](https://github.com/Davidglx/TrialTrust/blob/main/sdks/paid-screening.md) to sign in with a Testnet wallet, quote and pay for selected studies, and get the run ID.
+
+## License
+
+[MIT License](LICENSE).

@@ -1,6 +1,8 @@
 # Development and deployment
 
-[Back to the TrialTrust overview](../README.md)
+[TrialTrust overview](../README.md) · [Backend guide](../agents/README.md) · [SDK guides](../sdks/README.md)
+
+![Local stack sketch. The browser reaches the web app on port 4180 and calls the backend through it. The backend uses the ML service to rank trial candidates.](assets/local-stack-sketch.svg)
 
 ## Docker
 

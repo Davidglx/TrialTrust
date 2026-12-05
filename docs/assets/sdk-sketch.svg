@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="224" viewBox="0 0 840 224" role="img" aria-labelledby="title description">
+  <title id="title">TrialTrust SDK integration</title>
+  <desc id="description">TypeScript, Go and Rust call the same TrialTrust API to search studies, follow runs, and fetch signed reports.</desc>
+  <rect x="1" y="1" width="838" height="222" rx="22" fill="#fffdf3" stroke="#e6dcc2" stroke-width="2"/>
+  <rect x="30" y="23" width="170" height="35" rx="7" fill="#fff9df" stroke="#ccbd98"/>
+  <text x="115" y="47" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" fill="#25231e">TypeScript</text>
+  <path d="M200 40C275 40 292 98 351 98" fill="none" stroke="#655638" stroke-width="2" stroke-linecap="round"/>
+  <rect x="30" y="81" width="170" height="35" rx="7" fill="#fff9df" stroke="#ccbd98"/>
+  <text x="115" y="105" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" fill="#25231e">Go</text>
+  <path d="M200 98C275 98 292 98 351 98" fill="none" stroke="#655638" stroke-width="2" stroke-linecap="round"/>
+  <rect x="30" y="139" width="170" height="35" rx="7" fill="#fff9df" stroke="#ccbd98"/>
+  <text x="115" y="163" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700" fill="#25231e">Rust</text>
+  <path d="M200 156C275 156 292 98 351 98" fill="none" stroke="#655638" stroke-width="2" stroke-linecap="round"/>
+  <g transform="translate(409 85) scale(1)" fill="none" stroke="#25231e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-15-33l30-1m-23 1v26l-23 32c-4 7 0 11 7 11l50-1c8 0 11-5 7-11L8-7v-26" fill="#fffaf0"/>
+      <path d="M-21 15c14-7 25 5 43 1l7 13-55 1z" fill="#ffdc40" stroke-width="2"/>
+      <circle cx="1" cy="7" r="3.5" fill="#ffdc40" stroke-width="2"/>
+      <circle cx="-10" cy="23" r="2.5" fill="#fffaf0" stroke-width="1.5"/>
+      <path d="M28-21l10-8m-10 16 12-4m-70 1-10-5" stroke="#917a4b" stroke-width="2"/>
+      </g>
+  <g font-family="system-ui, -apple-system, sans-serif" text-anchor="middle">
+    <text x="409" y="157" fill="#25231e" font-size="26" font-weight="700">TrialTrust API</text>
+    <text x="409" y="186" fill="#584e3a" font-size="19">One HTTP interface</text>
+  </g>
+  <path d="M472 98C533.0 90 533.0 90 594 98m-15-12 15 12-19 3" fill="none" stroke="#25231e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(696 85) scale(1)" fill="none" stroke="#25231e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-25-34l32-2 19 19 2 48-51 2z" fill="#fffaf0"/>
+      <path d="M7-36v19h19m-40 4 12-1m-12 9 27-1m-26 10 28-1m-27 10 13-1" stroke-width="2"/>
+      <circle cx="22" cy="22" r="12" fill="#ffdc40"/>
+      <path d="m16 22 4 4 7-7" stroke-width="2"/>
+      </g>
+  <g font-family="system-ui, -apple-system, sans-serif" text-anchor="middle">
+    <text x="696" y="157" fill="#25231e" font-size="26" font-weight="700">Search to report</text>
+    <text x="696" y="186" fill="#584e3a" font-size="19">Studies, runs and receipts</text>
+  </g>
+</svg>

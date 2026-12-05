@@ -2,6 +2,10 @@
 
 The V1 contract `trialtrust_registry` binds a Concordium account to a specialist's Ed25519 signing key and SHA-256 Agent Card hash. An account registers and manages its own binding. Aliases share the same binding. TrialTrust pins the expected owner and contract address in its backend configuration.
 
+[TrialTrust overview](../README.md) · [Official registry integration](../agents/README.md#official-concordium-agent-registry)
+
+![Specialist registry sketch. An owner registers a key and Agent Card hash. Verification checks those values against the active binding.](../docs/assets/registry-sketch.svg)
+
 | Entrypoint | Parameter | Behavior |
 | --- | --- | --- |
 | `register` | 32-byte signing key followed by 32-byte card hash | Creates the caller's binding |

@@ -2,6 +2,10 @@
 
 All three SDKs use the same Concordium Testnet checkout API as the TrialTrust workspace. A caller supplies the wallet integration and explicitly approves each payment. The Testnet backend accepts synthetic patient records for paid screening.
 
+[TrialTrust overview](../README.md) · [SDK guides](README.md)
+
+![Checkout sketch. A saved quote branches into an approved wallet transfer or x402 proof. Both require payment confirmation before a screening run.](../docs/assets/checkout-sketch.svg)
+
 For the hosted workspace, use `https://www.trialtrust.org/api` as the SDK base URL and `https://www.trialtrust.org` as the wallet sign-in origin.
 
 ## Sign in and get a quote
