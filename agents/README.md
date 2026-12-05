@@ -1,5 +1,11 @@
 # TrialTrust agents
 
+The NestJS backend authenticates wallet sessions, coordinates screening, and issues signed reports.
+
+[TrialTrust overview](../README.md) · [Development and deployment](../docs/development.md) · [SDK guides](../sdks/README.md)
+
+![Backend sketch. A wallet-scoped request enters a screening run, where the coordinator and specialist produce a report with findings and source links.](../docs/assets/backend-sketch.svg)
+
 ## Integration references
 
 - [NestJS modules](https://docs.nestjs.com/modules)

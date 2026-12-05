@@ -2,6 +2,10 @@
 
 Local trial relevance ranking with a BM25 baseline, frozen MedCPT query/article encoders, reciprocal-rank fusion, and a small trained linear reranker. The FastAPI service ranks supplied candidates. It does not discover studies outside that candidate pool, infer criterion satisfaction, or decide eligibility. Existing Claude screening and evidence checks remain separate.
 
+[TrialTrust overview](../README.md) · [Backend integration](../agents/README.md#local-ml-candidate-ranking)
+
+![Ranking sketch. Public registry candidates are reordered by keyword or learned ranking and returned as ordered studies.](../docs/assets/ranking-sketch.svg)
+
 ## Docker Compose
 
 From the repository root, start the frontend, agents backend, and ML service with one command.

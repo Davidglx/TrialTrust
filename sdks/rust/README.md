@@ -2,6 +2,10 @@
 
 Use `trialtrust-sdk` to search ClinicalTrials.gov and ISRCTN, look up studies, read existing screening runs, and verify signed reports through the TrialTrust HTTP API.
 
+[TrialTrust overview](../../README.md) · [All SDKs](../README.md)
+
+![SDK sketch. The client calls the shared TrialTrust HTTP API for studies, runs, and signed reports.](../../docs/assets/sdk-sketch.svg)
+
 ## Install from the repository
 
 Add the Git dependency to your application's `Cargo.toml`.
@@ -61,3 +65,7 @@ Run from the repository root.
 ```sh
 cargo test --locked --manifest-path sdks/rust/Cargo.toml
 ```
+
+## License
+
+[MIT License](LICENSE).

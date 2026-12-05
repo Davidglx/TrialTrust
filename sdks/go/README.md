@@ -2,6 +2,10 @@
 
 Search ClinicalTrials.gov and ISRCTN, look up a trial, read screening runs, and verify signed reports from Go 1.23 or later. The SDK uses the Go standard library.
 
+[TrialTrust overview](../../README.md) · [All SDKs](../README.md)
+
+![SDK sketch. The client calls the shared TrialTrust HTTP API for studies, runs, and signed reports.](../../docs/assets/sdk-sketch.svg)
+
 ## Install
 
 ```sh
@@ -89,3 +93,7 @@ See the [paid screening guide](https://github.com/Davidglx/TrialTrust/blob/main/
 ```sh
 go test ./...
 ```
+
+## License
+
+[MIT License](LICENSE).
