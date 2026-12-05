@@ -8,6 +8,7 @@ import { Hero } from '../components/Hero/Hero';
 import { WorkflowPreview } from '../features/workflow/WorkflowPreview/WorkflowPreview';
 import { EvidenceSection } from '../components/EvidenceSection/EvidenceSection';
 import { ApproachSection } from '../components/ApproachSection/ApproachSection';
+import { DeveloperSection } from '../components/DeveloperSection/DeveloperSection';
 import { FaqSection } from '../components/FaqSection/FaqSection';
 import { Footer } from '../components/Footer/Footer';
 
@@ -27,6 +28,7 @@ export default function Website() {
           <EvidenceSection caseId={caseId} onCaseChange={setCaseId} />
         </EvidenceBand>
         <ApproachSection />
+        <DeveloperSection />
         <FaqSection />
       </main>
       <Footer />

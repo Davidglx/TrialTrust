@@ -93,6 +93,13 @@ const questions: FaqQuestion[] = [
     ],
   },
   {
+    question: 'Can developers integrate TrialTrust into their own applications?',
+    answer: [
+      'Yes. The TypeScript, Go, and Rust SDKs support trial search, paid Testnet screening, and signed report verification.',
+    ],
+    source: { label: 'Developer SDK quickstart', href: '#developers' },
+  },
+  {
     question: 'Who decides whether a patient is eligible?',
     answer: [
       'The study team makes the final eligibility and enrollment decision using the complete patient record and current trial protocol. TrialTrust organizes candidate studies, supporting evidence, and unresolved questions for that review.',
@@ -195,7 +202,12 @@ export function FaqSection() {
                     </motion.p>
                   ))}
                   {source && (
-                    <a className="faq-source" href={source.href} target="_blank" rel="noreferrer">
+                    <a
+                      className="faq-source"
+                      href={source.href}
+                      target={source.href.startsWith('#') ? undefined : '_blank'}
+                      rel={source.href.startsWith('#') ? undefined : 'noreferrer'}
+                    >
                       {source.label}
                     </a>
                   )}

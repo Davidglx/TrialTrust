@@ -29,6 +29,9 @@ export function Header() {
           <a href="#evidence" onClick={() => setOpen(false)}>
             Evidence
           </a>
+          <a href="#developers" onClick={() => setOpen(false)}>
+            Developers
+          </a>
           <a href="/workspace" onClick={() => setOpen(false)}>
             Open workspace
           </a>
