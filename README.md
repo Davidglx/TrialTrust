@@ -46,6 +46,11 @@ Open the [local workspace](http://localhost:4180/workspace). Hosted sign-in uses
 - [Concordium Agent Cards](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/agent-card.html) · [CIS-8004 specification](https://proposals.concordium.com/CIS/cis-8004.html)
 - [ClinicalTrials.gov Data API](https://clinicaltrials.gov/data-api/api) · [ISRCTN resources](https://www.isrctn.com/page/help)
 
+## Research team
+
+- [David Johnson Eniola](https://github.com/Davidglx)
+- [Samuel Tosin Ogedengbe](https://github.com/Samuellyworld)
+
 ## Project links
 
 [Website](https://www.trialtrust.org/) · [TrialTrust Agent Card](app/public/agent-cards/screening-specialist-v2.json) · [Issues](https://github.com/Davidglx/TrialTrust/issues)
