@@ -7,6 +7,8 @@ export const DeveloperContent = styled.section`
     align-items: center;
     gap: clamp(24px, 5.6vw, 86px);
     padding-block: clamp(46px, 8vw, 114px);
+    margin-block-end: clamp(28px, 4vw, 48px);
+    border-block: 1px solid var(--line);
   }
 
   .developer-intro h2 {

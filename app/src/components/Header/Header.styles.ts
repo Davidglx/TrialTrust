@@ -80,23 +80,23 @@ export const HeaderRoot = styled.header`
     }
 
     .menu-toggle {
-      position: fixed;
-      z-index: 1;
-      right: max(16px, env(safe-area-inset-right));
-      bottom: max(16px, env(safe-area-inset-bottom));
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      min-height: 48px;
-      padding-inline: 17px;
+      display: grid;
+      flex-shrink: 0;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
       border: 0;
-      border-radius: 32px;
-      background: var(--accent);
+      border-radius: 50%;
+      background: transparent;
       color: var(--ink);
-      box-shadow: 0 5px 25px #1b202330;
-      font-size: 14px;
-      font-weight: 600;
-      transition: transform 0.2s ease;
+      transition:
+        transform 0.2s ease,
+        background-color 0.2s ease;
+    }
+
+    .menu-toggle:hover {
+      background: #2022260d;
     }
 
     .menu-toggle:active {
@@ -110,11 +110,11 @@ export const HeaderRoot = styled.header`
 
     .mobile-dialog[open] {
       position: fixed;
-      inset: auto max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) auto;
+      inset: max(74px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) auto auto;
       display: block;
       width: min(340px, calc(100% - 28px));
       max-width: none;
-      max-height: calc(100dvh - 28px);
+      max-height: calc(100dvh - 88px);
       margin: 0;
       padding: 5px;
       border: 0;
@@ -135,15 +135,15 @@ export const HeaderRoot = styled.header`
     }
 
     .mobile-panel {
-      max-height: calc(100dvh - max(14px, env(safe-area-inset-bottom)) - 28px);
+      max-height: calc(100dvh - max(74px, env(safe-area-inset-top)) - 24px);
       overflow: auto;
       overscroll-behavior: contain;
       padding: 15px;
-      border-radius: 20px 20px 11px 20px;
+      border-radius: 20px 11px 20px 20px;
       color: #e9eef2;
       background: #171c23;
       box-shadow: 0 14px 44px #14181f45;
-      transform-origin: bottom right;
+      transform-origin: top right;
     }
 
     .panel-header {

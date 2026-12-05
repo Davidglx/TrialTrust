@@ -61,19 +61,18 @@ export function Header() {
             </a>
           ))}
         </nav>
+        <button
+          className="menu-toggle"
+          type="button"
+          aria-label="Open navigation"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-controls="mobile-navigation"
+          onClick={openMenu}
+        >
+          <Menu size={23} aria-hidden="true" />
+        </button>
       </div>
-      <button
-        className="menu-toggle"
-        type="button"
-        aria-label="Open navigation"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls="mobile-navigation"
-        onClick={openMenu}
-      >
-        <Menu size={19} aria-hidden="true" />
-        Menu
-      </button>
       <dialog
         ref={dialog}
         id="mobile-navigation"
@@ -91,9 +90,9 @@ export function Header() {
           {open && (
             <motion.div
               className="mobile-panel"
-              initial={reduce ? false : { opacity: 0, y: 36, scale: 0.94 }}
+              initial={reduce ? false : { opacity: 0, y: -16, scale: 0.94 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={reduce ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.97 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, y: -10, scale: 0.97 }}
               transition={{ duration: reduce ? 0 : 0.4, ease }}
             >
               <div className="panel-header">
