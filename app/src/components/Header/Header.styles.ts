@@ -18,6 +18,8 @@ export const headerFrame = css`
   }
 `;
 
+export const mobileNavigation = 'max-width: 820px';
+
 export const HeaderRoot = styled.header`
   &.site-header {
     position: relative;
@@ -52,57 +54,140 @@ export const HeaderRoot = styled.header`
   & .navigation a:hover::after {
     transform: scaleX(1);
   }
-  & .nav-source {
-    display: flex;
-    gap: 7px;
-    align-items: center;
+
+  .navigation a {
+    white-space: nowrap;
   }
-  & .menu-toggle {
+
+  .menu-toggle,
+  .mobile-dialog {
     display: none;
-    border: 0;
-    background: transparent;
-    padding: 8px;
   }
+
   @media (max-width: 900px) {
-    & .navigation {
-      gap: 25px;
-      font-size: 12px;
+    .navigation {
+      gap: 22px;
     }
   }
-  @media (max-width: 600px) {
-    & .menu-toggle {
-      display: block;
+
+  @media (${mobileNavigation}) {
+    .header-inner {
+      min-height: 74px;
     }
-  }
-  @media (max-width: 600px) {
-    & .navigation {
+
+    .navigation {
       display: none;
-      position: absolute;
-      left: 0;
-      top: 78px;
-      right: 0;
-      padding: 18px 20px;
-      background: var(--paper);
-      border-bottom: 1px solid var(--line);
     }
-  }
-  @media (max-width: 600px) {
-    & .navigation.is-open {
+
+    .menu-toggle {
+      display: grid;
+      flex-shrink: 0;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--ink);
+      transition:
+        transform 0.2s ease,
+        background-color 0.2s ease;
+    }
+
+    .menu-toggle:hover {
+      background: #2022260d;
+    }
+
+    .menu-toggle:active {
+      transform: scale(0.95);
+    }
+
+    .menu-toggle:focus-visible {
+      outline-color: var(--ink);
+      outline-offset: 3px;
+    }
+
+    .mobile-dialog[open] {
+      position: fixed;
+      inset: max(74px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) auto auto;
+      display: block;
+      width: min(340px, calc(100% - 28px));
+      max-width: none;
+      max-height: calc(100dvh - 88px);
+      margin: 0;
+      padding: 5px;
+      border: 0;
+      background: transparent;
+      color: var(--ink);
+      overflow: visible;
+    }
+
+    .mobile-dialog::backdrop {
+      background: #171c2352;
+      animation: menu-backdrop 0.32s ease-out both;
+    }
+
+    @keyframes menu-backdrop {
+      from {
+        opacity: 0;
+      }
+    }
+
+    .mobile-panel {
+      max-height: calc(100dvh - max(74px, env(safe-area-inset-top)) - 24px);
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 15px;
+      border-radius: 20px 11px 20px 20px;
+      color: #e9eef2;
+      background: #171c23;
+      box-shadow: 0 14px 44px #14181f45;
+      transform-origin: top right;
+    }
+
+    .panel-header {
       display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 0;
-    }
-  }
-  @media (max-width: 600px) {
-    & .navigation a {
-      padding: 15px 0;
-      font-size: 14px;
-    }
-  }
-  @media (max-width: 600px) {
-    & .navigation .nav-source {
+      align-items: center;
       justify-content: space-between;
+      gap: 10px;
+      padding: 0 0 9px 10px;
+      color: #d8e0e7;
+      font-size: 13px;
+    }
+
+    .panel-header button {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: 50%;
+      color: #171c23;
+      background: var(--accent);
+    }
+
+    .mobile-panel nav {
+      display: grid;
+      gap: 3px;
+    }
+
+    .mobile-panel nav a {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 46px;
+      padding: 9px 10px;
+      border-radius: 7px;
+      font: 535 clamp(19px, 5.6vw, 25px) / 1.08 var(--display);
+      letter-spacing: -0.025em;
+    }
+
+    .mobile-panel nav a:hover,
+    .mobile-panel nav a:focus-visible {
+      color: var(--accent);
+      background: #ffffff0c;
     }
   }
 `;
