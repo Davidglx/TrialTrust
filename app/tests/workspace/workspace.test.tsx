@@ -49,7 +49,6 @@ beforeEach(() => {
 });
 async function saveSample(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: /Metabolic health/ }));
-  await user.click(screen.getByRole('button', { name: 'Save patient record' }));
   await screen.findByRole('heading', { name: 'Find the right trials to review' });
 }
 async function startProvidedProtocol(user: ReturnType<typeof userEvent.setup>) {
@@ -63,6 +62,31 @@ async function startProvidedProtocol(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Screen this protocol' }));
 }
 describe('connected screening workspace', () => {
+  it('keeps the sample available for retry if saving fails', async () => {
+    const user = userEvent.setup();
+    vi.mocked(client.patients.create).mockRejectedValueOnce(
+      new Error('Could not save the sample.'),
+    );
+    render(<WorkspaceApp />);
+
+    await user.click(screen.getByRole('button', { name: /Metabolic health/ }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not save the sample.');
+    expect(
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Patient summary' }).value,
+    ).toContain('Type 2 diabetes');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Find trials' }).disabled).toBe(
+      true,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Save patient record' }));
+    await screen.findByRole('heading', { name: 'Find the right trials to review' });
+    expect(client.patients.create).toHaveBeenCalledTimes(2);
+    expect(client.patients.create).toHaveBeenLastCalledWith(
+      { provenance: 'synthetic', text: expect.stringContaining('Type 2 diabetes') },
+      expect.any(AbortSignal),
+    );
+  });
+
   it('shows verbatim registry matches for the submitted search and labels exclusion text', async () => {
     const user = userEvent.setup();
     vi.mocked(client.trials.search).mockResolvedValue({
