@@ -56,7 +56,7 @@ Open the [local workspace](http://localhost:4180/workspace). Hosted sign-in uses
 
 ## Research team
 
-- [David Johnson Eniola](https://github.com/Davidglx)
+- [David Eniola Johnson](https://github.com/Davidglx)
 - [Samuel Tosin Ogedengbe](https://github.com/Samuellyworld)
 
 ## Project links
