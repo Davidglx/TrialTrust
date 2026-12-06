@@ -16,11 +16,19 @@ Find clinical trials, compare their criteria with a case record, and review a si
 
 ![Animated workflow. Patient record passages, trial criteria, and source citations feed the screening report for study-team review.](docs/assets/record-to-report.svg)
 
-## What Concordium verifies
+## How TrialTrust uses Concordium Testnet
 
 ![Two illustrated verification paths. The Agent Registry records a hash of the public Agent Card. A separate Register Data transaction records a hash of the signed report.](docs/assets/concordium-sketch.svg)
 
-Wallet sign-in proves account control. TrialTrust checks the specialist’s public Agent Card against the Agent Registry. When anchoring is enabled, Concordium records the signed report’s hash. The record and report stay off-chain.
+TrialTrust uses Concordium so study teams can check which specialist handled a screening and whether a shared report matches the one it issued. Wallet sign-in proves control of the Testnet account.
+
+- **x402 payments.** The screening API accepts x402 v2 payment proofs. An agent can pay the quoted amount in test CCD and the sponsor covers the network fee. The web workspace uses a sponsored wallet transfer. [Paid screening guide](sdks/paid-screening.md)
+- **ERC-8004 and the Agent Registry.** The specialist publishes an ERC-8004-format Agent Card and registers as agent `1644` in Concordium’s CIS-8004 Testnet registry. TrialTrust uses a native Concordium account. CIS-8 supports linking external addresses. [Agent Card](app/public/agent-cards/screening-specialist-v2.json) · [CCDExplorer](https://ccdexplorer.io/testnet/token/12802/0/6c06000000000000)
+- **Verified by Concordium badge.** With registry verification enabled, TrialTrust checks the badge, owner account, active status, and Agent Card hash before preparing payment or handing off screening. Concordium’s identity layer can link an agent to a verified human owner and uses zero-knowledge proofs to keep personal details private. [Live badge check](https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9VvdgwCM9dfy6jNrE3?network=testnet) · [Concordium ID](https://docs.concordium.com/governance/identity/identity_processes.pdf)
+- **Accountability.** A paid screening’s signed report includes its payment details. When anchoring is enabled, a Register Data transaction records the report’s SHA-256 hash. That receipt gives reviewers a way to check the report’s integrity and supports the hackathon’s EU AI Act record-keeping theme. Patient records and reports stay off-chain. [Report anchoring](agents/README.md#on-chain-report-anchoring)
+- **Hosted MCP and A2A.** The Agent Card carries the badge as an Agent-to-Agent (A2A) extension. The existing backend uses the hosted MCP service’s HTTP badge resolver and keeps the signed screening handoff in its own workflow. [Hosted registry service](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/mcp-service.html)
+
+[Concordium Trusted Agents Hackathon brief](https://www.concordium.com/article/concordium-trusted-agents-hackathon-encode-club)
 
 ## Docker
 
