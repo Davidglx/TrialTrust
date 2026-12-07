@@ -290,7 +290,7 @@ export function PatientIntake({
             <span>TRY A SYNTHETIC CASE</span>
           </div>
           <h2>Try a sample record</h2>
-          <p>Explore screening with a fictional patient. No patient information needed.</p>
+          <p>Choose a fictional patient to save the sample and open trial search.</p>
           <div className="sample-list">
             {PatientHelpers.syntheticCases.map((value) => (
               <button

@@ -216,6 +216,7 @@ export default function WorkspaceApp({
   }
   function sample(value: SyntheticCase) {
     discovery.reset(value.condition);
+    void save({ provenance: 'synthetic', text: value.text });
   }
   const heading = headings[step];
   return (
