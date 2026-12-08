@@ -3,7 +3,7 @@
 Find clinical trials, compare their criteria with a case record, and review a signed report with links to the evidence behind each finding.
 
 <p align="center">
-  <img src="docs/assets/flask-pour.gif" width="500" alt="Glassware pouring golden liquid into a conical flask">
+  <img src="docs/assets/flask-pour.gif" width="350" alt="Glassware pouring golden liquid into a conical flask">
 </p>
 
 ## From trial search to report
