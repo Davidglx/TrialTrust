@@ -2,14 +2,9 @@
 
 Find clinical trials, compare their criteria with a case record, and review a signed report with links to the evidence behind each finding.
 
-## Project links
-
-- [TrialTrust website](https://www.trialtrust.org/)
-- [Live screening workspace](https://www.trialtrust.org/workspace)
-- [Research paper on SSRN](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7789518)
-- [TrialTrust Agent Card](app/public/agent-cards/screening-specialist-v2.json)
-- [Testnet agent on CCDExplorer](https://ccdexplorer.io/testnet/token/12802/0/6c06000000000000)
-- [Concordium Testnet registration (JSON)](https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9VvdgwCM9dfy6jNrE3?network=testnet)
+<p align="center">
+  <img src="docs/assets/flask-pour.gif" width="500" alt="Glassware pouring golden liquid into a conical flask">
+</p>
 
 ## From trial search to report
 
@@ -47,6 +42,15 @@ docker compose up --build -d
 
 Open the [local workspace](http://localhost:4180/workspace). Hosted sign-in uses a Concordium Testnet wallet and the browser extension.
 
+## Project links
+
+- [TrialTrust website](https://www.trialtrust.org/)
+- [Live screening workspace](https://www.trialtrust.org/workspace)
+- [Research paper on SSRN](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7789518)
+- [TrialTrust Agent Card](app/public/agent-cards/screening-specialist-v2.json)
+- [Testnet agent on CCDExplorer](https://ccdexplorer.io/testnet/token/12802/0/6c06000000000000)
+- [Concordium Testnet registration (JSON)](https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9VvdgwCM9dfy6jNrE3?network=testnet)
+
 ## Documentation
 
 - [Local development and deployment](docs/development.md)
@@ -69,9 +73,7 @@ Open the [local workspace](http://localhost:4180/workspace). Hosted sign-in uses
 - [David Eniola Johnson](https://github.com/Davidglx)
 - [Samuel Tosin Ogedengbe](https://github.com/Samuellyworld)
 
-<p align="center">
-  <img src="docs/assets/flask-pour.gif" width="300" alt="Glassware pouring golden liquid into a conical flask">
-</p>
+
 
 ## License
 
