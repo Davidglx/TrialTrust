@@ -69,6 +69,10 @@ Open the [local workspace](http://localhost:4180/workspace). Hosted sign-in uses
 - [David Eniola Johnson](https://github.com/Davidglx)
 - [Samuel Tosin Ogedengbe](https://github.com/Samuellyworld)
 
+<p align="center">
+  <img src="docs/assets/flask-pour.gif" width="300" alt="Glassware pouring golden liquid into a conical flask">
+</p>
+
 ## License
 
 The TrialTrust SDK packages use the MIT License. See the notices for [TypeScript](sdks/typescript/LICENSE), [Go](sdks/go/LICENSE), and [Rust](sdks/rust/LICENSE).
