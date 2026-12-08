@@ -64,6 +64,7 @@ Open the [local workspace](http://localhost:4180/workspace). Hosted sign-in uses
 - [TrialTrust website](https://www.trialtrust.org/)
 - [Live screening workspace](https://www.trialtrust.org/workspace)
 - [Research paper (PDF)](research/TrialTrust_Clinical_Trial_Prescreening_with_Concordium.pdf)
+- [Research paper on SSRN](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7789518)
 - [TrialTrust Agent Card](app/public/agent-cards/screening-specialist-v2.json)
 - [Testnet agent on CCDExplorer](https://ccdexplorer.io/testnet/token/12802/0/6c06000000000000)
 - [Concordium Testnet registration (JSON)](https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9VvdgwCM9dfy6jNrE3?network=testnet)

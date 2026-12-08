@@ -48,11 +48,13 @@ export function configureApplication(app: INestApplication): void {
       response.setHeader('X-Content-Type-Options', 'nosniff');
       response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
       response.setHeader('X-Frame-Options', 'DENY');
+      const workspace =
+        request.path === '/workspace' || request.path === '/workspace/';
+      if (workspace) {
+        response.setHeader('X-Robots-Tag', 'noindex');
+      }
       serve(request, response, (error?: unknown) => {
-        if (
-          error ||
-          !['/', '/workspace', '/workspace/'].includes(request.path)
-        ) {
+        if (error || (request.path !== '/' && !workspace)) {
           next(error);
           return;
         }
