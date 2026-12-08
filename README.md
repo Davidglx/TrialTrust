@@ -2,7 +2,14 @@
 
 Find clinical trials, compare their criteria with a case record, and review a signed report with links to the evidence behind each finding.
 
-[Try TrialTrust](https://www.trialtrust.org/workspace) · [Use the SDKs](sdks/README.md) · [Read the research paper on SSRN](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7789518)
+## Project links
+
+- [TrialTrust website](https://www.trialtrust.org/)
+- [Live screening workspace](https://www.trialtrust.org/workspace)
+- [Research paper on SSRN](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7789518)
+- [TrialTrust Agent Card](app/public/agent-cards/screening-specialist-v2.json)
+- [Testnet agent on CCDExplorer](https://ccdexplorer.io/testnet/token/12802/0/6c06000000000000)
+- [Concordium Testnet registration (JSON)](https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9VvdgwCM9dfy6jNrE3?network=testnet)
 
 ## From trial search to report
 
@@ -50,23 +57,17 @@ Open the [local workspace](http://localhost:4180/workspace). Hosted sign-in uses
 
 ## Developer resources
 
-- [Wallet authentication](agents/README.md#wallet-authentication) · [Paid screening example](sdks/paid-screening.md)
-- [Concordium Agent Cards](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/agent-card.html) · [CIS-8004 specification](https://proposals.concordium.com/CIS/cis-8004.html)
-- [ClinicalTrials.gov Data API](https://clinicaltrials.gov/data-api/api) · [ISRCTN resources](https://www.isrctn.com/page/help)
+- [Wallet authentication](agents/README.md#wallet-authentication)
+- [Paid screening example](sdks/paid-screening.md)
+- [Concordium Agent Cards](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/agent-card.html)
+- [CIS-8004 specification](https://proposals.concordium.com/CIS/cis-8004.html)
+- [ClinicalTrials.gov Data API](https://clinicaltrials.gov/data-api/api)
+- [ISRCTN resources](https://www.isrctn.com/page/help)
 
 ## Research team
 
 - [David Eniola Johnson](https://github.com/Davidglx)
 - [Samuel Tosin Ogedengbe](https://github.com/Samuellyworld)
-
-## Project links
-
-- [TrialTrust website](https://www.trialtrust.org/)
-- [Live screening workspace](https://www.trialtrust.org/workspace)
-- [Research paper on SSRN](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7789518)
-- [TrialTrust Agent Card](app/public/agent-cards/screening-specialist-v2.json)
-- [Testnet agent on CCDExplorer](https://ccdexplorer.io/testnet/token/12802/0/6c06000000000000)
-- [Concordium Testnet registration (JSON)](https://agent-registry-mcp.concordium.com/v1/check-badge/JyP9VvdgwCM9dfy6jNrE3?network=testnet)
 
 ## License
 
