@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="318" viewBox="0 0 840 318" role="img" aria-labelledby="title description">
+  <title id="title">From record to report</title>
+  <desc id="description">Patient record passages, trial criteria, and source citations converge on a screening report for study-team review. A short animation highlights each path in turn.</desc>
+  <style>
+    .trace, .signal, .pulse { opacity: 0; }
+    @media (prefers-reduced-motion: no-preference) {
+      .trace {
+        stroke-dasharray: 1;
+        stroke-dashoffset: 1;
+        animation: trace 960ms cubic-bezier(.22, 1, .36, 1) var(--delay) both;
+      }
+      .signal {
+        offset-anchor: center;
+        offset-rotate: 0deg;
+        animation: travel 1060ms cubic-bezier(.36, .1, .42, .99) var(--delay) both;
+      }
+      .top { --delay: 180ms; }
+      .middle { --delay: 380ms; }
+      .bottom { --delay: 580ms; }
+      .signal.top { offset-path: path('M273 93C395 93 406 151 543 151'); }
+      .signal.middle { offset-path: path('M273 151H543'); }
+      .signal.bottom { offset-path: path('M273 209C395 209 406 151 543 151'); }
+      .pulse {
+        transform-box: fill-box;
+        transform-origin: center;
+        animation: confirm 700ms ease-out 1560ms both;
+      }
+    }
+    @keyframes trace {
+      0% { opacity: 0; stroke-dashoffset: 1; }
+      15% { opacity: .85; }
+      75% { opacity: .85; stroke-dashoffset: 0; }
+      100% { opacity: 0; stroke-dashoffset: 0; }
+    }
+    @keyframes travel {
+      0% { opacity: 0; offset-distance: 0%; }
+      14% { opacity: 1; }
+      84% { opacity: 1; }
+      100% { opacity: 0; offset-distance: 100%; }
+    }
+    @keyframes confirm {
+      0% { opacity: .7; transform: scale(.82); }
+      100% { opacity: 0; transform: scale(1.7); }
+    }
+  </style>
+  <rect x="1" y="1" width="838" height="316" rx="22" fill="#171d23" stroke="#303b45" stroke-width="2"/>
+  <g fill="none" stroke="#8197a7" stroke-width="2.5" stroke-linecap="round">
+    <path d="M273 93C395 93 406 151 543 151"/>
+    <path d="M273 151H543"/>
+    <path d="M273 209C395 209 406 151 543 151"/>
+  </g>
+  <g fill="none" stroke="#ffdc40" stroke-width="3" stroke-linecap="round">
+    <path class="trace top" pathLength="1" d="M273 93C395 93 406 151 543 151"/>
+    <path class="trace middle" pathLength="1" d="M273 151H543"/>
+    <path class="trace bottom" pathLength="1" d="M273 209C395 209 406 151 543 151"/>
+  </g>
+  <g font-family="system-ui, -apple-system, sans-serif" font-size="22" fill="#e2eaf0">
+    <g fill="#252d36" stroke="#374754">
+      <rect x="38" y="70" width="235" height="46" rx="10"/>
+      <rect x="38" y="128" width="235" height="46" rx="10"/>
+      <rect x="38" y="186" width="235" height="46" rx="10"/>
+    </g>
+    <g fill="#ffdc40">
+      <circle cx="60" cy="93" r="3"/>
+      <circle cx="60" cy="151" r="3"/>
+      <circle cx="60" cy="209" r="3"/>
+    </g>
+    <text x="77" y="101">Patient record</text>
+    <text x="77" y="159">Trial criteria</text>
+    <text x="77" y="217">Source citations</text>
+    <path d="M557 43h147l68 68v139q0 14-14 14H557q-14 0-14-14V57q0-14 14-14Z" fill="#252d36" stroke="#8197a7" stroke-width="2"/>
+    <path d="M704 43v53q0 15 15 15h53" fill="none" stroke="#8197a7" stroke-width="2"/>
+    <text x="567" y="127" font-size="21">Screening report</text>
+  </g>
+  <g fill="none" stroke="#8197a7" stroke-width="3" stroke-linecap="round">
+    <path d="M568 151h175m-175 24h137m-137 24h161"/>
+    <circle class="pulse" cx="734" cy="232" r="16" stroke="#b5dac7"/>
+  </g>
+  <circle cx="734" cy="232" r="16" fill="#36534b"/>
+  <path d="m727 232 5 5 10-11" fill="none" stroke="#c6e4d4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#ffdc40">
+    <circle class="signal top" r="4"/>
+    <circle class="signal middle" r="4"/>
+    <circle class="signal bottom" r="4"/>
+  </g>
+</svg>
