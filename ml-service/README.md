@@ -107,9 +107,28 @@ node agents/dist/scripts/registry-benchmark.js capture \
   > ml-service/benchmark-data/live-registry-capture.json
 ```
 
-Review the captured candidates using the rubric above. Create a JSON file with `captureSha256` and `searches` in capture order. Each row contains the original `query` and a `judgments` object keyed by trial ID with a numeric `grade` and a short `reason`. The checked-in results use the same structure and can be supplied as the review file for the original capture. A new capture needs its own review because live study records and ordering can change.
+For a broader comparison, use the same condition strings for both registries. This set spans several specialties and includes search qualifiers such as study population and disease stage.
 
-With the learned ranker running, compare both methods against the original order through the workspace's ranking adapter. The runner uses `ML_SERVICE_URL` and `ML_SERVICE_TOKEN` from the shell when set. It checks the capture hash and exact candidate coverage.
+```sh
+node agents/dist/scripts/registry-benchmark.js capture \
+  'chronic obstructive pulmonary disease' 'chronic kidney disease' 'heart failure' \
+  'obstructive sleep apnea' 'Parkinson disease' 'post-traumatic stress disorder' \
+  'ulcerative colitis' 'endometriosis' 'sickle cell disease' \
+  'metastatic colorectal cancer' 'early-stage breast cancer' 'severe eosinophilic asthma' \
+  > ml-service/benchmark-data/live-registry-capture.json
+```
+
+Generate an offline review form tied to that exact capture. The form shuffles candidates within each registry page and withholds all ranking positions. Each reviewer opens a copy in a browser, grades every candidate against the query and any qualifiers, and downloads a JSON review.
+
+```sh
+node agents/dist/scripts/registry-benchmark.js review \
+  ml-service/benchmark-data/live-registry-capture.json \
+  > ml-service/benchmark-data/live-registry-review.html
+```
+
+Have two people grade independently before comparing their judgments. Keep the original reviews and record one agreed grade and a brief rationale for each disagreement. Save the agreed file as `live-registry-reviews.json`. Each review contains the capture hash and a judgment keyed by trial ID for each search. Reuse the same capture throughout a review round because live records and ordering can change.
+
+With the learned ranker running, compare both methods against the original order through the workspace's ranking adapter. The runner uses `ML_SERVICE_URL` and `ML_SERVICE_TOKEN` from the shell when set. It checks the capture hash and exact candidate coverage. Read the overall and per-registry means alongside page counts. Empty pages and pages graded zero throughout are counted separately from scored pages and contribute no nDCG. This measures the ordering of each captured result page.
 
 ```sh
 node agents/dist/scripts/registry-benchmark.js evaluate \
