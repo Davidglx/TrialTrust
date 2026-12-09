@@ -18,6 +18,10 @@ export abstract class ReportHelpers {
     { src: regular, fontWeight: 400 as const },
     { src: semibold, fontWeight: 600 as const },
   ];
+  public static readonly findingMethods = {
+    deterministic_rule: 'Rule check',
+    model_proposal: 'Model proposal',
+  };
   public static canonicalReportJson(value: unknown): string {
     if (value === null || typeof value !== 'object') return JSON.stringify(value);
     if (Array.isArray(value))

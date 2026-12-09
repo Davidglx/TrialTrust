@@ -3,11 +3,7 @@ import type {
   PatientProfile,
   EvidenceReference,
 } from '../types/patient.js';
-import type {
-  Finding,
-  SpecialistResult,
-  ScreeningResult,
-} from '../types/screening.js';
+import type { Finding, ScreeningResult } from '../types/screening.js';
 import type { TrialCriterion, TrialSnapshot } from '../types/trial.js';
 export abstract class EvidenceValidationHelpers {
   public static evidenceExists(
@@ -50,7 +46,7 @@ export abstract class EvidenceValidationHelpers {
     }
   }
   public static validateFindings(
-    output: SpecialistResult,
+    output: { findings: Finding[] },
     patient: PatientRecord,
     trial: TrialSnapshot,
   ): ScreeningResult {

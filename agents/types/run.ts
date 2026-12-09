@@ -49,6 +49,7 @@ export interface ScreeningReport {
   provenance: PatientRecord['provenance'];
   createdAt: string;
   model: string;
+  promptDigests?: { intake: string; screening: string };
   usage: ModelUsage;
   profile: PatientProfile;
   trials: TrialSnapshot[];

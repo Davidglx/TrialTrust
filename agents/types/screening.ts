@@ -20,7 +20,9 @@ export const specialistResultSchema = z
   })
   .strict();
 export type SpecialistResult = z.infer<typeof specialistResultSchema>;
-export type Finding = SpecialistResult['findings'][number];
+export type Finding = SpecialistResult['findings'][number] & {
+  method?: 'deterministic_rule' | 'model_proposal';
+};
 export interface ModelUsage {
   inputTokens: number;
   outputTokens: number;
