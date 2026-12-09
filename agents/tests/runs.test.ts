@@ -1,5 +1,12 @@
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { TrialCriteriaHelpers } from '../helpers/trial-criteria.js';
+import {
+  intakePrompt,
+  screeningPrompt,
+} from '../modules/intelligence/screening-prompts.js';
+import { createRunSchema } from '../modules/runs/dto/create-run.dto.js';
 import {
   AccountAddress,
   BlockHash,
@@ -482,4 +489,148 @@ test('automatic discovery reports when all matching protocols exceed the screeni
     'NO_SCREENABLE_TRIALS',
   );
   assert.equal(r.calls(), 1);
+});
+
+test('signs prompt digests and keeps deterministic age, date, and lab findings separate', async (t) => {
+  const r = await rig(t);
+  const synthetic = await r.patients.create({
+    provenance: 'synthetic',
+    text: r.patient.sources.map(({ text }) => text).join('\n'),
+    structured: {
+      trialTrustFacts: [
+        { id: 'age', kind: 'age_years', value: 55 },
+        { id: 'visit', kind: 'calendar_date', value: '2026-12-09' },
+        { id: 'lab', kind: 'lab_quantity', value: 60, unit: 'mg/dL' },
+        { id: 'duplicate', kind: 'age_years', value: 54 },
+        { id: 'duplicate', kind: 'age_years', value: 55 },
+      ],
+    },
+  });
+  const input = createRunSchema.parse({
+    patientId: synthetic.id,
+    maxTrials: 1,
+    trials: [
+      {
+        id: 'structured-test',
+        title: 'Synthetic structured criteria',
+        eligibilityText: [
+          'Inclusion criteria:',
+          'Age at least 55 years',
+          'Visit strictly before December 9',
+          'Lab at least 60 mg/dL',
+          'Second lab at least 60 mmol/L',
+          'Second age documented',
+          'Exclusion criteria:',
+          'Age at least 55 years',
+        ].join('\n'),
+        rules: [
+          {
+            criterionId: 'criterion:1',
+            criterionText: 'Age at least 55 years',
+            factId: 'age',
+            kind: 'age_years',
+            operator: 'gte',
+            threshold: 55,
+          },
+          {
+            criterionId: 'criterion:2',
+            criterionText: 'Visit strictly before December 9',
+            factId: 'visit',
+            kind: 'calendar_date',
+            operator: 'lt',
+            threshold: '2026-12-09',
+          },
+          {
+            criterionId: 'criterion:3',
+            criterionText: 'Lab at least 60 mg/dL',
+            factId: 'lab',
+            kind: 'lab_quantity',
+            operator: 'gte',
+            threshold: 60,
+            unit: 'mg/dL',
+          },
+          {
+            criterionId: 'criterion:4',
+            criterionText: 'Second lab at least 60 mmol/L',
+            factId: 'lab',
+            kind: 'lab_quantity',
+            operator: 'gte',
+            threshold: 60,
+            unit: 'mmol/L',
+          },
+          {
+            criterionId: 'criterion:5',
+            criterionText: 'Second age documented',
+            factId: 'duplicate',
+            kind: 'age_years',
+            operator: 'eq',
+            threshold: 55,
+          },
+          {
+            criterionId: 'criterion:6',
+            criterionText: 'Age at least 55 years',
+            factId: 'age',
+            kind: 'age_years',
+            operator: 'gte',
+            threshold: 55,
+          },
+        ],
+      },
+    ],
+  });
+  const provided = input.trials![0];
+  assert.throws(
+    () =>
+      TrialCriteriaHelpers.providedTrial({
+        ...provided,
+        eligibilityText: provided.eligibilityText.replace(
+          'Age at least 55 years',
+          'Age at least 56 years',
+        ),
+      }),
+    /include its exact text/,
+  );
+  const created = await r.runs.create(input);
+  await until(async () =>
+    terminalStages.has((await r.runs.get(created.id)).stage),
+  );
+  const completed = await r.runs.get(created.id);
+  assert.equal(completed.stage, 'completed');
+  assert.ok(completed.report && completed.receipt);
+  assert.equal(r.calls(), 1, 'only intake should use the model');
+  assert.deepEqual(
+    completed.report.results[0].findings.map(({ status }) => status),
+    ['met', 'not_met', 'met', 'unknown', 'unknown', 'not_met'],
+  );
+  assert.ok(
+    completed.report.results[0].findings.every(
+      ({ method }) => method === 'deterministic_rule',
+    ),
+  );
+  assert.ok(
+    completed.report.results[0].findings[2].evidence[0].quote.includes('mg/dL'),
+  );
+  assert.equal(completed.report.trials[0].rules?.length, 6);
+  const hash = (s: string) =>
+    createHash('sha256').update(s, 'utf8').digest('hex');
+  assert.deepEqual(completed.report.promptDigests, {
+    intake: hash(intakePrompt),
+    screening: hash(screeningPrompt),
+  });
+  assert.equal(
+    r.identity.receipt(completed.report).reportDigest,
+    completed.receipt.reportDigest,
+  );
+  const changed = {
+    ...completed.report,
+    promptDigests: {
+      ...completed.report.promptDigests,
+      screening: '0'.repeat(64),
+    },
+  };
+  assert.notEqual(
+    r.identity.receipt(changed).reportDigest,
+    completed.receipt.reportDigest,
+  );
+  assert.equal(completed.report.requiresHumanReview, true);
 });

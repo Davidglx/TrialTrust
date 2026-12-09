@@ -15,6 +15,17 @@ export interface TrialCriterion {
   text: string;
 }
 
+export type ScreeningRule = {
+  criterionId: string;
+  criterionText: string;
+  factId: string;
+  operator: "lt" | "lte" | "eq" | "gte" | "gt";
+} & (
+  | { kind: "age_years"; threshold: number }
+  | { kind: "calendar_date"; threshold: string }
+  | { kind: "lab_quantity"; threshold: number; unit: string }
+);
+
 export interface TrialSnapshot {
   id: string;
   title: string;
@@ -22,6 +33,7 @@ export interface TrialSnapshot {
   status: string;
   eligibilityText: string;
   criteria: TrialCriterion[];
+  rules?: ScreeningRule[];
   source: TrialRegistry | "provided";
   sourceUrl: string | null;
   retrievedAt: string;
@@ -47,6 +59,7 @@ export interface ProvidedTrial {
   title: string;
   conditions: string[];
   eligibilityText: string;
+  rules?: ScreeningRule[];
 }
 
 export type RunStage =
@@ -129,6 +142,7 @@ export interface Finding {
   explanation: string;
   evidence: EvidenceReference[];
   missingInformation: string[];
+  method?: "deterministic_rule" | "model_proposal";
 }
 
 export interface ScreeningResult {
@@ -146,6 +160,7 @@ export interface AgentReport {
   provenance: PatientProvenance;
   createdAt: string;
   model: string;
+  promptDigests?: { intake: string; screening: string };
   usage: { inputTokens: number; outputTokens: number; calls: number };
   profile: PatientProfile;
   trials: TrialSnapshot[];

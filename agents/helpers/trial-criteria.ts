@@ -53,10 +53,23 @@ export abstract class TrialCriteriaHelpers {
       );
   }
   public static providedTrial(input: ProvidedTrial): TrialSnapshot {
+    const criteria = TrialCriteriaHelpers.splitCriteria(input.eligibilityText);
+    const criterionText = new Map(criteria.map(({ id, text }) => [id, text]));
+    const rules = input.rules ?? [];
+    const ruleIds = new Set(rules.map(({ criterionId }) => criterionId));
+    if (
+      ruleIds.size !== rules.length ||
+      rules.some(
+        (rule) => criterionText.get(rule.criterionId) !== rule.criterionText,
+      )
+    )
+      throw new BadRequestException(
+        'Use at most one rule per criterion and include its exact text',
+      );
     const snapshot = {
       ...input,
       status: 'PROVIDED',
-      criteria: TrialCriteriaHelpers.splitCriteria(input.eligibilityText),
+      criteria,
       source: 'provided' as const,
       sourceUrl: null,
       retrievedAt: new Date().toISOString(),

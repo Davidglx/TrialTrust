@@ -237,6 +237,7 @@ export function ScreeningReportPdf({
                         : criterion?.kind === 'inclusion'
                           ? 'INCLUSION REQUIREMENT'
                           : 'TRIAL REQUIREMENT'}
+                      {finding.method && ` · ${ReportHelpers.findingMethods[finding.method]}`}
                     </Text>
                     <Text style={[s.status, tones[finding.status]]}>{labels[finding.status]}</Text>
                   </View>

@@ -255,6 +255,9 @@ test('Claude intake and screening enforce schemas, usage, exact citations, and c
   );
   assert.equal(intake.usage.calls, 1);
   assert.equal(screening.data.reviewStatus, 'more_information_needed');
+  assert.ok(
+    screening.data.findings.every(({ method }) => method === 'model_proposal'),
+  );
   assert.equal(requests[0].model, 'claude-haiku-5-5');
   assert.equal(requests[1].max_tokens, 8000);
   assert.match(String(requests[1].system), /Missing history is unknown/);

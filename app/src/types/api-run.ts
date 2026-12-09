@@ -17,6 +17,7 @@ export interface Finding {
   explanation: string;
   evidence: EvidenceReference[];
   missingInformation: string[];
+  method?: 'deterministic_rule' | 'model_proposal';
 }
 export interface ScreeningResult {
   trialId: string;
@@ -53,6 +54,7 @@ export interface AgentReport {
   provenance: PatientProvenance;
   createdAt: string;
   model: string;
+  promptDigests?: { intake: string; screening: string };
   usage: { inputTokens: number; outputTokens: number; calls: number };
   profile: PatientProfile;
   trials: TrialSnapshot[];

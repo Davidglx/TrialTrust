@@ -50,6 +50,18 @@ Set `SPECIALIST_REGISTRY_CONTRACT` to the initialized TrialTrust registry addres
 
 `GET /api/agents/specialist-registration` returns the public signing key, card hash and hex transaction parameter for the active specialist identity. The hash covers canonical JSON for the specialist card with its runtime `registryVerification` field excluded. See [the registry build and registration instructions](../smart-contracts/README.md).
 
+## Screening rules and prompt provenance
+
+New signed reports include the configured model ID and `promptDigests.intake` and `promptDigests.screening`, the SHA-256 hashes of the exact UTF-8 system prompts in [screening-prompts.ts](modules/intelligence/screening-prompts.ts). Compare against the source revision used for the run. The digest commits to these fields along with the rest of the report. Reports issued before this change can be verified with their original contents.
+
+Provided protocols can attach an optional `rules` array through the run or paid-screening API. For each rule, provide a criterion ID such as `criterion:1`, its exact parsed `criterionText`, a `factId`, a `kind`, an `operator` (`lt`, `lte`, `eq`, `gte`, or `gt`) and a `threshold`. Put the corresponding facts in a `trialTrustFacts` array in the patient input's `structured` object, with `id`, `kind`, and `value`.
+
+- `age_years` compares supplied whole years. For example, a synthetic age of 55 meets a rule with `operator: "gte"` and `threshold: 55`.
+- `calendar_date` compares ISO dates in `YYYY-MM-DD` form. Supply the relevant observation or cutoff date explicitly.
+- `lab_quantity` compares numeric values with the same explicit `unit` on the rule and the fact. The checker leaves a mismatch unresolved.
+
+A true comparison establishes the stated condition. For an exclusion criterion, that signals a potential conflict. Missing, duplicate, malformed, or incompatible facts yield `unknown` and the model does not substitute a value. The report labels explicit rule findings `deterministic_rule` and other findings `model_proposal`. Registry and free-text criteria use the existing model workflow unless a rule is explicitly supplied with a provided protocol. The study team owns the final eligibility decision.
+
 ## On-chain report anchoring
 
 Set `REPORT_ANCHOR_ACCOUNT` and `REPORT_ANCHOR_KEY` to a funded Concordium Testnet publisher account and its single signing key. Keep the key in the backend environment. TrialTrust queues anchoring immediately after it saves a completed, signed report. The background worker submits the digest and checks finality while the report remains readable. The publisher covers the Testnet fee. The Evidence report updates automatically. Saved reports created before anchoring was enabled can be queued from the report, and a failed anchor can be retried.

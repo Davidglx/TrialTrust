@@ -1,3 +1,5 @@
+import type { ScreeningRule } from './screening-rule.js';
+
 export interface TrialCriterion {
   id: string;
   kind: 'inclusion' | 'exclusion' | 'unspecified';
@@ -10,6 +12,7 @@ export interface TrialSnapshot {
   status: string;
   eligibilityText: string;
   criteria: TrialCriterion[];
+  rules?: ScreeningRule[];
   source: 'clinicaltrials.gov' | 'isrctn' | 'provided';
   sourceUrl: string | null;
   retrievedAt: string;

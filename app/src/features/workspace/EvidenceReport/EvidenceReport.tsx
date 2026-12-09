@@ -376,6 +376,8 @@ export function EvidenceReport({
                                 : criterion?.kind === 'inclusion'
                                   ? 'INCLUSION REQUIREMENT'
                                   : 'TRIAL REQUIREMENT'}
+                              {finding.method &&
+                                ` · ${ReportHelpers.findingMethods[finding.method]}`}
                             </div>
                             <h4>
                               {ReportHelpers.formatEvidenceText(

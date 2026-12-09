@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ENVIRONMENT, type Environment } from '../../config/environment.js';
+import { promptDigests } from '../intelligence/screening-prompts.js';
 import { CanonicalJsonHelpers } from '../../helpers/canonical-json.js';
 import { AgentError } from '../../helpers/run-errors.js';
 import { TrialCriteriaHelpers } from '../../helpers/trial-criteria.js';
@@ -144,6 +145,7 @@ export class CoordinatorService {
       provenance: patient.provenance,
       createdAt: new Date().toISOString(),
       model: this.environment.ANTHROPIC_MODEL,
+      promptDigests,
       usage,
       profile: intake.data,
       trials: [...snapshots.values()],
