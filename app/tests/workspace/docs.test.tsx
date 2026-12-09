@@ -176,7 +176,7 @@ it('switches every code sample to the chosen SDK language and copies it', async 
   await user.click(screen.getAllByRole('button', { name: 'Copy code' })[1]);
   expect(await screen.findByText('Clipboard unavailable.')).toBeTruthy();
 });
-// the menu toggle and page outline are hidden by media queries at the test viewport width.
+// media queries hide the menu toggle and page outline at the test viewport width, so they have no accessible name.
 it('filters the sidebar, toggles the mobile menu and renders reference tables', async () => {
   const user = userEvent.setup();
   const { unmount } = render(<DocsPage slug="api-reference" />);
@@ -195,27 +195,28 @@ it('filters the sidebar, toggles the mobile menu and renders reference tables', 
   await user.type(screen.getByRole('searchbox', { name: 'Search docs' }), ' zzz');
   expect(within(sidebar).queryAllByRole('link')).toHaveLength(0);
   expect(screen.getByText('No pages match “anchor retry zzz”.')).toBeTruthy();
-  const toggle = screen.getByRole('button', { name: 'Menu', hidden: true });
-  await user.click(toggle);
+  const toggle = document.querySelector<HTMLButtonElement>('.docs-menu-toggle')!;
+  expect(toggle.textContent).toBe('Menu');
+  fireEvent.click(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
-  await user.click(screen.getByRole('button', { name: 'Close', hidden: true }));
+  expect(toggle.textContent).toBe('Close');
+  expect(document.getElementById('docs-sidebar')?.dataset.open).toBe('true');
+  fireEvent.click(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   unmount();
   render(<DocsPage slug="introduction" />);
   expect(screen.getAllByRole('link', { name: 'GitHub' })[0].getAttribute('target')).toBe('_blank');
   expect(screen.queryByText('Previous')).toBeNull();
   expect(screen.getByRole('link', { name: /Next\s+Quickstart/ })).toBeTruthy();
-  expect(
-    screen.getByRole('complementary', { name: 'On this page', hidden: true }).querySelectorAll('a'),
-  ).toHaveLength(4);
+  expect(document.querySelector('[aria-label="On this page"]')!.querySelectorAll('a')).toHaveLength(
+    4,
+  );
 });
 it('shows a not-found page for an unknown slug and omits the pager on the last page', () => {
   const { unmount } = render(<DocsPage slug="missing" />);
   expect(screen.getByRole('heading', { level: 1, name: 'Page not found' })).toBeTruthy();
   expect(document.title).toBe('Page not found · TrialTrust Docs');
-  expect(
-    screen.getByRole('complementary', { name: 'On this page', hidden: true }).children,
-  ).toHaveLength(0);
+  expect(document.querySelector('[aria-label="On this page"]')!.children).toHaveLength(0);
   unmount();
   render(<DocsPage slug={docsPages.at(-1)!.slug} />);
   expect(screen.queryByText('Next')).toBeNull();
