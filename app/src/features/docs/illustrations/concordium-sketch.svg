@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="272" viewBox="0 0 840 272" role="img" aria-labelledby="title description">
+  <title id="title">Two Concordium verification paths</title>
+  <desc id="description">The public Agent Card maps to its hash in the Agent Registry. A separate digest of the signed screening report can be published through Register Data.</desc>
+  <rect x="1" y="1" width="838" height="270" rx="22" fill="#fffdf3" stroke="#e6dcc2" stroke-width="2"/>
+  <path d="M33 138c166-3 335 2 468 1s211-1 306 0" fill="none" stroke="#bead89" stroke-width="1.8" stroke-dasharray="3 7" stroke-linecap="round"/>
+  <g fill="none" stroke="#25231e" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M293 60c27-10 50-9 77-2m-12-9 13 9-16 4m112-4c27-7 49-7 77 1m-12-10 13 10-16 3M315 203c18-7 37-9 56-4m-12-9 13 9-16 4m111-4c28-8 50-6 77 1m-12-10 13 10-16 3"/>
+    <g transform="translate(68 67)">
+      <path d="M-21-24l37-2 13 13 2 33-49 2z" fill="#fffaf0"/>
+      <path d="M16-26v14h13m-38 0 15-1m-14 11 19-1m-18 11 12-1" stroke-width="2"/>
+      <circle cx="21" cy="12" r="12" fill="#ffdc40"/>
+      <path d="M16 11l4 4 7-7" stroke-width="2.2"/>
+    </g>
+    <g transform="translate(68 207)">
+      <path d="M-18-28l29-1m-23 1v24l-19 27c-4 7 1 10 8 10l39-1c8 0 11-4 7-10L6-5v-23" fill="#fffaf0"/>
+      <path d="M-25 20c12-4 20 5 40 2l5 5-45 1z" fill="#ffdc40" stroke-width="1.8"/>
+      <circle cx="-1" cy="15" r="3" fill="#ffdc40" stroke-width="1.8"/>
+      <path d="M19-14l18-16m-7-2 7 2 1 8" stroke="#917a4b" stroke-width="2"/>
+    </g>
+    <g transform="translate(420 61)">
+      <path d="M-27-22l45-4 9 7 3 36-8 8-47 3-5-8z" fill="#ffdc40"/>
+      <path d="M-6-10l-4 25m14-26-5 25M-14-1l26-2m-28 11 26-2"/>
+    </g>
+    <g transform="translate(420 203)">
+      <path d="M-28-23l46-3 10 7 2 36-8 8-46 3-6-8z" fill="#ffdc40"/>
+      <path d="M-6-10l-4 25m14-26-5 25M-14-1l26-2m-28 11 26-2"/>
+    </g>
+  </g>
+  <g fill="#25231e" font-family="system-ui, -apple-system, sans-serif">
+    <g font-size="24" font-weight="700">
+      <text x="116" y="65">Agent Card</text>
+      <text x="570" y="65">Agent Registry</text>
+      <text x="116" y="207">Signed report</text>
+      <text x="570" y="207">Register Data</text>
+    </g>
+    <g fill="#584e3a" font-size="17">
+      <text x="116" y="91">Public specialist profile</text>
+      <text x="570" y="91">Stores the card hash</text>
+      <text x="116" y="233">Stays off-chain</text>
+      <text x="570" y="233">Stores the report hash</text>
+    </g>
+  </g>
+</svg>

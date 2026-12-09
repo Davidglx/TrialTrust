@@ -53,8 +53,10 @@ export function configureApplication(app: INestApplication): void {
       if (workspace) {
         response.setHeader('X-Robots-Tag', 'noindex');
       }
+      // documentation pages are client-side routes served by the same document.
+      const docs = /^\/docs(?:\/[a-z0-9-]+)?\/?$/.test(request.path);
       serve(request, response, (error?: unknown) => {
-        if (error || (request.path !== '/' && !workspace)) {
+        if (error || (request.path !== '/' && !workspace && !docs)) {
           next(error);
           return;
         }

@@ -8,6 +8,7 @@ const links = [
   { label: 'Workflow', href: '#workflow' },
   { label: 'Evidence', href: '#evidence' },
   { label: 'Developers', href: '#developers' },
+  { label: 'Docs', href: '/docs' },
   { label: 'Open workspace', href: '/workspace' },
   { label: 'GitHub', href: 'https://github.com/Davidglx/TrialTrust', external: true },
 ];

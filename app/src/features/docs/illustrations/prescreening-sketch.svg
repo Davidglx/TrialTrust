@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="292" viewBox="0 0 840 292" role="img" aria-labelledby="title description">
+  <title id="title">From trial search to report</title>
+  <desc id="description">Registry search leads to evidence review and a signed report. Sketches show a magnifying glass, a conical flask with a pipette, and a source-linked report.</desc>
+  <rect x="1" y="1" width="838" height="290" rx="22" fill="#fffdf3" stroke="#e6dcc2" stroke-width="2"/>
+  <g fill="none" stroke="#25231e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M230 115c35-23 69-26 107-14m-17-13 18 13-21 5M504 101c38-12 70-9 108 14m-18-20 19 20-25 1"/>
+    <path d="M65 164c48-8 98-10 149-4m-120 65c43 5 89 5 122-2M351 166c42-7 94-8 140-2M622 165c48-8 98-8 146-2" stroke="#cfbf9b" stroke-width="1.7" stroke-dasharray="2 7"/>
+  </g>
+  <g transform="translate(141 101)" fill="none" stroke="#25231e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-48-47l68-4 10 12 4 76-70 5-10-11z" fill="#fffaf0"/>
+    <path d="M-33-31l73-4 4 78-72 3z" fill="#fffdf3"/>
+    <path d="M-21-17l24-2m-24 12 19-1m-18 12 19-1m-18 12 11-1" stroke-width="2"/>
+    <circle cx="27" cy="9" r="22" fill="#ffdc40"/>
+    <path d="M17 8c3-9 10-12 16-10" stroke-width="2"/>
+    <path d="M43 25l21 22m-18-24 22 21-4 5" stroke-width="5"/>
+    <path d="M-61-18l-8-4m7 15-11 1m8 7-8 6" stroke="#917a4b" stroke-width="2"/>
+  </g>
+  <g transform="translate(420 102)" fill="none" stroke="#25231e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-19-47l38-1m-30 1v38l-31 48c-4 8 2 13 11 13l64-1c10 0 14-6 9-13L11-9v-38" fill="#fffdf3"/>
+    <path d="M-32 25c17-9 32 6 54 1l12 16c2 4 1 5-5 5l-61 1c-7 0-7-3-5-6z" fill="#ffdc40" stroke-width="2"/>
+    <circle cx="1" cy="17" r="3.8" fill="#ffdc40" stroke-width="2"/>
+    <circle cx="-10" cy="34" r="3.3" fill="#fffdf3" stroke-width="1.5"/>
+    <circle cx="13" cy="40" r="2.6" fill="#fffdf3" stroke-width="1.5"/>
+    <path d="M-28 35l8-14m-14 22 3-5" stroke-width="2"/>
+    <path d="M34-48l24-17 7 10-26 16-7 14-4-3z" fill="#fff9df"/>
+    <path d="M56-63l5-4c4-3 8-1 10 2s2 7-2 9l-5 3" fill="#ffdc40"/>
+    <path d="M-51 23l-7 4m8-12-10-1m95-5 9-5m-8 14 10 1" stroke="#917a4b" stroke-width="2"/>
+  </g>
+  <g transform="translate(698 102)" fill="none" stroke="#25231e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-34-51l50-1 23 23 2 78-73 2z" fill="#fffdf3"/>
+    <path d="M16-51v22h23m-57-6 21-1m-20 15 35-1m-34 12 39-1m-39 12 28-1m-28 12 24-1" stroke-width="2.4"/>
+    <circle cx="30" cy="32" r="17" fill="#ffdc40"/>
+    <path d="M22 32l5 5 12-12" stroke-width="3"/>
+    <path d="M-50-17l-7-4m6 13-9 2m111-22 9-7m-6 16 9-3" stroke="#917a4b" stroke-width="2"/>
+  </g>
+  <g fill="#25231e" font-family="system-ui, -apple-system, sans-serif" text-anchor="middle">
+    <g font-size="27" font-weight="700">
+      <text x="141" y="203">Find trials</text>
+      <text x="420" y="203">Check evidence</text>
+      <text x="699" y="203">Review report</text>
+    </g>
+    <g font-size="18" fill="#584e3a">
+      <text x="141" y="253">Public registries</text>
+      <text x="420" y="253">Record and criteria</text>
+      <text x="699" y="253">Citations and signature</text>
+    </g>
+  </g>
+</svg>

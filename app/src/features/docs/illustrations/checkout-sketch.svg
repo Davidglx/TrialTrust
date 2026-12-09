@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="246" viewBox="0 0 840 246" role="img" aria-labelledby="title description">
+  <title id="title">Sponsored screening checkout</title>
+  <desc id="description">A saved quote can be settled by a wallet transfer or an x402 proof. Both paths require payment confirmation before a screening run starts or resumes.</desc>
+  <rect x="1" y="1" width="838" height="244" rx="22" fill="#fffdf3" stroke="#e6dcc2" stroke-width="2"/>
+  <g transform="translate(143 83) scale(1)" fill="none" stroke="#25231e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-32-22l54-3 8 9 2 36-61 4z" fill="#fffaf0"/>
+      <path d="M-33-15l57-3m-42 5 10-18 26 6" stroke-width="2"/>
+      <path d="M12-6l22-2 1 14-22 2z" fill="#ffdc40"/>
+      <circle cx="19" r="1.7" fill="#25231e"/>
+      <path d="M-19 6l19-1m-19 8 13-1" stroke="#917a4b" stroke-width="2"/>
+      </g>
+  <g font-family="system-ui, -apple-system, sans-serif" text-anchor="middle">
+    <text x="143" y="162" fill="#25231e" font-size="26" font-weight="700">Saved quote</text>
+    <text x="143" y="191" fill="#584e3a" font-size="19">One job ID</text>
+  </g>
+  <rect x="340" y="47" width="160" height="40" rx="8" fill="#fff9df" stroke="#ccbd98"/>
+  <text x="420" y="74" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="19" font-weight="700" fill="#25231e">Wallet transfer</text>
+  <path d="M208 109C256 109 276 67 336 67M504 67C563 67 582 109 633 109" fill="none" stroke="#655638" stroke-width="2" stroke-linecap="round"/>
+  <rect x="340" y="131" width="160" height="40" rx="8" fill="#fff9df" stroke="#ccbd98"/>
+  <text x="420" y="158" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="19" font-weight="700" fill="#25231e">x402 proof</text>
+  <path d="M208 109C256 109 276 151 336 151M504 151C563 151 582 109 633 109" fill="none" stroke="#655638" stroke-width="2" stroke-linecap="round"/>
+<path d="M320 59l16 8-17 5M320 142l16 9-17 5M615 101l18 8-18 7" fill="none" stroke="#25231e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(696 83) scale(1)" fill="none" stroke="#25231e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-25-34l32-2 19 19 2 48-51 2z" fill="#fffaf0"/>
+      <path d="M7-36v19h19m-40 4 12-1m-12 9 27-1m-26 10 28-1m-27 10 13-1" stroke-width="2"/>
+      <circle cx="22" cy="22" r="12" fill="#ffdc40"/>
+      <path d="m16 22 4 4 7-7" stroke-width="2"/>
+      </g>
+  <g font-family="system-ui, -apple-system, sans-serif" text-anchor="middle">
+    <text x="696" y="162" fill="#25231e" font-size="26" font-weight="700">Paid screening</text>
+    <text x="696" y="191" fill="#584e3a" font-size="19">Confirm before running</text>
+  </g>
+</svg>

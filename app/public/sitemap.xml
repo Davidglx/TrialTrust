@@ -3,4 +3,52 @@
   <url>
     <loc>https://www.trialtrust.org/</loc>
   </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/quickstart</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/run-locally</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/authentication</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/search-trials</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/run-a-screening</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/verify-a-report</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/paid-screening</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/sdks</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/api-reference</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/concordium</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/agent-registry</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/report-anchoring</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/configuration</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/deployment</loc>
+  </url>
+  <url>
+    <loc>https://www.trialtrust.org/docs/ml-ranking</loc>
+  </url>
 </urlset>
